@@ -30,5 +30,13 @@
     "category": "mathematics",
     "path": "lessons/grade6/mathematics/fraction-addition-subtraction-v331-2026.html",
     "label": "6 класс · математика · 2/3/4 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "geometry7-median-bisector-altitude-v331-20261129",
+    "title": "Медиана, биссектриса, высота треугольника",
+    "section": "grade7",
+    "category": "geometry",
+    "path": "lessons/grade7/geometry/median-bisector-altitude-v331-2026.html",
+    "label": "7 класс · геометрия · 1 или 2 занятия по 60 минут · v3.3.1"
   }
 ]
