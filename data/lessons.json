@@ -22,5 +22,13 @@
     "category": "geometry",
     "label": "8 класс · геометрия · профильный интенсив v3.3.1 · 5/6/7 занятий по 60 минут",
     "path": "lessons/grade8/geometry/areas-pythagoras-intensive-v33-2026.html"
+  },
+  {
+    "id": "math6-fraction-add-sub-v331-20261129",
+    "title": "Сложение и вычитание обыкновенных дробей",
+    "section": "grade6",
+    "category": "mathematics",
+    "path": "lessons/grade6/mathematics/fraction-addition-subtraction-v331-2026.html",
+    "label": "6 класс · математика · 2/3/4 занятия по 60 минут · v3.3.1"
   }
 ]
