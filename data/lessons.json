@@ -62,5 +62,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge8-powers-radicals-v331-2026.html",
     "label": "9 класс · ОГЭ №8 · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge9-equations-v331-20261130",
+    "title": "ОГЭ №9. Уравнения: линейные, неполные и квадратные",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge9-equations-v331-2026.html",
+    "label": "ОГЭ · математика · №9 · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
