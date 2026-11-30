@@ -38,5 +38,13 @@
     "category": "geometry",
     "path": "lessons/grade7/geometry/median-bisector-altitude-v331-2026.html",
     "label": "7 класс · геометрия · 1 или 2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "geometry7-triangle-congruence-criteria-v331-20261130",
+    "title": "Три признака равенства треугольников",
+    "section": "grade7",
+    "category": "geometry",
+    "path": "lessons/grade7/geometry/three-triangle-congruence-criteria-v331-2026.html",
+    "label": "7 класс · геометрия · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
