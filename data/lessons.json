@@ -86,5 +86,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge10-probability-all-prototypes-v331-2026.html",
     "label": "9 класс · ОГЭ №10 · 1/2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge11-functions-prototypes-v331-20261130",
+    "title": "ОГЭ №11. Графики функций: все 10 прототипов",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge11-graphs-functions-v331-2026.html",
+    "label": "9 класс · ОГЭ №11 · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
