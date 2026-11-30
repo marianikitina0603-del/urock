@@ -54,5 +54,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge8-powers-roots-prototypes-v331-2026.html",
     "label": "ОГЭ · Математика №8 · 1 или 2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge-math-6-7-prototypes-v331-20261130",
+    "title": "ОГЭ №6 и №7. Дроби и координатная прямая",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge-6-7-fractions-number-line-v331-2026.html",
+    "label": "ОГЭ · Математика №6–7 · 1/2/3 занятия по 60 минут · 27 прототипов · v3.3.1"
   }
 ]
