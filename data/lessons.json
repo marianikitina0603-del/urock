@@ -118,5 +118,13 @@
     "category": "algebra",
     "path": "lessons/grade7/algebra/linear-function-graphs-v331-2026.html",
     "label": "7 класс · алгебра · 4/5/6 занятий по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-profile-review-1-12-v331-20261130",
+    "title": "ЕГЭ · профильная математика. Повторение №1–12",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/review-1-12.html",
+    "label": "ЕГЭ профиль · 10 занятий по 60 минут · v3.3.1"
   }
 ]
