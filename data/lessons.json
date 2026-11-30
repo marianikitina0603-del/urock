@@ -46,5 +46,13 @@
     "category": "geometry",
     "path": "lessons/grade7/geometry/three-triangle-congruence-criteria-v331-2026.html",
     "label": "7 класс · геометрия · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge9-equations-prototypes-v331-20261130",
+    "title": "ОГЭ №9. Уравнения: все 14 прототипов",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge-number9-equations-v331-2026.html",
+    "label": "9 класс · ОГЭ №9 · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
