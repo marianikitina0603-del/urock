@@ -110,5 +110,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge17-quadrilaterals-v331-2026.html",
     "label": "9 класс · ОГЭ №17 · 3/4/5 занятий по 60 минут · 40 прототипов №17 (маршруты 4/5) · справочник 28 прототипов №15 · v3.3.1"
+  },
+  {
+    "id": "lf7-v331-20261130",
+    "title": "Линейная функция: координаты, уравнения и графики",
+    "section": "grade7",
+    "category": "algebra",
+    "path": "lessons/grade7/algebra/linear-function-graphs-v331-2026.html",
+    "label": "7 класс · алгебра · 4/5/6 занятий по 60 минут · v3.3.1"
   }
 ]
