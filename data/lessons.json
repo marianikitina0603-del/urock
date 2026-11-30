@@ -54,5 +54,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge-number9-equations-v331-2026.html",
     "label": "9 класс · ОГЭ №9 · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge17-quadrilaterals-v331-20261130",
+    "title": "ОГЭ №17. Четырёхугольники: все 40 прототипов",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge17-quadrilaterals-v331-2026.html",
+    "label": "ОГЭ · математика · №17 · 2/3/4 занятия по 60 минут · v3.3.1"
   }
 ]
