@@ -126,5 +126,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/review-1-12.html",
     "label": "ЕГЭ профиль · 10 занятий по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-profile-skew-lines-angles-v331-20261201",
+    "title": "ЕГЭ · профиль. Угол между скрещивающимися прямыми",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/angle-between-skew-lines-v331-2026.html",
+    "label": "11 класс · ЕГЭ профиль · 2/3 занятия по 60 минут · v3.3.1"
   }
 ]
