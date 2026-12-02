@@ -134,5 +134,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/angle-between-skew-lines-v331-2026.html",
     "label": "11 класс · ЕГЭ профиль · 2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "grade10-algebra-inverse-functions-v331",
+    "title": "Обратимая и обратная функции",
+    "section": "grade10",
+    "category": "algebra",
+    "path": "lessons/grade10/algebra/inverse-functions-v331.html",
+    "label": "10 класс · Алгебра · 1/2 занятия по 60 минут · v3.3.1"
   }
 ]
