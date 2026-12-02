@@ -48,62 +48,6 @@
     "label": "7 класс · геометрия · 1/2/3 занятия по 60 минут · v3.3.1"
   },
   {
-    "id": "oge9-equations-prototypes-v331-20261130",
-    "title": "ОГЭ №9. Уравнения: все 14 прототипов",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge-number9-equations-v331-2026.html",
-    "label": "9 класс · ОГЭ №9 · 1/2/3 занятия по 60 минут · v3.3.1"
-  },
-  {
-    "id": "oge9-numbers6-7-prototypes-v331-20261130",
-    "title": "ОГЭ №6–7. Дроби и координатная прямая: все прототипы",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge-numbers6-7-fractions-number-line-v331-2026.html",
-    "label": "9 класс · ОГЭ №6–7 · 1/2/3 занятия по 60 минут · v3.3.1"
-  },
-  {
-    "id": "oge8-powers-roots-2027-v331",
-    "title": "ОГЭ №8. Степени и квадратные корни: все 35 прототипов",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge8-powers-roots-v331-2026.html",
-    "label": "9 класс · ОГЭ №8 · 1/2/3 занятия по 60 минут · v3.3.1"
-  },
-  {
-    "id": "oge10-probability-all-prototypes-v331-20261130",
-    "title": "ОГЭ №10. Вероятность: все 18 прототипов",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge10-probability-all-prototypes-v331-2026.html",
-    "label": "9 класс · ОГЭ №10 · 1/2 занятия по 60 минут · v3.3.1"
-  },
-  {
-    "id": "oge11-functions-prototypes-v331-20261130",
-    "title": "ОГЭ №11. Графики функций: все 10 прототипов",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge11-graphs-functions-v331-2026.html",
-    "label": "9 класс · ОГЭ №11 · 1/2/3 занятия по 60 минут · 10 прототипов · задания из пособий · v3.3.1"
-  },
-  {
-    "id": "oge16-circle-all-prototypes-v331-20261130",
-    "title": "ОГЭ №16. Окружность, круг и их элементы — все 34 прототипа",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge16-circles-v331-2026.html",
-    "label": "9 класс · ОГЭ №16 · 3/4/5/6 занятий по 60 минут · 34 прототипа · v3.3.1"
-  },
-  {
-    "id": "oge15-triangles-all-prototypes-v331-20261130",
-    "title": "ОГЭ №15. Треугольники и их элементы — все 28 прототипов",
-    "section": "oge",
-    "category": "lessons",
-    "path": "lessons/oge/lessons/oge15-triangles-all-prototypes-v331-2026.html",
-    "label": "9 класс · ОГЭ №15 · 3/4/5 занятий по 60 минут · 28 прототипов · v3.3.1"
-  },
-  {
     "id": "oge17-quadrilaterals-v331-20261130",
     "title": "ОГЭ №17. Четырёхугольники: прототипы и аналоги",
     "section": "oge",
