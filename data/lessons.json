@@ -142,5 +142,13 @@
     "category": "algebra",
     "path": "lessons/grade10/algebra/inverse-functions-v331.html",
     "label": "10 класс · Алгебра · 1/2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "grade8-quadratic-equations-v331",
+    "title": "Квадратные уравнения — углублённый курс",
+    "section": "grade8",
+    "category": "algebra",
+    "path": "lessons/grade8/algebra/quadratic-equations.html",
+    "label": "8 класс · алгебра · углублённый курс v3.3.1 · 7/8/9/10 занятий по 60 минут"
   }
 ]
