@@ -94,5 +94,13 @@
     "category": "algebra",
     "path": "lessons/grade8/algebra/quadratic-equations.html",
     "label": "8 класс · алгебра · углублённый курс v3.3.1 · 7/8/9/10 занятий по 60 минут"
+  },
+  {
+    "id": "oge-task8-powers-roots-v331",
+    "title": "ОГЭ №8. Степени и квадратные корни",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge8-powers-roots-v331.html",
+    "label": "9 класс · ОГЭ №8 · 1/2/3/4 занятия по 60 минут · 34 актуальных прототипа (4 урока) · v3.3.1"
   }
 ]
