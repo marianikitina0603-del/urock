@@ -142,5 +142,13 @@
     "category": "trainers",
     "path": "lessons/oge/trainers/oge-6-7-weak-base-practice.html",
     "label": "9 класс · 60 минут · 13 микротренажёров · 138 карточек · диагностика, контроль, индивидуальное ДЗ"
+  },
+  {
+    "id": "oge-15-triangles-v331",
+    "title": "ОГЭ №15. Треугольники и их элементы: прототипы и аналоги",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge-15-triangles-v331.html",
+    "label": "9 класс · ОГЭ №15 · 4/5/6/7 занятий по 60 минут · 28 прототипов · онлайн-чертежи MathOGE · v3.3.1"
   }
 ]
