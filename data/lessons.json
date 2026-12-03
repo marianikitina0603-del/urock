@@ -134,5 +134,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/median-doubling-v331.html",
     "label": "11 класс · ЕГЭ профиль · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge-6-7-weak-base-practice",
+    "title": "№6,7 практика (слабая база)",
+    "section": "oge",
+    "category": "trainers",
+    "path": "lessons/oge/trainers/oge-6-7-weak-base-practice.html",
+    "label": "9 класс · 60 минут · 13 микротренажёров · 138 карточек · диагностика, контроль, индивидуальное ДЗ"
   }
 ]
