@@ -126,5 +126,13 @@
     "category": "algebra",
     "path": "lessons/grade7/algebra/linear-equations-word-problems-v331.html",
     "label": "7 класс · алгебра · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-median-doubling-v331",
+    "title": "Медиана и удвоение медианы · ЕГЭ профиль",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/median-doubling-v331.html",
+    "label": "11 класс · ЕГЭ профиль · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
