@@ -110,17 +110,60 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   align-items: end;
   text-align: center;
 }
-.scale, .bowl { min-width: 0; }
-.scale-pan { height: 1rem; background: linear-gradient(#eee5dd,#807d77); border-radius: 50%; margin: 0 auto -.3rem; width: 86%; }
-.scale-base { color: #fff5c9; margin: 0 auto; width: 92%; background: linear-gradient(#565555, #262321); border-radius: .65rem; padding: .8rem .25rem .4rem; font-weight: 750; }
-.ingredient { height: 1.35rem; width: 62%; margin: auto; border-radius: 60% 70% 8% 8%; box-shadow: inset 0 -.28rem #6b432226; }
-[data-ingredient="flour"] { background: #f5e5c7; }
-[data-ingredient="sugar"] { background: #fff9ea; }
-[data-ingredient="egg"] { background: #efb348; }
-.bowl-body { height: 4.25rem; width: 90%; margin: 0 auto; border-radius: 12% 12% 45% 45%; background: linear-gradient(125deg,#e1ccc0,#85543f); border: 2px solid #754a36; overflow: hidden; display: flex; flex-direction: column-reverse; }
-.layer { min-height: .65rem; border-top: 1px solid #57412c30; }
-.butter { background: #f1c96e; }
-.dough { min-height: 3rem; background: #f0c981; }
+.baking-tools {
+  background: linear-gradient(130deg, #44271922, #3420166e), url("assets/bench.webp") center / cover, #9f6743;
+  min-height: 0;
+  gap: clamp(.45rem, 3vw, 2rem);
+  padding: clamp(.9rem, 2.8vw, 1.8rem) clamp(.55rem, 4vw, 3.25rem) .85rem;
+  border: 1px solid #633b24;
+  box-shadow: inset 0 0 1.65rem #39231238;
+}
+.baking-tools.one-prop { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.scale, .bowl { min-width: 0; width: min(100%, 15rem); justify-self: center; }
+.baking-tools > .scale > strong, .baking-tools > .bowl > strong {
+  display: inline-block;
+  margin-top: .25rem;
+  padding: .08rem .5rem;
+  border-radius: .35rem;
+  color: #fff3e0;
+  background: #482d23eb;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.baking-prop { position: relative; }
+.baking-prop-image { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.scale-display {
+  position: absolute;
+  left: 50%;
+  bottom: 20%;
+  translate: -50% 0;
+  border-radius: .3rem;
+  padding: .15rem .48rem;
+  background: #32251e;
+  color: #fff0c8;
+  border: 1px solid #dfb67a;
+  box-shadow: 0 2px 6px #39241850;
+  font-size: clamp(.79rem, 2vw, 1.08rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ingredient-portion {
+  position: absolute;
+  border-radius: 58% 63% 45% 44%;
+  box-shadow: 0 2px 3px #52341c55, inset -2px -3px 4px #78471c35;
+}
+.bowl-image .ingredient-portion { left: 40%; top: 38%; width: 34%; height: 18%; }
+.bowl-image [data-ingredient="butter"] { left: 28%; top: 36%; width: 26%; height: 16%; }
+.bowl-image [data-ingredient="sugar"] { left: 47%; top: 32%; width: 25%; height: 15%; }
+.bowl-image [data-ingredient="egg"] { left: 33%; top: 44%; width: 36%; height: 11%; }
+.bowl-image [data-ingredient="dough"] { left: 25%; top: 32%; width: 53%; height: 25%; }
+.scale-image .ingredient-portion { left: 33%; top: 4%; width: 34%; height: 14%; }
+.ingredient-portion[data-ingredient="flour"] { background: radial-gradient(ellipse at 38% 30%, #fff8e6, #ddc7a2); }
+.ingredient-portion[data-ingredient="sugar"] { background: radial-gradient(ellipse at 38% 30%, #fffefa, #f1e7d0); }
+.ingredient-portion[data-ingredient="egg"] { background: linear-gradient(145deg, #ffdb74, #e69535); }
+.ingredient-portion[data-ingredient="butter"] { border-radius: 33%; background: linear-gradient(145deg, #ffe09a, #e0ad52); }
+.ingredient-portion[data-ingredient="dough"] { background: radial-gradient(ellipse at 40% 24%, #f5d491, #d6a354); }
 #tool-status { margin-top: .9rem; }
 .tray { grid-column: 1 / -1; width: 96%; margin: auto; background: #464240; border: 3px solid #6e6a66; box-shadow: 0 5px 0 #38271e; border-radius: .65rem; min-height: 7rem; display: grid; place-items: center; }
 .cookies { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: .25rem; padding: .35rem; }
@@ -139,7 +182,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 dialog { width: min(92vw, 24rem); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: .85rem; padding: 1.25rem; }
 dialog::backdrop { background: #251606aa; }
 @media (max-width: 720px) { .bench-grid { grid-template-columns: 1fr; } .order { align-items: stretch; flex-direction: column; } }
-.tool-visual { background: url("assets/bench.webp") center / cover, linear-gradient(#d49c66, #a5643c); }
+.tool-visual:not(.baking-tools) { background: linear-gradient(#42241922, #42241950), url("assets/bench.webp") center / cover, #aa7049; }
 
 @media (max-width: 500px) {
   .masthead nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }

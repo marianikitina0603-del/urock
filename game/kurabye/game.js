@@ -380,19 +380,33 @@ function advance(from, changes) {
   focus.focus();
 }
 
+function bakingProp(asset, className) {
+  const prop = element('div', '', 'baking-prop ' + className);
+  const image = element('img', '', 'baking-prop-image');
+  image.src = 'assets/' + asset + '.webp';
+  image.alt = '';
+  prop.append(image);
+  return prop;
+}
+
+function ingredientPortion(kind) {
+  const portion = element('span', '', 'ingredient-portion');
+  portion.dataset.ingredient = kind;
+  return portion;
+}
+
 function bowlVisual(order, mixed = false) {
   const bowl = element('div', '', 'bowl');
-  const body = element('div', '', 'bowl-body');
-  if (mixed) body.append(element('div', '', 'layer dough'));
-  else {
-    if (order.preparedButter) body.append(element('div', '', 'layer butter'));
+  const prop = bakingProp('mixing-bowl', 'bowl-image');
+  if (mixed) {
+    prop.append(ingredientPortion('dough'));
+  } else {
+    if (order.preparedButter) prop.append(ingredientPortion('butter'));
     for (const task of order.tasks.slice(0, state.used.length)) {
-      const layer = element('div', '', 'layer');
-      layer.dataset.ingredient = task.output.ingredient;
-      body.append(layer);
+      prop.append(ingredientPortion(task.output.ingredient));
     }
   }
-  bowl.append(body, element('strong', 'Миска'));
+  bowl.append(prop, element('strong', 'Миска'));
   return bowl;
 }
 
@@ -409,12 +423,10 @@ function ingredientTool(task) {
     cup.append(element('span', (hasDose ? state.mass : 0) + ' г'));
     tool.append(cup, element('strong', 'Мерная ёмкость'));
   } else {
-    if (hasDose) {
-      const dose = element('div', '', 'ingredient');
-      dose.dataset.ingredient = task.output.ingredient;
-      tool.append(dose);
-    }
-    tool.append(element('div', '', 'scale-pan'), element('div', (hasDose ? state.mass : 0) + ' г', 'scale-base'), element('strong', 'Весы'));
+    const prop = bakingProp('kitchen-scale', 'scale-image');
+    if (hasDose) prop.append(ingredientPortion(task.output.ingredient));
+    prop.append(element('span', (hasDose ? state.mass : 0) + ' г', 'scale-display'));
+    tool.append(prop, element('strong', 'Весы'));
   }
   return tool;
 }
@@ -426,7 +438,8 @@ function addIngredient(order, phase) {
 }
 
 function renderTools(order, task) {
-  const visual = element('div', '', 'tool-visual');
+  const visual = element('div', '', 'tool-visual baking-tools');
+  if (!task) visual.classList.add('one-prop');
   visual.setAttribute('aria-hidden', 'true');
   const target = $('#tool-action');
   target.replaceChildren();
