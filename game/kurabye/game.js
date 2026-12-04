@@ -1,10 +1,15 @@
-import { chocolatePhases, chocolateView, doseText } from './chocolate.js';
+import { chocolatePhases, chocolateView, grams } from './chocolate.js';
+import { giftBoxes, giftPhases, giftView } from './gifts.js';
 
 const $ = (selector) => document.querySelector(selector);
 const screens = ['hall', 'bench', 'book'];
 const key = 'urock.kurabye.first-order';
 const weighing = ['solve', 'checked', 'weighed'];
 const finishing = ['mix', 'pipe', 'bake', 'place', 'done'];
+const workshops = {
+  chocolate: { phases: chocolatePhases, view: chocolateView, finish: 'set' },
+  gifts: { phases: giftPhases, view: giftView, finish: 'closeBoxes' }
+};
 
 let bank;
 let state;
@@ -51,14 +56,14 @@ function validSave(value) {
   if (!Array.isArray(completed) || completed.length !== order || !completed.every((records, index) =>
     validRecords(records, bank.orders[index].tasks, bank.orders[index].tasks.length))) return false;
   const task = recipe.tasks[step];
-  const chocolate = recipe.id === 'chocolate';
-  const phases = chocolate ? chocolatePhases(task) : task ? weighing : finishing;
+  const workshop = workshops[recipe.id];
+  const phases = workshop ? workshop.phases(task) : task ? weighing : finishing;
   if (!phases.includes(phase)) return false;
   if (!draft || Array.isArray(draft) || typeof draft !== 'object' ||
       !Object.values(draft).every((entry) => typeof entry === 'string') ||
       !Number.isInteger(hints) || hints < 0 || hints > 2 || typeof explained !== 'boolean') return false;
   if (!validRecords(used, recipe.tasks, step)) return false;
-  if (chocolate) return mass === null && (task && phase !== 'solve' ? validDoses(task, doses) : doses === null);
+  if (workshop) return mass === null && (task && phase !== 'solve' ? validDoses(task, doses) : doses === null);
   const hasMass = phase === 'checked' || phase === 'weighed';
   return hasMass ? mass === ingredientMass(task) : mass === null;
 }
@@ -75,7 +80,8 @@ function restore() {
     const previous = JSON.parse(item);
     const migrated = previous?.version === 1
       ? { ...previous, order: 0, completed: [], doses: null, version: bank.version }
-      : previous?.version === 2 ? { ...previous, doses: null, version: bank.version } : previous;
+      : previous?.version === 2 ? { ...previous, doses: null, version: bank.version }
+      : previous?.version === 3 ? { ...previous, version: bank.version } : previous;
     if (validSave(migrated)) return migrated;
     storageNotice('Сохранённый заказ несовместим с этой версией. Можно начать новый.');
   } catch {
@@ -128,12 +134,18 @@ function cookies(order, raw = false, batch = false) {
   return tray;
 }
 
-function product(order) {
-  if (order.id !== 'chocolate') return cookies(order);
+function product(order, records) {
+  if (!workshops[order.id]) return cookies(order);
   const plate = element('div', '', 'cookies');
   plate.dataset.dish = order.id;
   plate.setAttribute('aria-hidden', 'true');
-  plate.append(element('span', '', 'chocolate-bar'), element('span', '', 'chocolate-bar small-bar'));
+  if (order.id === 'gifts') {
+    const count = order.boxes;
+    plate.append(giftBoxes({ element, count, cells: records[0].doses[0] / count,
+      hazelnut: records[1].doses[1] / count, caramel: records[2].doses[0], closed: true }));
+  } else {
+    plate.append(element('span', '', 'chocolate-bar'), element('span', '', 'chocolate-bar small-bar'));
+  }
   const picture = element('img', '', 'pastry-plate');
   picture.alt = '';
   picture.addEventListener('load', () => plate.replaceChildren(picture), { once: true });
@@ -148,9 +160,9 @@ function renderHall() {
   const display = $('#display-case');
   display.replaceChildren();
   const plated = bank.orders.slice(0, state.order + Number(done));
-  for (const recipe of plated) {
+  for (const [index, recipe] of plated.entries()) {
     const dish = element('div', '', 'display-dish');
-    dish.append(product(recipe), element('p', recipe.title + ' на витрине'));
+    dish.append(product(recipe, state.completed[index] ?? state.used), element('p', recipe.title + ' на витрине'));
     display.append(dish);
   }
   if (!plated.length) display.append(element('p', 'Витрина пока пуста'));
@@ -179,7 +191,7 @@ function normalise(field, entry) {
   const reading = field.unit === 'г' ? value.replace(/\s*г$/u, '') : value;
   if (!/^(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:[.,][0-9]+)?$/u.test(reading)) return null;
   const number = Number(reading.replace(/[ \u00a0\u202f]/gu, '').replace(',', '.'));
-  return Number.isFinite(number) && number > 0 ? number : null;
+  return Number.isFinite(number) && number > 0 && (!field.integer || Number.isSafeInteger(number)) ? number : null;
 }
 
 function makeField(field) {
@@ -434,8 +446,8 @@ function renderTools(order, task) {
   $('#tool-status').textContent = status;
 }
 
-function renderChocolate(order, task) {
-  const { visual, status, action, next } = chocolateView({ order, task, state, element, product });
+function renderWorkshop(workshop, order, task) {
+  const { visual, status, action, next } = workshop.view({ order, task, state, element, product });
   visual.setAttribute('aria-hidden', 'true');
   $('#tools').replaceChildren(visual);
   $('#tool-status').textContent = status;
@@ -447,7 +459,7 @@ function renderChocolate(order, task) {
       if (next === 'apply') {
         const step = state.step + 1;
         const used = [...state.used, { doses: state.doses, explained: state.explained }];
-        advance(phase, { ...blankOrder(), step, phase: step === order.tasks.length ? 'set' : 'solve', used });
+        advance(phase, { ...blankOrder(), step, phase: step === order.tasks.length ? workshop.finish : 'solve', used });
       } else {
         advance(phase, next);
       }
@@ -457,9 +469,16 @@ function renderChocolate(order, task) {
   }
 }
 
+function resultText(task, values) {
+  return task.output.labels.map((label, index) => {
+    const amount = task.output.units ? values[index] + ' ' + task.output.units[index] : grams(values[index]);
+    return label + ' — ' + amount;
+  }).join(', ');
+}
+
 function checkedText(order, task) {
   const output = task.output;
-  if (output.fields) return doseText(task, state.doses);
+  if (output.fields) return resultText(task, state.doses);
   const reference = answerOf(task, output.referenceField) ?? output.referenceMass;
   if (!order.portions) return output.label + ' · ' + state.mass + ' г';
   return output.label + ' · ' + reference + ' г на ' + order.portions.reference +
@@ -486,7 +505,8 @@ function renderBench() {
     card.append(element('p', state.phase === 'done' ? 'Три расчёта выполнены, заказ выставлен в торговом зале.' :
       order.finishNote));
   }
-  if (order.id === 'chocolate') renderChocolate(order, task);
+  const workshop = workshops[order.id];
+  if (workshop) renderWorkshop(workshop, order, task);
   else renderTools(order, task);
 }
 
@@ -494,10 +514,11 @@ function recipeTable(order, records, current) {
   const table = element('table');
   table.append(element('caption', order.title));
   if (order.portions) table.classList.add('with-reference');
-  if (order.id === 'chocolate') table.classList.add('with-doses');
-  const header = order.portions ? [order.portions.reference + ' шт.', order.portions.order + ' шт.'] : ['Масса'];
+  const workshop = workshops[order.id];
+  if (workshop) table.classList.add('with-doses');
+  const header = order.portions ? [order.portions.reference + ' шт.', order.portions.order + ' шт.'] : [workshop ? 'Расчёт' : 'Масса'];
   const row = table.createTHead().insertRow();
-  for (const title of [order.id === 'chocolate' ? 'Этап' : 'Ингредиент', ...header, 'Статус']) {
+  for (const title of [workshop ? 'Этап' : 'Ингредиент', ...header, 'Статус']) {
     const cell = element('th', title);
     cell.scope = 'col';
     row.append(cell);
@@ -512,7 +533,7 @@ function recipeTable(order, records, current) {
     const entry = [output.label];
     if (output.fields) {
       const doses = record?.doses ?? (current && index === state.step ? state.doses : null);
-      rows.push([output.label, doses ? doseText(task, doses) : '—',
+      rows.push([output.label, doses ? resultText(task, doses) : '—',
         record ? (record.explained ? 'Применено · С разбором' : 'Применено') : doses ? 'Расчёт проверен' : 'Ждёт расчёта']);
       continue;
     }

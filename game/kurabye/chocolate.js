@@ -4,10 +4,6 @@ export function grams(value) {
   return number.format(value) + ' г';
 }
 
-export function doseText(task, doses) {
-  return task.output.labels.map((label, index) => label + ' — ' + grams(doses[index])).join(', ');
-}
-
 export function chocolatePhases(task) {
   if (!task) return ['set', 'unmold', 'place', 'done'];
   if (task.output.action === 'salt') return ['solve', 'checked', 'saltedLarge'];

@@ -211,3 +211,29 @@ dialog::backdrop { background: #251606aa; }
 .chocolate-fill { height: .85rem; background: #2f1e194d; border-radius: .3rem; margin-bottom: .28rem; overflow: hidden; }
 .chocolate-fill::before { content: ''; display: block; width: var(--level); height: 100%; background: linear-gradient(#ac7654, #75442e); border-radius: .3rem; }
 .with-doses th:nth-child(2) { width: 43%; }
+.gift-tools { display: block; min-height: 0; }
+.gift-boxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .45rem;
+  width: 100%;
+}
+.gift-box {
+  aspect-ratio: 1.3;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  background: #e8c99e;
+  border: 2px solid #fff1d2;
+  box-shadow: inset 0 0 0 1px #885d3c, 0 3px 4px #30201a66;
+  border-radius: .35rem;
+  padding: .2rem;
+}
+.gift-box-label { text-align: center; font-size: .75rem; }
+.gift-lid { background: linear-gradient(90deg, transparent 40%, #773c3d 40% 58%, transparent 58%), #e8c99e; }
+.gift-insert { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .12rem; }
+.gift-cell { display: grid; place-items: center; aspect-ratio: 1; background: #b89874; border-radius: .2rem; }
+.gift-cell.hazelnut::after, .gift-cell.caramel::after { content: ''; width: 83%; height: 83%; box-shadow: 0 1px 2px #40271e90; }
+.gift-cell.hazelnut::after { border-radius: 50%; background: radial-gradient(circle at 34% 26%, #dea86d 0 9%, transparent 14%), #512e22; }
+.gift-cell.caramel::after { border-radius: .15rem; background: linear-gradient(135deg, #efc38b, #b5703b); }
+.display-dish .gift-boxes { min-width: 5rem; gap: .2rem; }
