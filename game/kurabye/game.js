@@ -197,10 +197,11 @@ function renderHall() {
   const display = $('#display-case');
   display.replaceChildren();
   const plated = bank.orders.slice(0, state.order + Number(done));
-  display.classList.toggle('full-display', ready);
+  display.classList.toggle('has-products', plated.length > 0);
+  display.style.setProperty('--dish-count', plated.length);
   for (const [index, recipe] of plated.entries()) {
     const dish = element('div', '', 'display-dish');
-    dish.append(product(recipe, state.completed[index] ?? state.used), element('p', recipe.title + ' на витрине'));
+    dish.append(product(recipe, state.completed[index] ?? state.used), element('p', recipe.title));
     display.append(dish);
   }
   if (!plated.length) display.append(element('p', 'Витрина пока пуста'));

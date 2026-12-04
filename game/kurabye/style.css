@@ -194,10 +194,24 @@ dialog::backdrop { background: #251606aa; }
   .ratio-mark { padding-top: 1.65rem; }
   .suggestions button { padding-inline: .45rem; }
 }
-.display-case { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: .45rem; align-items: end; }
-.display-dish { display: grid; justify-items: center; align-content: end; width: 100%; }
-.display-dish .cookies { min-height: 3.5rem; }
-.display-dish p { text-align: center; font-size: .9rem; }
+.display-case.has-products {
+  width: min(100%, max(28rem, calc(var(--dish-count) * 13.5rem)));
+  grid-template-columns: repeat(var(--dish-count), minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(.45rem, 1vw, 1rem);
+}
+.display-dish {
+  --art-height: clamp(4.5rem, 8vw, 7rem);
+  display: grid;
+  grid-template-rows: var(--art-height) auto;
+  justify-items: center;
+  min-width: 0;
+  width: 100%;
+  gap: .3rem;
+}
+.display-dish .cookies { min-width: 0; width: 100%; align-self: stretch; align-items: end; padding: 0; }
+.display-dish .pastry-plate { width: min(100%, 12rem); height: var(--art-height); object-position: center bottom; }
+.display-dish p { max-width: 100%; text-align: center; font-size: .9rem; overflow-wrap: anywhere; }
 .pastry-plate { width: min(100%, 9rem); height: 5.3rem; object-fit: contain; }
 .cookies[data-dish="oatmeal"] .cookie {
   border-radius: 47% 54% 46% 52%;
@@ -382,16 +396,13 @@ dialog::backdrop { background: #251606aa; }
 #reserve-card > button:first-child { margin-bottom: .85rem; }
 #reserve-card .tool-visual { margin-top: .75rem; }
 #recipe > button { margin-top: 1.2rem; }
-.display-case.full-display { width: min(100%, 46rem); }
-.full-display .display-dish { align-content: stretch; grid-template-rows: auto 1fr; height: 100%; }
-.full-display .display-dish > p { align-self: stretch; }
-@media (min-width: 720px) {
-  .display-case.full-display { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 720px) {
+  .display-case.has-products { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
 }
 @media (max-width: 420px) {
-  .full-display .display-dish:last-child { grid-column: 1 / -1; }
+  .display-case.has-products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .display-dish:last-child:nth-child(odd) { grid-column: 1 / -1; max-width: 11rem; }
 }
-
 body:has(#hall:not([hidden])) {
   display: grid;
   grid-template-areas: "header" "main" "footer";
