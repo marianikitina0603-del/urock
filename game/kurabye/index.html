@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Курабье. Секрет идеальных пропорций</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <header class="frame masthead">
+    <a href="../index.html" class="back">← Игры UROCK</a>
+    <p>6 класс · Отношения и пропорции</p>
+    <h1>Курабье<span>Секрет идеальных пропорций</span></h1>
+    <nav aria-label="Пространства кондитерской">
+      <button type="button" data-screen="hall">Торговый зал</button>
+      <button type="button" data-screen="bench">Рабочий стол</button>
+      <button type="button" data-screen="book">Книга рецептов</button>
+    </nav>
+  </header>
+  <main class="frame">
+    <p id="storage-status" role="status" hidden></p>
+    <section id="hall" aria-labelledby="hall-title" hidden>
+      <div class="hall-scene">
+        <h2 id="hall-title" tabindex="-1">Витрина</h2>
+        <span class="sign">Закрыто</span>
+        <div id="display-case" class="display-case"></div>
+      </div>
+      <div class="panel order">
+        <div><h3 id="order-title"></h3><p id="hall-message"></p></div>
+        <button id="open-order" class="primary" type="button"></button>
+      </div>
+    </section>
+    <section id="bench" aria-labelledby="bench-title" hidden>
+      <div class="bench-grid">
+        <article class="panel">
+          <p id="step-label" class="eyebrow"></p>
+          <h2 id="bench-title" tabindex="-1"></h2>
+          <div id="card"></div>
+        </article>
+        <article class="panel instrument" aria-labelledby="tool-title">
+          <h3 id="tool-title" tabindex="-1">Рабочий стол</h3>
+          <div id="tools"></div>
+          <p id="tool-status" role="status" aria-atomic="true"></p>
+          <div id="tool-action"></div>
+        </article>
+      </div>
+    </section>
+    <section id="book" class="panel" aria-labelledby="book-title" hidden>
+      <h2 id="book-title" tabindex="-1">Книга рецептов</h2>
+      <p>Учебная технологическая карта. Показаны величины для расчётов на уроке.</p>
+      <div id="recipe"></div>
+    </section>
+    <section id="load-status" class="panel" aria-live="polite">
+      <p>Загружаем карточки заказа…</p>
+    </section>
+  </main>
+  <footer class="frame"><span>Пробный заказ · Курабье</span><button type="button" id="reset" hidden>Начать заново</button></footer>
+  <dialog id="reset-dialog">
+    <form method="dialog">
+      <h2>Начать заново?</h2>
+      <p>Первый заказ откроется с пустой витриной. Текущий прогресс будет удалён.</p>
+      <button value="cancel" autofocus>Отмена</button>
+      <button value="reset" class="primary">Начать заново</button>
+    </form>
+  </dialog>
+</body>
+</html>
