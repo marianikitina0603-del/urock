@@ -158,5 +158,13 @@
     "category": "algebra",
     "path": "lessons/grade10/algebra/coordinate-number-circle-v331.html",
     "label": "10 класс · Алгебра · 1/2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-profile-logarithms-v331-20261204",
+    "title": "Логарифмы — ЕГЭ профиль",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/logarithms-v331.html",
+    "label": "11 класс · ЕГЭ профиль · 3/4/5/6 занятий по 60 минут · v3.3.1"
   }
 ]
