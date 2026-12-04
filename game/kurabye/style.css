@@ -7,6 +7,9 @@
   --line: #ded0bf;
   --wine: #773a33;
   --gold: #eed29d;
+  --frame-width: min(1728px, calc(100% - clamp(1.25rem, 3.2vw, 4rem)));
+  --hall-background: linear-gradient(180deg, #2c170f88, transparent 36%, #2c170f20 56%, #2c170f85),
+    url("assets/hall.webp") center 58% / cover, linear-gradient(#89603e, #d6b17c 50%, #865635);
   font: 16px/1.5 system-ui, sans-serif;
   color: var(--ink);
   background: #f0e2d0;
@@ -14,7 +17,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: radial-gradient(ellipse at 50% 0, #fff4db, #ead7c0 80%); }
-.frame { width: min(1728px, calc(100% - clamp(1.25rem, 3.2vw, 4rem))); margin: 0 auto; }
+.frame { width: var(--frame-width); margin: 0 auto; }
 .masthead { padding: 0 0 .5rem; text-align: center; }
 .masthead-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: .85rem; font-size: .85rem; }
 .masthead-meta p { margin: 0; color: var(--muted); }
@@ -57,7 +60,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   min-height: clamp(270px, 51svh, 520px);
   border-radius: 1rem;
   border: 1px solid #815436;
-  background: linear-gradient(180deg,#2c170f88,transparent 36%,#2c170f20 56%,#2c170f85), var(--hall-art, none) center 60% / cover, linear-gradient(#89603e, #d6b17c 50%, #865635);
+  background: var(--hall-background);
   padding: 1rem .75rem 1.25rem;
   color: #fff7e6;
   overflow: hidden;
@@ -136,7 +139,6 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 dialog { width: min(92vw, 24rem); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: .85rem; padding: 1.25rem; }
 dialog::backdrop { background: #251606aa; }
 @media (max-width: 720px) { .bench-grid { grid-template-columns: 1fr; } .order { align-items: stretch; flex-direction: column; } }
-.hall-scene { --hall-art: url("assets/hall.webp"); }
 .tool-visual { background: url("assets/bench.webp") center / cover, linear-gradient(#d49c66, #a5643c); }
 
 @media (max-width: 500px) {
@@ -274,3 +276,37 @@ dialog::backdrop { background: #251606aa; }
 @media (max-width: 420px) {
   .full-display .display-dish:last-child { grid-column: 1 / -1; }
 }
+
+body:has(#hall:not([hidden])) {
+  display: grid;
+  grid-template-areas: "header" "main" "footer";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+}
+body:has(#hall:not([hidden]))::before {
+  content: "";
+  grid-area: 2 / 1 / 4 / 2;
+  justify-self: center;
+  width: var(--frame-width);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--hall-background);
+  pointer-events: none;
+}
+body:has(#hall:not([hidden])) > header { grid-area: header; }
+body:has(#hall:not([hidden])) > main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+body:has(#hall:not([hidden])) > footer {
+  grid-area: footer;
+  position: relative;
+  padding: .65rem;
+  color: #fff7e6;
+  text-shadow: 0 1px 5px #23140b;
+}
+#hall:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
+body:has(#hall:not([hidden])) .hall-scene { flex: 1; background: none; border: 0; }
+#hall .order { margin: 0 .65rem; background: #fffaf1f2; }
