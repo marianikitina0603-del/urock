@@ -1,14 +1,18 @@
 import { chocolatePhases, chocolateView, grams } from './chocolate.js';
 import { giftBoxes, giftPhases, giftView } from './gifts.js';
 
+import { cakePhases, cakeShape, cakeView } from './cake.js';
+import { reserveVisual } from './reserve.js';
+
 const $ = (selector) => document.querySelector(selector);
-const screens = ['hall', 'bench', 'book'];
+const screens = ['hall', 'bench', 'book', 'reserve'];
 const key = 'urock.kurabye.first-order';
 const weighing = ['solve', 'checked', 'weighed'];
 const finishing = ['mix', 'pipe', 'bake', 'place', 'done'];
 const workshops = {
   chocolate: { phases: chocolatePhases, view: chocolateView, finish: 'set' },
-  gifts: { phases: giftPhases, view: giftView, finish: 'closeBoxes' }
+  gifts: { phases: giftPhases, view: giftView, finish: 'closeBoxes' },
+  cake: { phases: cakePhases, view: cakeView, finish: 'stand' }
 };
 
 let bank;
@@ -19,7 +23,7 @@ function blankOrder() {
 }
 
 function fresh() {
-  return { version: bank.version, screen: 'hall', order: 0, completed: [], ...blankOrder() };
+  return { version: bank.version, screen: 'hall', order: 0, completed: [], opened: false, menu: false, extras: {}, extra: null, ...blankOrder() };
 }
 
 function currentOrder() {
@@ -48,9 +52,15 @@ function validRecords(records, tasks, count) {
   });
 }
 
+function validAttempt(attempt) {
+  return attempt?.draft && !Array.isArray(attempt.draft) && typeof attempt.draft === 'object' &&
+    Object.values(attempt.draft).every((entry) => typeof entry === 'string') &&
+    Number.isInteger(attempt.hints) && attempt.hints >= 0 && attempt.hints <= 2 && typeof attempt.explained === 'boolean';
+}
+
 function validSave(value) {
   if (!value || value.version !== bank.version || !screens.includes(value.screen)) return false;
-  const { step, phase, draft, hints, explained, mass, doses, used, order, completed } = value;
+  const { step, phase, mass, doses, used, order, completed, opened, menu, extras, extra } = value;
   const recipe = Number.isInteger(order) && bank.orders[order];
   if (!recipe || !Number.isInteger(step) || step < 0 || step > recipe.tasks.length) return false;
   if (!Array.isArray(completed) || completed.length !== order || !completed.every((records, index) =>
@@ -59,9 +69,17 @@ function validSave(value) {
   const workshop = workshops[recipe.id];
   const phases = workshop ? workshop.phases(task) : task ? weighing : finishing;
   if (!phases.includes(phase)) return false;
-  if (!draft || Array.isArray(draft) || typeof draft !== 'object' ||
-      !Object.values(draft).every((entry) => typeof entry === 'string') ||
-      !Number.isInteger(hints) || hints < 0 || hints > 2 || typeof explained !== 'boolean') return false;
+  if (!validAttempt(value) || typeof opened !== 'boolean' || typeof menu !== 'boolean') return false;
+  const ready = order === bank.orders.length - 1 && phase === 'done';
+  if ((opened || menu) && !ready) return false;
+  if (!extras || typeof extras !== 'object' || Array.isArray(extras) ||
+      (!opened && (value.screen === 'reserve' || extra || Object.keys(extras).length))) return false;
+  if (extra !== null && !bank.reserve.some((task) => task.id === extra)) return false;
+  if (!Object.entries(extras).every(([id, attempt]) => {
+    const task = bank.reserve.find((item) => item.id === id);
+    return task && validAttempt(attempt) && typeof attempt.applied === 'boolean' &&
+      (attempt.values === null ? !attempt.applied : validDoses(task, attempt.values));
+  })) return false;
   if (!validRecords(used, recipe.tasks, step)) return false;
   if (workshop) return mass === null && (task && phase !== 'solve' ? validDoses(task, doses) : doses === null);
   const hasMass = phase === 'checked' || phase === 'weighed';
@@ -78,10 +96,9 @@ function restore() {
     const item = localStorage.getItem(key);
     if (!item) return fresh();
     const previous = JSON.parse(item);
-    const migrated = previous?.version === 1
-      ? { ...previous, order: 0, completed: [], doses: null, version: bank.version }
-      : previous?.version === 2 ? { ...previous, doses: null, version: bank.version }
-      : previous?.version === 3 ? { ...previous, version: bank.version } : previous;
+    const migrated = [1, 2, 3, 4].includes(previous?.version)
+      ? { ...fresh(), ...previous, version: bank.version }
+      : previous;
     if (validSave(migrated)) return migrated;
     storageNotice('Сохранённый заказ несовместим с этой версией. Можно начать новый.');
   } catch {
@@ -116,7 +133,7 @@ function switchTo(screen) {
   state.screen = screen;
   save();
   render();
-  $({ hall: '#hall-title', bench: '#bench-title', book: '#book-title' }[screen]).focus();
+  $({ hall: '#hall-title', bench: '#bench-title', book: '#book-title', reserve: '#reserve-title' }[screen]).focus();
 }
 
 function cookies(order, raw = false, batch = false) {
@@ -143,6 +160,8 @@ function product(order, records) {
     const count = order.boxes;
     plate.append(giftBoxes({ element, count, cells: records[0].doses[0] / count,
       hazelnut: records[1].doses[1] / count, caramel: records[2].doses[0], closed: true }));
+  } else if (order.id === 'cake') {
+    plate.append(cakeShape(element, 2, true, true, true));
   } else {
     plate.append(element('span', '', 'chocolate-bar'), element('span', '', 'chocolate-bar small-bar'));
   }
@@ -157,9 +176,28 @@ function renderHall() {
   const order = currentOrder();
   const done = state.phase === 'done';
   const next = bank.orders[state.order + 1];
+  const ready = done && !next;
+  const sign = $('#shop-sign');
+  sign.textContent = state.opened ? 'Открыто' : 'Закрыто';
+  sign.disabled = !ready || state.opened;
+  sign.onclick = () => {
+    if (!ready || state.opened) return;
+    state.opened = true;
+    switchTo('hall');
+  };
+  $('.hall-scene').classList.toggle('shop-open', state.opened);
+  $('#display-menu').hidden = !state.menu;
+  const menu = $('#add-menu');
+  menu.hidden = !ready || state.menu || state.opened;
+  menu.onclick = () => {
+    if (!ready || state.menu || state.opened) return;
+    state.menu = true;
+    switchTo('hall');
+  };
   const display = $('#display-case');
   display.replaceChildren();
   const plated = bank.orders.slice(0, state.order + Number(done));
+  display.classList.toggle('full-display', ready);
   for (const [index, recipe] of plated.entries()) {
     const dish = element('div', '', 'display-dish');
     dish.append(product(recipe, state.completed[index] ?? state.used), element('p', recipe.title + ' на витрине'));
@@ -170,6 +208,11 @@ function renderHall() {
   $('#hall-message').textContent = done
     ? (next ? 'На витрине стало уютнее. Следующий заказ — ' + next.title.toLowerCase() + '.' : 'Готово заказов: ' + plated.length + '. Карты доступны в книге рецептов.')
     : order.intro;
+  if (ready) {
+    $('#order-title').textContent = state.opened ? 'Кондитерская открыта!' : 'Витрина готова';
+    $('#hall-message').textContent = state.opened ? 'Открыто. Первую коробку уже просят отложить.' :
+      'Пять заказов на витрине. Переверни табличку «Закрыто», чтобы открыть кондитерскую.';
+  }
   const open = $('#open-order');
   const inProgress = state.step || state.phase !== 'solve' || Object.keys(state.draft).length;
   open.textContent = done ? (next ? 'Открыть следующий заказ' : 'Посмотреть рецепты') : (inProgress ? 'Продолжить заказ' : 'Открыть заказ');
@@ -194,7 +237,7 @@ function normalise(field, entry) {
   return Number.isFinite(number) && number > 0 && (!field.integer || Number.isSafeInteger(number)) ? number : null;
 }
 
-function makeField(field) {
+function makeField(field, attempt) {
   const holder = element('div', '', 'part');
   const label = element('label', field.label);
   label.htmlFor = 'answer-' + field.id;
@@ -202,16 +245,16 @@ function makeField(field) {
   control.id = label.htmlFor;
   control.name = field.id;
   if (field.options) {
-    control.add(new Option('Выбери карту', ''));
+    control.add(new Option('Выбери ответ', ''));
     for (const option of field.options) control.add(new Option(option.label, option.value));
   } else {
     control.type = 'text';
     control.inputMode = field.type === 'symbol' ? 'text' : 'decimal';
     control.autocomplete = 'off';
   }
-  control.value = state.draft[field.id] ?? '';
+  control.value = attempt.draft[field.id] ?? '';
   control.addEventListener('input', () => {
-    state.draft[field.id] = control.value;
+    attempt.draft[field.id] = control.value;
     control.removeAttribute('aria-invalid');
     save();
   });
@@ -232,7 +275,7 @@ function makeField(field) {
   return holder;
 }
 
-function buildForm(task) {
+function buildForm(task, attempt, onCorrect) {
   const form = element('form');
   const grouped = new Set();
   if (task.groups) {
@@ -248,7 +291,7 @@ function buildForm(task) {
       const pair = element('div', '', 'pair');
       for (const [index, id] of group.fields.entries()) {
         if (index) pair.append(element('span', ':', 'ratio-mark'));
-        pair.append(makeField(task.fields.find((field) => field.id === id)));
+        pair.append(makeField(task.fields.find((field) => field.id === id), attempt));
         grouped.add(id);
       }
       fields.append(pair);
@@ -256,7 +299,7 @@ function buildForm(task) {
     }
     form.append(formula);
   }
-  for (const field of task.fields.filter((item) => !grouped.has(item.id))) form.append(makeField(field));
+  for (const field of task.fields.filter((item) => !grouped.has(item.id))) form.append(makeField(field, attempt));
   const check = element('button', 'Проверить', 'primary');
   check.type = 'submit';
   const feedback = element('p');
@@ -265,7 +308,7 @@ function buildForm(task) {
   form.append(check, feedback);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (state.phase !== 'solve') return;
+    if (!form.isConnected) return;
     let firstError;
     let invalidFormat = false;
     const values = {};
@@ -289,12 +332,12 @@ function buildForm(task) {
     const result = task.output.fields
       ? { doses: task.output.fields.map((id) => values[id]) }
       : { mass: task.output.packageMass ?? values[task.output.field] };
-    advance('solve', { phase: 'checked', ...result });
+    onCorrect(result);
   });
   return form;
 }
 
-function renderHints(task, container) {
+function renderHints(task, container, attempt) {
   const controls = element('div', '', 'hint-controls');
   const list = element('ol');
   list.id = 'hints';
@@ -303,24 +346,24 @@ function renderHints(task, container) {
   solution.hidden = true;
   solution.setAttribute('aria-live', 'polite');
   const hint = button('', () => {
-    state.hints = Math.min(state.hints + 1, task.hints.length);
+    attempt.hints = Math.min(attempt.hints + 1, task.hints.length);
     save();
     reveal();
     if (hint.hidden) explain.focus();
   });
   const explain = button('Показать разбор', () => {
-    state.explained = true;
+    attempt.explained = true;
     save();
     reveal();
-    $('#card form input, #card form select')?.focus();
+    container.querySelector('form input, form select')?.focus();
   });
   function reveal() {
-    list.replaceChildren(...task.hints.slice(0, state.hints).map((text) => element('li', text)));
-    hint.hidden = state.hints >= task.hints.length;
-    hint.textContent = 'Подсказка ' + (state.hints + 1);
-    explain.hidden = state.hints < task.hints.length || state.explained;
-    solution.hidden = !state.explained;
-    solution.textContent = state.explained ? task.solution : '';
+    list.replaceChildren(...task.hints.slice(0, attempt.hints).map((text) => element('li', text)));
+    hint.hidden = attempt.hints >= task.hints.length;
+    hint.textContent = 'Подсказка ' + (attempt.hints + 1);
+    explain.hidden = attempt.hints < task.hints.length || attempt.explained;
+    solution.hidden = !attempt.explained;
+    solution.textContent = attempt.explained ? task.solution : '';
   }
   controls.append(hint, explain);
   container.append(controls, list, solution);
@@ -472,7 +515,7 @@ function renderWorkshop(workshop, order, task) {
 function resultText(task, values) {
   return task.output.labels.map((label, index) => {
     const amount = task.output.units ? values[index] + ' ' + task.output.units[index] : grams(values[index]);
-    return label + ' — ' + amount;
+    return label + ' — ' + amount.trimEnd();
   }).join(', ');
 }
 
@@ -495,8 +538,8 @@ function renderBench() {
   if (task) {
     card.append(element('p', task.prompt));
     if (state.phase === 'solve') {
-      card.append(buildForm(task));
-      renderHints(task, card);
+      card.append(buildForm(task, state, (result) => advance('solve', { phase: 'checked', ...result })));
+      renderHints(task, card, state);
     } else {
       const result = checkedText(order, task);
       card.append(element('p', 'Ответ принят. ' + result + (state.explained ? ' · С разбором' : ''), 'solution'));
@@ -557,9 +600,52 @@ function renderBook() {
   const tables = state.completed.map((records, index) => recipeTable(bank.orders[index], records, false));
   tables.push(recipeTable(currentOrder(), state.used, true));
   $('#recipe').replaceChildren(...tables);
+  if (state.opened) $('#recipe').append(button('Дополнительные заказы', () => switchTo('reserve'), true));
+}
+
+function renderReserve() {
+  const list = $('#reserve-list');
+  const card = $('#reserve-card');
+  list.replaceChildren();
+  card.replaceChildren();
+  if (!state.extra) {
+    for (const task of bank.reserve) {
+      const completed = state.extras[task.id]?.applied ? ' · готово' : '';
+      list.append(button(task.title + ' · ' + task.minutes + ' мин' + completed, () => {
+        state.extra = task.id;
+        switchTo('reserve');
+      }));
+    }
+    return;
+  }
+  const task = bank.reserve.find((item) => item.id === state.extra);
+  const attempt = state.extras[task.id] ??= { draft: {}, hints: 0, explained: false, values: null, applied: false };
+  card.append(button('← Все дополнительные заказы', () => {
+    state.extra = null;
+    switchTo('reserve');
+  }));
+  card.append(element('h3', task.title), element('p', task.prompt));
+  if (attempt.applied) {
+    card.append(element('p', 'Дополнительный заказ готов.', 'solution'), reserveVisual(task, attempt.values, element));
+  } else if (attempt.values) {
+    card.append(element('p', 'Ответ принят. ' + resultText(task, attempt.values), 'solution'),
+      button(task.action, () => {
+        attempt.applied = true;
+        switchTo('reserve');
+      }, true));
+  } else {
+    card.append(buildForm(task, attempt, (result) => {
+      attempt.values = result.doses;
+      switchTo('reserve');
+    }));
+    renderHints(task, card, attempt);
+  }
 }
 
 function render() {
+  $('[data-screen="reserve"]').hidden = !state.opened;
+  if (state.screen !== 'bench') $('#card').replaceChildren();
+  if (state.screen !== 'reserve') $('#reserve-card').replaceChildren();
   for (const name of screens) {
     $('#' + name).hidden = state.screen !== name;
     const nav = $('[data-screen="' + name + '"]');
@@ -568,7 +654,8 @@ function render() {
   }
   if (state.screen === 'hall') renderHall();
   else if (state.screen === 'bench') renderBench();
-  else renderBook();
+  else if (state.screen === 'book') renderBook();
+  else renderReserve();
 }
 
 async function start() {
@@ -576,10 +663,10 @@ async function start() {
     const response = await fetch('tasks.json');
     if (!response.ok) throw new Error('Task bank failed to load.');
     bank = await response.json();
+    const validTask = (task) => (task.output?.fields ?? [task.output?.field])
+      .every((id) => Number.isFinite(answerOf(task, id))) && task.hints?.length === 2;
     if (!Number.isInteger(bank.version) || !bank.orders?.length || bank.orders.some((order) =>
-      !order.tasks?.length || order.tasks.some((task) =>
-        !(task.output?.fields ?? [task.output?.field]).every((id) => Number.isFinite(answerOf(task, id))) ||
-        task.hints?.length !== 2))) {
+      !order.tasks?.length || !order.tasks.every(validTask)) || !bank.reserve?.length || !bank.reserve.every(validTask)) {
       throw new Error('Invalid task bank.');
     }
   } catch {
