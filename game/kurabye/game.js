@@ -550,7 +550,7 @@ function renderBench() {
   const card = $('#card');
   card.replaceChildren();
   if (task) {
-    card.append(element('p', task.prompt));
+    for (const paragraph of task.prompt.split('\n\n')) card.append(element('p', paragraph));
     if (state.phase === 'solve') {
       card.append(buildForm(task, state, (result) => advance('solve', { phase: 'checked', ...result })));
       renderHints(task, card, state);
@@ -674,7 +674,7 @@ function render() {
 
 async function start() {
   try {
-    const response = await fetch('tasks.json?v=2');
+    const response = await fetch('tasks.json?v=3');
     if (!response.ok) throw new Error('Task bank failed to load.');
     bank = await response.json();
     const validTask = (task) => (task.output?.fields ?? [task.output?.field])
