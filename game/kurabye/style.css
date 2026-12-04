@@ -239,7 +239,43 @@ dialog::backdrop { background: #251606aa; }
   overflow-wrap: anywhere;
 }
 .chocolate-vat { background: #5a392d; grid-column: 1 / -1; }
-.chocolate-trial { background: #654538; grid-column: 1 / -1; justify-self: center; padding-inline: .85rem; border-radius: 2rem; }
+.chocolate-trial {
+  background: #573728;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 12rem);
+}
+.chocolate-trial-dish {
+  width: min(100%, 6.5rem);
+  height: 3.75rem;
+  display: grid;
+  place-items: center;
+  margin: 0 auto .25rem;
+}
+.chocolate-trial-dish:empty::before {
+  content: "";
+  width: 82%;
+  height: 66%;
+  border-radius: 50%;
+  border: .28rem solid #f1dfbf;
+  background: radial-gradient(ellipse at 36% 25%, #85604a, #41231d);
+  box-shadow: 0 3px #be9b6b, 0 5px 5px #210f0b77;
+}
+.chocolate-trial-dish img { width: 100%; height: 100%; object-fit: contain; }
+.chocolate-ready { align-items: stretch; }
+.chocolate-ready .chocolate-trial { grid-column: auto; }
+.chocolate-finished {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: .5rem .3rem;
+  border: 1px solid #fff4d67a;
+  border-radius: .6rem;
+  background: #fff3e0ed;
+  color: #482d23;
+  overflow-wrap: anywhere;
+}
+.chocolate-finished .pastry-plate { height: 4.5rem; }
 .chocolate-doser.dark { background: #452a23; }
 .chocolate-doser.milk { background: #754730; }
 .chocolate-mold { background: #613a28; }

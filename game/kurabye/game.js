@@ -1,4 +1,4 @@
-import { chocolatePhases, chocolateView, grams } from './chocolate.js';
+import { chocolatePhases, chocolateView, grams } from './chocolate.js?v=2';
 import { giftBoxes, giftPhases, giftView } from './gifts.js';
 
 import { cakePhases, cakeShape, cakeView } from './cake.js';
@@ -673,7 +673,7 @@ function render() {
 
 async function start() {
   try {
-    const response = await fetch('tasks.json');
+    const response = await fetch('tasks.json?v=2');
     if (!response.ok) throw new Error('Task bank failed to load.');
     bank = await response.json();
     const validTask = (task) => (task.output?.fields ?? [task.output?.field])

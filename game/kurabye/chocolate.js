@@ -20,7 +20,13 @@ export function chocolateView({ order, task, state, element, product }) {
   };
   if (state.step > 0) {
     const trial = state.used[0].doses.reduce((sum, dose) => sum + dose, 0);
-    append(visual, 'chocolate-trial', 'Пробный диск', grams(trial));
+    const sample = append(visual, 'chocolate-trial', 'Шоколад на пробу', grams(trial));
+    const dish = element('div', '', 'chocolate-trial-dish');
+    const picture = element('img');
+    picture.alt = '';
+    picture.addEventListener('load', () => dish.replaceChildren(picture), { once: true });
+    picture.src = 'assets/chocolate-sample.webp';
+    sample.prepend(dish);
   }
 
   const salt = task?.output.action === 'salt';
@@ -59,13 +65,16 @@ export function chocolateView({ order, task, state, element, product }) {
         break;
       case 'mixed':
         status = 'Смесь готова · ' + grams(total) + '.';
-        action = task.output.action === 'trial' ? 'Залить пробную форму' : 'Разлить по двум формам';
+        action = task.output.action === 'trial' ? 'Налить в круглую форму' : 'Разлить по двум формам';
         next = 'apply';
         break;
     }
   } else {
     if (state.phase === 'place' || state.phase === 'done') {
-      visual.append(product(order));
+      visual.classList.add('chocolate-ready');
+      const finished = element('div', '', 'chocolate-finished');
+      finished.append(product(order), element('strong', 'Плитки для витрины'));
+      visual.append(finished);
     } else {
       const shown = salt ? (state.phase === 'saltedLarge' ? [state.doses[0], null] : []) : state.used[2].doses;
       for (const [index, mass] of order.molds.entries()) {
@@ -101,7 +110,7 @@ export function chocolateView({ order, task, state, element, product }) {
         next = { phase: 'place' };
         break;
       case 'place':
-        status = 'Две плитки готовы. Пробный диск остаётся на рабочем столе.';
+        status = 'Две плитки готовы. Шоколад на пробу остаётся на рабочем столе.';
         action = 'На витрину';
         next = { phase: 'done', screen: 'hall' };
         break;
