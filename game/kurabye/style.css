@@ -140,3 +140,36 @@ dialog::backdrop { background: #251606aa; }
   .ratio-mark { padding-top: 1.65rem; }
   .suggestions button { padding-inline: .45rem; }
 }
+.display-case { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: .45rem; align-items: end; }
+.display-dish { display: grid; justify-items: center; align-content: end; width: 100%; }
+.display-dish .cookies { min-height: 3.5rem; }
+.display-dish p { text-align: center; font-size: .9rem; }
+.pastry-plate { width: min(100%, 9rem); height: 5.3rem; object-fit: contain; }
+.cookies[data-dish="oatmeal"] .cookie {
+  border-radius: 47% 54% 46% 52%;
+  background: radial-gradient(ellipse at 30% 20%, #f8d49f 0 7%, transparent 10%),
+    radial-gradient(ellipse at 65% 45%, #e8b47d 0 11%, transparent 14%),
+    radial-gradient(ellipse at 40% 72%, #ffcf96 0 9%, transparent 12%), linear-gradient(145deg, #d39455, #9d5a31);
+}
+.cookies.batch { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.cookies.batch .cookie { width: clamp(1.05rem, 3.7vw, 2rem); }
+[data-ingredient="oats"], .measure-fill { background: repeating-linear-gradient(17deg, #b7854f 0 3px, #e1bb80 3px 7px, #f8d49e 7px 10px); }
+[data-ingredient="butter"], .butter-pack { background: #e9c572; }
+.measure-cup, .butter-pack {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  width: 78%;
+  min-height: 3rem;
+  margin: 0 auto .25rem;
+  border-radius: .4rem .4rem .8rem .8rem;
+}
+.measure-cup { background: #fdf2d4d9; border: 2px solid #fff8e6; overflow: hidden; }
+.measure-fill { position: absolute; inset: auto 0 0; height: 54%; z-index: -1; }
+.measure-cup span { border-radius: .2rem; background: var(--paper); padding: 0 .25rem; }
+.butter-pack { border: 2px solid #f5e1a6; box-shadow: inset -.24rem -.25rem #b18f4d45, 0 3px 4px #39291f50; }
+#recipe table + table { margin-top: 1.4rem; }
+#recipe caption { text-align: left; font-weight: 750; padding: .25rem .4rem; }
+.with-reference th:nth-child(2), .with-reference th:nth-child(3) { width: 16%; }
