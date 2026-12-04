@@ -166,5 +166,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/logarithms-v331.html",
     "label": "11 класс · ЕГЭ профиль · 3/4/5/6 занятий по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge-18-grid-2026-v331",
+    "title": "ОГЭ №18. Задачи на клетчатой бумаге",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge18-grid-v331.html",
+    "label": "9 класс · ОГЭ №18 · 1/2/3 занятия по 60 минут · 13 прототипов · v3.3.1"
   }
 ]
