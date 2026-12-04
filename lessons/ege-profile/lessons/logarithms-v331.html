@@ -730,4 +730,112 @@ $('openNotebook').onclick=()=>{captureCurrent();$('nbLesson').innerHTML='<option
 if(!restoreSavedProgress()){readLocation();render();}window.addEventListener('hashchange',()=>{const h=location.hash;const m=h.match(/^#lesson-(\d+)(?:-page-(\d+))?$/);if((state.home&&!m)||(!state.home&&m&&Number(m[1])===state.lesson+1&&Number(m[2]||1)===state.page+1))return;captureCurrent();readLocation();render();saveSoon();});window.addEventListener('load',()=>typesetMath(document.body));
 })();
 
-</script></body></html>
+</script>
+<style id="formula-info-style">
+/* Topic extension: compact formula reference; universal engine unchanged. */
+.formula-info-header{position:relative;padding-right:44px;min-height:36px}
+.formula-info-header .formula-info-button{position:absolute;right:0;top:0;width:34px;height:34px;border:1px solid var(--sage);border-radius:50%;padding:0;background:var(--pale);color:var(--ink);font:bold italic 21px Georgia,serif;line-height:32px;text-align:center;cursor:pointer}
+.formula-info-button:hover,.formula-info-button[aria-expanded=true]{background:var(--sage);color:#fff}
+.formula-info-button:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
+.formula-info-panel{border:1px solid var(--line);border-left:3px solid var(--sage);background:var(--soft-note);color:var(--ink);border-radius:10px;padding:12px 14px;margin:6px 0 12px;font-size:.95rem;overflow-x:auto}
+.formula-info-panel[hidden]{display:none!important}.formula-info-panel p{margin:8px 0;line-height:1.9}.formula-info-panel strong{color:var(--sage)}
+@media print{.formula-info-button,.formula-info-panel{display:none!important}}
+</style>
+<script id="formula-info-extension">
+(() => {
+'use strict';
+const R=String.raw;
+const rules={
+ definition:R`Определение логарифма: \(\log_a u=v\iff a^v=u\), где \(a>0,\ a\ne1,\ u>0\).`,
+ power:R`Свойства степеней: \(a^m a^n=a^{m+n}\), \(\frac{a^m}{a^n}=a^{m-n}\), \((a^m)^n=a^{mn}\), \(\sqrt[n]{a}=a^{1/n}\) при \(a>0\).`,
+ identity:R`Основное логарифмическое тождество: \(a^{\log_a u}=u\). Степень степени: \((a^m)^n=a^{mn}\).`,
+ identitySum:R`\(a^{m+n}=a^ma^n\), \(a^{\log_a u}=u\).`,
+ plus:R`Логарифм произведения: \(\log_a u+\log_a v=\log_a(uv)\) при \(u,v>0\).`,
+ minus:R`Логарифм частного: \(\log_a u-\log_a v=\log_a\frac{u}{v}\) при \(u,v>0\).`,
+ logPower:R`\(\log_a(u^k)=k\log_a u\) при \(u>0\); \(\log_{a^k}u=\frac{1}{k}\log_a u\) при \(k\ne0\).`,
+ change:R`Переход к новому основанию: \(\log_a b=\frac{\log_c b}{\log_c a}\), \(\log_a b\,\log_b c=\log_a c\), \(\log_a b=\frac1{\log_b a}\). Основания положительны и отличны от 1.`,
+ equal:R`На ОДЗ: \(\log_a u=\log_a v\iff u=v\), где \(a>0,\ a\ne1,\ u,v>0\).`,
+ mono:R`На ОДЗ: при \(a>1\) знак сравнения \(\log_a u\) и \(\log_a v\) совпадает со знаком сравнения \(u\) и \(v\); при \(0<a<1\) знак меняется на противоположный.`,
+ sign:R`На ОДЗ знак \(\log_a u\) совпадает со знаком \((a-1)(u-1)\). Для произведения или дроби определите знаки множителей методом интервалов.`,
+ replace:R`Замена: \(t=\log_a u\), тогда \(u=a^t\); \(\log_a^2 u=(\log_a u)^2=t^2\). Не забывайте исходную ОДЗ.`,
+ fracZero:R`\(\frac{P}{Q}=0\iff P=0,\ Q\ne0\).`,
+ fracSign:R`Метод интервалов: знак \(\frac{P}{Q}\) совпадает со знаком \(PQ\) при \(Q\ne0\). Нули знаменателя исключаются.`,
+ productZero:R`\(PQ=0\iff P=0\) или \(Q=0\), при общей ОДЗ.`,
+ trig:R`\(\sin^2 x+\cos^2 x=1\). Решите полученное тригонометрическое уравнение и отберите корни на заданном отрезке.`,
+ graph:R`Если точка \((u;v)\) лежит на графике \(y=\log_a x\), то \(a^v=u\). Используйте отмеченные точки графика.`,
+ derivative:R`\((\ln u)'=\frac{u'}u\) при \(u>0\); \((x^n)'=nx^{n-1}\), производная суммы равна сумме производных. Для экстремума найдите нули производной и проверьте смену её знака.`,
+ derivativePower:R`\((\ln(u^n))'=\frac{nu'}u\) там, где \(u^n>0\) и \(u\ne0\). Для экстремума найдите нули производной и проверьте смену знака.`,
+ endpoints:R`На замкнутом отрезке сравните значения функции на концах и во всех внутренних критических точках.`,
+ application:R`Если \(A=C\log_a\frac{U}{V}\), где \(C\ne0\), то \(\frac{U}{V}=a^{A/C}\).`,
+ diffSquares:R`\((u+v)^2-(u-v)^2=4uv\).`,
+ squares:R`\(u^2=v^2\iff u=v\) или \(u=-v\).`,
+ circle:R`\(x^2+y^2=2px+2qy\iff (x-p)^2+(y-q)^2=p^2+q^2\).`,
+ root:R`\(\sqrt{u}\) определён при \(u\ge0\), равен нулю при \(u=0\).`,
+ count:R`При подсчёте корней с параметром учитывайте ОДЗ, границы отрезка и совпадающие корни: один и тот же корень считается один раз.`,
+ logSquare:R`\(\log_a(u^2)=2\log_a|u|\) при \(u\ne0\).`,
+ logOne:R`\(\log_a 1=0\), \(\log_a a=1\) при \(a>0,\ a\ne1\).`
+};
+const byTitle=new Map();
+function assign(n,ids,...keys){for(const id of ids.split(' ')){const title=`ЕГЭ №${n} · ${id}`;if(byTitle.has(title))throw Error('Duplicate formula '+title);byTitle.set(title,keys.map(k=>rules[k]).join('\n'));}}
+assign(7,'22 23 26 27','power');
+assign(7,'115 125 130 140 141 234','definition','power');
+assign(7,'235 137 138','logPower','definition');
+assign(7,'117 118 123 124 121','identity');
+assign(7,'122','identitySum');
+assign(7,'119 120','identity','change');
+assign(7,'230 126','plus');
+assign(7,'231 232 233 127 128','minus');
+assign(7,'236 133','change','plus');
+assign(7,'129 131 132 136 143','change','logPower');
+assign(7,'142','logOne','minus','change');
+assign(7,'144','plus','logPower','logOne');
+assign(7,'145','minus','logPower','logOne');
+assign(7,'146','change','plus','logPower');
+assign(6,'206 207 208 209 210','equal');
+assign(6,'211 18 19 20 21 25','definition');
+assign(6,'22','logPower','equal');
+assign(6,'23','logOne','plus','equal');
+assign(6,'24','logPower','definition');
+assign(6,'30 31','power','identity','definition');
+assign(11,'426 427 428 429 430','graph');
+assign(9,'339 340 341 342','application','definition');
+assign(12,'452 453 454 455 456 457 458 459 460 461 462 463','derivative');
+assign(12,'464 465 471 472','derivative','endpoints');
+assign(12,'466 467 468','derivativePower');
+assign(12,'469 470','derivativePower','endpoints');
+assign(13,'533 534','fracZero','replace','definition','trig');
+assign(13,'535','definition','trig');
+byTitle.set('ЕГЭ №13 · Ященко, вариант 12', ['productZero','logOne','trig'].map(k=>rules[k]).join('\n'));
+assign(15,'599 600 601','replace','mono');
+assign(15,'602 604 606','minus','mono','fracSign');
+assign(15,'603','logPower','minus','mono');
+assign(15,'605 610 611','plus','mono');
+assign(15,'612 613 614 616 617 618 619 620 621 622 623','replace','logPower','fracSign');
+assign(15,'615','minus','logSquare','fracSign');
+assign(15,'624','change','logSquare','sign');
+assign(15,'625 627 628','logPower','logSquare','plus','mono');
+assign(15,'626','change','replace','sign');
+assign(15,'629 630','change','replace','fracSign');
+assign(15,'633 634','sign','fracSign');
+assign(15,'635 636 637 638 639','change','logPower','sign');
+assign(18,'745','equal','productZero','count');
+assign(18,'746 747','diffSquares','productZero','logOne','count');
+assign(18,'748 749','root','equal','productZero','count');
+assign(18,'752 753','root','logOne','productZero','count');
+assign(18,'776 779','equal','squares','circle','count');
+function enhance(card){
+ const header=card.querySelector('.question-type');if(!header||card.querySelector('.formula-info-button')||!card.querySelector('.hint-question'))return;
+ const title=Array.from(header.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+ const formula=byTitle.get(title);if(!formula)return;
+ const btn=document.createElement('button');btn.type='button';btn.className='formula-info-button';btn.textContent='i';btn.title='Формула или правило';btn.setAttribute('aria-label','Показать формулу или правило');btn.setAttribute('aria-expanded','false');
+ const panel=document.createElement('div');panel.className='formula-info-panel';panel.hidden=true;panel.setAttribute('role','region');panel.setAttribute('aria-label','Формула для задания');
+ const label=document.createElement('strong');label.textContent='Формула / правило';panel.append(label);
+ for(const row of formula.split('\n')){const p=document.createElement('p');p.textContent=row;panel.append(p);}
+ btn.onclick=()=>{panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden&&typeof window.renderMathInElement==='function')window.renderMathInElement(panel,{delimiters:[{left:'\\(',right:'\\)',display:false}],throwOnError:false,strict:'ignore',trust:false});};
+ header.classList.add('formula-info-header');header.append(btn);header.after(panel);
+}
+function scan(){document.querySelectorAll('.question-card[data-question]').forEach(enhance);}
+const observer=new MutationObserver(scan);observer.observe(document.body,{childList:true,subtree:true});scan();
+})();
+</script>
+</body></html>
