@@ -1,3 +1,5 @@
+import { chocolatePhases, chocolateView, doseText } from './chocolate.js';
+
 const $ = (selector) => document.querySelector(selector);
 const screens = ['hall', 'bench', 'book'];
 const key = 'urock.kurabye.first-order';
@@ -8,7 +10,7 @@ let bank;
 let state;
 
 function blankOrder() {
-  return { step: 0, phase: 'solve', draft: {}, hints: 0, explained: false, mass: null, used: [] };
+  return { step: 0, phase: 'solve', draft: {}, hints: 0, explained: false, mass: null, doses: null, used: [] };
 }
 
 function fresh() {
@@ -27,24 +29,36 @@ function ingredientMass(task) {
   return task.output.packageMass ?? answerOf(task, task.output.field);
 }
 
+function validDoses(task, doses) {
+  const fields = task?.output.fields;
+  return Array.isArray(doses) && doses.length === fields?.length &&
+    fields.every((id, index) => doses[index] === answerOf(task, id));
+}
+
 function validRecords(records, tasks, count) {
-  return Array.isArray(records) && records.length === count && records.every((entry, index) =>
-    entry?.mass === ingredientMass(tasks[index]) && typeof entry.explained === 'boolean');
+  return Array.isArray(records) && records.length === count && records.every((entry, index) => {
+    const task = tasks[index];
+    return typeof entry?.explained === 'boolean' &&
+      (task.output.fields ? validDoses(task, entry.doses) : entry.mass === ingredientMass(task));
+  });
 }
 
 function validSave(value) {
   if (!value || value.version !== bank.version || !screens.includes(value.screen)) return false;
-  const { step, phase, draft, hints, explained, mass, used, order, completed } = value;
+  const { step, phase, draft, hints, explained, mass, doses, used, order, completed } = value;
   const recipe = Number.isInteger(order) && bank.orders[order];
   if (!recipe || !Number.isInteger(step) || step < 0 || step > recipe.tasks.length) return false;
   if (!Array.isArray(completed) || completed.length !== order || !completed.every((records, index) =>
     validRecords(records, bank.orders[index].tasks, bank.orders[index].tasks.length))) return false;
   const task = recipe.tasks[step];
-  if (!(task ? weighing : finishing).includes(phase)) return false;
+  const chocolate = recipe.id === 'chocolate';
+  const phases = chocolate ? chocolatePhases(task) : task ? weighing : finishing;
+  if (!phases.includes(phase)) return false;
   if (!draft || Array.isArray(draft) || typeof draft !== 'object' ||
       !Object.values(draft).every((entry) => typeof entry === 'string') ||
       !Number.isInteger(hints) || hints < 0 || hints > 2 || typeof explained !== 'boolean') return false;
   if (!validRecords(used, recipe.tasks, step)) return false;
+  if (chocolate) return mass === null && (task && phase !== 'solve' ? validDoses(task, doses) : doses === null);
   const hasMass = phase === 'checked' || phase === 'weighed';
   return hasMass ? mass === ingredientMass(task) : mass === null;
 }
@@ -60,8 +74,8 @@ function restore() {
     if (!item) return fresh();
     const previous = JSON.parse(item);
     const migrated = previous?.version === 1
-      ? { ...previous, order: 0, completed: [], version: bank.version }
-      : previous;
+      ? { ...previous, order: 0, completed: [], doses: null, version: bank.version }
+      : previous?.version === 2 ? { ...previous, doses: null, version: bank.version } : previous;
     if (validSave(migrated)) return migrated;
     storageNotice('Сохранённый заказ несовместим с этой версией. Можно начать новый.');
   } catch {
@@ -114,6 +128,19 @@ function cookies(order, raw = false, batch = false) {
   return tray;
 }
 
+function product(order) {
+  if (order.id !== 'chocolate') return cookies(order);
+  const plate = element('div', '', 'cookies');
+  plate.dataset.dish = order.id;
+  plate.setAttribute('aria-hidden', 'true');
+  plate.append(element('span', '', 'chocolate-bar'), element('span', '', 'chocolate-bar small-bar'));
+  const picture = element('img', '', 'pastry-plate');
+  picture.alt = '';
+  picture.addEventListener('load', () => plate.replaceChildren(picture), { once: true });
+  picture.src = order.illustration;
+  return plate;
+}
+
 function renderHall() {
   const order = currentOrder();
   const done = state.phase === 'done';
@@ -123,13 +150,13 @@ function renderHall() {
   const plated = bank.orders.slice(0, state.order + Number(done));
   for (const recipe of plated) {
     const dish = element('div', '', 'display-dish');
-    dish.append(cookies(recipe), element('p', recipe.title + ' на витрине'));
+    dish.append(product(recipe), element('p', recipe.title + ' на витрине'));
     display.append(dish);
   }
   if (!plated.length) display.append(element('p', 'Витрина пока пуста'));
   $('#order-title').textContent = done ? 'Заказ готов · ' + order.title : 'Заказ ' + (state.order + 1) + ' · ' + order.title;
   $('#hall-message').textContent = done
-    ? (next ? 'На витрине стало уютнее. Следующий заказ — ' + next.title.toLowerCase() + '.' : 'Два заказа готовы. Обе карты доступны в книге рецептов.')
+    ? (next ? 'На витрине стало уютнее. Следующий заказ — ' + next.title.toLowerCase() + '.' : 'Готово заказов: ' + plated.length + '. Карты доступны в книге рецептов.')
     : order.intro;
   const open = $('#open-order');
   const inProgress = state.step || state.phase !== 'solve' || Object.keys(state.draft).length;
@@ -247,7 +274,10 @@ function buildForm(task) {
       firstError.focus();
       return;
     }
-    advance('solve', { phase: 'checked', mass: task.output.packageMass ?? values[task.output.field] });
+    const result = task.output.fields
+      ? { doses: task.output.fields.map((id) => values[id]) }
+      : { mass: task.output.packageMass ?? values[task.output.field] };
+    advance('solve', { phase: 'checked', ...result });
   });
   return form;
 }
@@ -404,8 +434,32 @@ function renderTools(order, task) {
   $('#tool-status').textContent = status;
 }
 
+function renderChocolate(order, task) {
+  const { visual, status, action, next } = chocolateView({ order, task, state, element, product });
+  visual.setAttribute('aria-hidden', 'true');
+  $('#tools').replaceChildren(visual);
+  $('#tool-status').textContent = status;
+  const target = $('#tool-action');
+  target.replaceChildren();
+  if (action) {
+    const phase = state.phase;
+    target.append(button(action, () => {
+      if (next === 'apply') {
+        const step = state.step + 1;
+        const used = [...state.used, { doses: state.doses, explained: state.explained }];
+        advance(phase, { ...blankOrder(), step, phase: step === order.tasks.length ? 'set' : 'solve', used });
+      } else {
+        advance(phase, next);
+      }
+    }, true));
+  } else if (state.phase === 'done') {
+    target.append(button('Посмотреть витрину', () => switchTo('hall'), true));
+  }
+}
+
 function checkedText(order, task) {
   const output = task.output;
+  if (output.fields) return doseText(task, state.doses);
   const reference = answerOf(task, output.referenceField) ?? output.referenceMass;
   if (!order.portions) return output.label + ' · ' + state.mass + ' г';
   return output.label + ' · ' + reference + ' г на ' + order.portions.reference +
@@ -432,16 +486,18 @@ function renderBench() {
     card.append(element('p', state.phase === 'done' ? 'Три расчёта выполнены, заказ выставлен в торговом зале.' :
       order.finishNote));
   }
-  renderTools(order, task);
+  if (order.id === 'chocolate') renderChocolate(order, task);
+  else renderTools(order, task);
 }
 
 function recipeTable(order, records, current) {
   const table = element('table');
   table.append(element('caption', order.title));
   if (order.portions) table.classList.add('with-reference');
+  if (order.id === 'chocolate') table.classList.add('with-doses');
   const header = order.portions ? [order.portions.reference + ' шт.', order.portions.order + ' шт.'] : ['Масса'];
   const row = table.createTHead().insertRow();
-  for (const title of ['Ингредиент', ...header, 'Статус']) {
+  for (const title of [order.id === 'chocolate' ? 'Этап' : 'Ингредиент', ...header, 'Статус']) {
     const cell = element('th', title);
     cell.scope = 'col';
     row.append(cell);
@@ -454,6 +510,12 @@ function recipeTable(order, records, current) {
     const applied = record?.mass ?? pending;
     const output = task.output;
     const entry = [output.label];
+    if (output.fields) {
+      const doses = record?.doses ?? (current && index === state.step ? state.doses : null);
+      rows.push([output.label, doses ? doseText(task, doses) : '—',
+        record ? (record.explained ? 'Применено · С разбором' : 'Применено') : doses ? 'Расчёт проверен' : 'Ждёт расчёта']);
+      continue;
+    }
     if (order.portions) {
       const reference = output.referenceMass ?? (applied ? answerOf(task, output.referenceField) : null);
       entry.push(reference ? reference + ' г' : '—');
@@ -495,7 +557,8 @@ async function start() {
     bank = await response.json();
     if (!Number.isInteger(bank.version) || !bank.orders?.length || bank.orders.some((order) =>
       !order.tasks?.length || order.tasks.some((task) =>
-        !Number.isFinite(answerOf(task, task.output?.field)) || task.hints?.length !== 2))) {
+        !(task.output?.fields ?? [task.output?.field]).every((id) => Number.isFinite(answerOf(task, id))) ||
+        task.hints?.length !== 2))) {
       throw new Error('Invalid task bank.');
     }
   } catch {
