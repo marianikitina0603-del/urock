@@ -182,5 +182,13 @@
     "category": "mathematics",
     "path": "lessons/grade6/mathematics/fraction-multiplication-division-v331.html",
     "label": "6 класс · математика · 2/3/4 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "grade5-fractions-proper-improper-v331-2026",
+    "title": "Дробь. Правильные и неправильные дроби",
+    "section": "grade5",
+    "category": "mathematics",
+    "path": "lessons/grade5/mathematics/fractions-proper-improper-v331-2026.html",
+    "label": "5 класс · 2/3/4 занятия по 60 минут · интерактивный рабочий лист"
   }
 ]
