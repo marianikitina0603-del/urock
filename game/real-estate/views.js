@@ -1,6 +1,7 @@
+import { draftMarkup } from './draft.js';
 import { byId, cases, figures } from './bank.js';
 import { reference } from './plans.js';
-import { awardTitle, canOpen, clockRemaining, fieldsFor, money, nextCase, number, ready, stats } from './logic.js';
+import { awardTitle, canOpen, clockRemaining, fieldsFor, money, nextCase, number, ready, stats } from './logic.js?v=2';
 import { escapeHtml as e, renderPlan } from './svg.js';
 
 const btn = (label, action, attrs = '', cls = 'button') => `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
@@ -140,10 +141,10 @@ export function desk(state, item, job, zoom, feedback) {
   return `${pageTitle(e(item.title), item.secret ? 'Дело под грифом «Конфиденциально»' : e(item.address || 'Срочная экспертиза'), `<div class="actions">${btn('Формулы', 'reference')}${options}</div>`)}
   <div class="desk-grid"><div class="desk-left">${planBlock(state, item, job, zoom)}<section class="panel detail-panel"><h2>${item.reserve ? 'Исходные документы' : 'Объявление'}</h2>${source(item)}</section><section class="panel detail-panel"><h2>Заявка клиента</h2>${client(item)}</section></div>
   <div class="desk-right"><section class="panel work"><div class="section-top"><h2>Проверка расчётов</h2>${badge(`${known} / ${fieldsFor(item).length}`, 'good')}</div>
-    ${job.planOpen && !job.done ? `<div class="actions desk-tools">${state.settings.maxHints ? btn('Подсказки', 'jump-hints', '', 'button compact') : ''}${btn('Черновик', 'jump-scratch', '', 'button compact')}</div>` : ''}
+    <div class="actions desk-tools">${job.planOpen && !job.done && state.settings.maxHints ? btn('Подсказки', 'jump-hints', '', 'button compact') : ''}${btn('Черновик', 'jump-scratch', '', 'button compact')}</div>
     ${job.planOpen || job.done ? `${geometryField(item, job)}${item.groups.map(group => `<fieldset class="answer-group"><legend>${e(group.title)}</legend><div class="answer-grid">${group.fields.map(field => renderField(field, job)).join('')}</div></fieldset>`).join('')}
       ${job.done ? '' : `<div class="actions check-controls">${btn('Проверить ответы', 'check', '', 'button primary')}<p role="status" id="feedback-summary">${e(feedback)}</p></div>`}` : '<p class="muted">Откройте план объекта, чтобы начать расчёты.</p>'}</section>
-    ${!job.done && job.planOpen ? support(state, item, job) : ''}${conclusion(item, job)}</div></div>`;
+    ${!job.done && job.planOpen ? support(state, item, job) : ''}${draftMarkup(job)}${conclusion(item, job)}</div></div>`;
 }
 
 function support(state, item, job) {
@@ -152,7 +153,7 @@ function support(state, item, job) {
   return `<section class="panel support"><div class="section-top"><h2>Подсказки</h2><small>${job.hints.length} использовано</small></div>
     ${max ? `<div class="actions hint-buttons">${levels.slice(0, max).map((label, index) => btn(`${index + 1}. ${label}`, 'hint', `data-level="${index + 1}"`, 'button compact')).join('')}</div>
       ${job.hints.filter(level => level <= max).sort().map(level => `<details class="help" data-hint="${level}" open><summary>${levels[level - 1]}</summary><p>${e(item.hints[level - 1])}</p></details>`).join('')}` : '<p class="muted">Подсказки отключены преподавателем.</p>'}
-    <details class="scratch"${job.scratch ? ' open' : ''}><summary>Черновик</summary><label class="sr-only" for="scratch">Записи черновика</label><textarea rows="4" id="scratch" maxlength="5000" placeholder="Запишите вычисления или способ разбиения">${e(job.scratch)}</textarea></details></section>`;
+    </section>`;
 }
 
 export function referenceBody() {

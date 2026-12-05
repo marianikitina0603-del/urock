@@ -1,7 +1,8 @@
+import { mountDraft } from './draft.js';
 import { byId } from './bank.js';
-import { canOpen, clockRemaining, finishJob, loadLesson, newJob, newLesson, nextCase, ready, reportCsv, storageKey, validateJob } from './logic.js';
+import { canOpen, clockRemaining, finishJob, loadLesson, newJob, newLesson, nextCase, ready, reportCsv, storageKey, validateJob } from './logic.js?v=2';
 import { escapeHtml as e } from './svg.js';
-import { catalog, clients, desk, office, referenceBody, referencePage, reportPage, solutionBody, teacher, urgent } from './views.js';
+import { catalog, clients, desk, office, referenceBody, referencePage, reportPage, solutionBody, teacher, urgent } from './views.js?v=2';
 
 const main = document.querySelector('#workspace');
 const modal = document.querySelector('#modal');
@@ -70,11 +71,20 @@ function render({ navigate = false, focus, scrollPlan = false } = {}) {
   const scratch = main.querySelector('.scratch');
   const scratchOpen = scratch?.open;
   let content;
-  if (id === 'desk') content = desk(state, ...deskArguments());
+  let job;
+  if (id === 'desk') {
+    const [item, currentJob] = currentCase();
+    job = currentJob;
+    content = desk(state, item, job, zoom, feedback);
+  }
   else if (id === 'catalog') content = catalog(state, category);
   else content = pages[id](state);
   main.innerHTML = content;
-  if (!navigate && id === 'desk' && scratch && main.querySelector('.scratch')) main.querySelector('.scratch').open = scratchOpen;
+  const nextScratch = main.querySelector('.scratch');
+  if (nextScratch) {
+    if (!navigate && scratch) nextScratch.open = scratchOpen;
+    mountDraft(nextScratch, job, save);
+  }
   const plan = main.querySelector('.plan-scroll');
   if (plan && !navigate) {
     plan.scrollLeft = scrollPlan ? (plan.scrollWidth - plan.clientWidth) / 2 : planOffset[0];
@@ -90,10 +100,6 @@ function render({ navigate = false, focus, scrollPlan = false } = {}) {
   }
   if (focus) main.querySelector(focus)?.focus({ preventScroll: true });
   tick();
-}
-function deskArguments() {
-  const [item, job] = currentCase();
-  return [item, job, zoom, feedback];
 }
 function goToCase(id) {
   if (!canOpen(state, id)) return;
@@ -182,7 +188,7 @@ const actions = {
     const scratch = main.querySelector('.scratch');
     if (!scratch) return;
     scratch.open = true;
-    scratch.querySelector('textarea').focus();
+    scratch.querySelector('[data-draft-tool][aria-pressed="true"]').focus();
   },
   solution: button => {
     const item = byId[button.dataset.id];
@@ -286,8 +292,7 @@ main.addEventListener('input', ({ target }) => {
       target.closest('fieldset').classList.remove('incorrect');
       target.closest('fieldset').querySelector('.bad-text')?.remove();
     }
-  } else if (target.id === 'scratch') job.scratch = target.value;
-  else if (target.id === 'case-note') job.note = target.value;
+  } else if (target.id === 'case-note') job.note = target.value;
   else return;
   save();
   if (answer === 'line') render({ focus: '#answer-line' });

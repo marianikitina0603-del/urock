@@ -201,7 +201,46 @@ textarea { display: block; width: 100%; resize: vertical; }
 .hint-buttons { margin-top: .6rem; }
 details { border-top: 1px solid #e5dfd1; padding: .6rem 0 0; margin-top: .65rem; }
 summary { cursor: pointer; color: #23523f; font-weight: 720; }
-details p, .scratch textarea { margin-top: .5rem; }
+details p { margin-top: .5rem; }
+details.scratch { margin: 0; padding: clamp(.85rem, 2.15vw, 1.45rem); border: 1px solid var(--line); }
+.scratch > summary { color: var(--ink); font: clamp(1.48rem, 2.45vw, 1.9rem)/1.12 var(--serif); }
+.draft-body { min-width: 0; margin-top: .75rem; }
+.draft-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin-bottom: .6rem; }
+.draft-toolbar .actions { gap: .35rem; }
+.draft-toolbar .button, .draft-dialog .button { min-height: 40px; touch-action: manipulation; }
+.draft-toolbar [aria-pressed='true'] { background: var(--evergreen); border-color: var(--evergreen); color: #fff9e9; }
+.draft-toolbar [aria-pressed='true']:hover:not(:disabled) { background: #245c49; color: #fff9e9; }
+.draft-paper {
+  --draft-grid: linear-gradient(90deg, #759db25c 1px, transparent 1px), linear-gradient(#759db25c 1px, transparent 1px);
+  overflow: hidden;
+  border: 1px solid #9db8c1;
+  border-radius: 6px;
+  background: #f7fbfa;
+}
+.draft-paper:focus-within { outline: 2px solid #aa5a28; outline-offset: 2px; }
+.draft-paper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background-image: var(--draft-grid);
+  background-size: 3.125% 4.166667%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.draft-paper canvas.erasing { cursor: cell; }
+.draft-paper textarea {
+  display: block;
+  min-height: 12rem;
+  padding: .2rem .55rem;
+  border: 0;
+  background: var(--draft-grid) 0 0 / 24px 24px, #f7fbfa;
+  font: 1rem/24px ui-monospace, Consolas, monospace;
+}
+.draft-dialog { width: min(96%, 950px); max-height: 94dvh; }
+.draft-dialog .draft-body { margin: 0; padding: .75rem; }
+.draft-dialog .draft-paper { width: min(100%, calc((94dvh - 8.5rem) * 4 / 3)); min-width: min(100%, 300px); margin-inline: auto; }
+
 .conclusion > label { display: block; margin-top: .6rem; }
 .conclusion textarea { margin-top: .25rem; }
 .conclusion .actions { margin-top: .7rem; }

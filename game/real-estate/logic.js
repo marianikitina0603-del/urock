@@ -12,7 +12,7 @@ export function newLesson(settings) {
 }
 
 export function newJob() {
-  return { answers: {}, units: {}, checked: {}, wrong: {}, attempts: 0, rightFirst: 0, hints: [], guides: false, planOpen: false, shapes: [], scratch: '', note: '', done: false };
+  return { answers: {}, units: {}, checked: {}, wrong: {}, attempts: 0, rightFirst: 0, hints: [], guides: false, planOpen: false, shapes: [], scratch: '', scratchInk: [], note: '', done: false };
 }
 
 export function loadLesson(storage) {
