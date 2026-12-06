@@ -160,6 +160,15 @@
     "label": "10 класс · Алгебра · 1/2 занятия по 60 минут · v3.3.1"
   },
   {
+    "id": "grade10-algebra-trig-roots",
+    "title": "Тригонометрическая окружность. Отбор корней",
+    "section": "grade10",
+    "category": "algebra",
+    "type": "trainer",
+    "path": "game/trig-roots/index.html",
+    "label": "10 класс · Алгебра · 7 модулей · 100 заданий"
+  },
+  {
     "id": "ege-profile-logarithms-v331-20261204",
     "title": "Логарифмы — ЕГЭ профиль",
     "section": "ege-profile",
