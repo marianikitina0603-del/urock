@@ -9,9 +9,9 @@ import {
 const operation = (tool, ...ids) => ({ tool, ids });
 const knownAt = (state, p) => state.points.find(point => samePoint(point.p, p));
 
-function session(model, section, initial) {
+function session(model, section, initial, method = 'faces') {
   return {
-    model, section, state: initial, steps: [], operations: [],
+    model, section, method, state: initial, steps: [], operations: [],
     add(action, show = true) {
       const result = perform(model, this.state, action);
       if (!result.ok) return null;
@@ -181,15 +181,15 @@ function traceTargets(model, section, state, first, second, outside) {
 }
 
 function tryTrace(model, section, initial, first, second, target, outside) {
-  const work = session(model, section, initial);
+  const work = session(model, section, initial, 'trace');
   const base = model.base.id;
   const firstText = first.a.label + ' и ' + first.b.label;
   const faces = [first.face.id, base];
   work.stage({
     what: 'Найдите ' + firstText + ' на грани ' + first.face.id + '.',
-    why: 'Обе точки заданы на рёбрах этой грани и принадлежат секущей плоскости.',
+    why: 'Обе точки заданы на рёбрах этой грани. Они принадлежат грани и секущей плоскости σ.',
     where: 'Точки ' + firstText + ' лежат в σ и в плоскости ' + first.face.id + '.',
-    next: 'Две общие точки задают прямую пересечения плоскостей.',
+    next: 'Две различные общие точки задают прямую, которая лежит в обеих плоскостях.',
     focus: [first.a.id, first.b.id, faceRef(first.face.id)],
   });
   const firstLineStep = work.steps.length;
@@ -199,8 +199,8 @@ function tryTrace(model, section, initial, first, second, target, outside) {
   const extended = work.add(operation('extend', edgeRef(first.edge.id)), false);
   if (!extended) return null;
   work.stage({
-    what: 'Продлите ' + line.label + ' и ребро ' + first.edge.id + ' за пределы грани ' + first.face.id + '.',
-    why: 'Ребро ограничено двумя вершинами. Его прямая продолжает общее ребро в обе стороны и остаётся в обеих плоскостях.',
+    what: 'Покажите прямые ' + line.label + ' и ' + first.edge.id + ' за пределами грани ' + first.face.id + '.',
+    why: 'Ребро — отрезок. Через его концы проходит прямая, которая целиком лежит в плоскостях обеих смежных граней.',
     where: 'Прямая ' + first.edge.id + ' лежит в плоскостях ' + first.face.id + ' и ' + base + '.',
     next: 'Теперь можно искать пересечение с ' + line.label + ' за пределами грани.',
     focus: [line.id, extended.id, edgeRef(first.edge.id)],
@@ -208,7 +208,7 @@ function tryTrace(model, section, initial, first, second, target, outside) {
   const k = work.add(operation('intersect', line.id, extended.id), false);
   if (!k) return null;
   work.stage({
-    what: 'Отметьте ' + k.label + ' = ' + line.label + ' ∩ ' + first.edge.id + '.',
+    what: 'Обозначьте через ' + k.label + ' точку пересечения прямых ' + line.label + ' и ' + first.edge.id + '.',
     why: 'Прямые лежат в одной плоскости ' + first.face.id + ' и пересекаются за пределами грани.',
     where: k.label + ' ∈ σ, так как лежит на ' + line.label + '. ' + k.label + ' лежит в плоскости ' + base +
       ', так как принадлежит прямой ' + first.edge.id + '.',
@@ -223,7 +223,8 @@ function tryTrace(model, section, initial, first, second, target, outside) {
   if (!l) return null;
   const extendedFaces = [...faces, second.face.id];
   work.stage({
-    what: 'На грани ' + second.face.id + ' получите ' + l.label + ' = ' + secondLine.label + ' ∩ ' + second.edge.id + '.',
+    what: 'В плоскости грани ' + second.face.id + ' обозначьте через ' + l.label +
+      ' точку пересечения прямых ' + secondLine.label + ' и ' + second.edge.id + '.',
     why: 'Через ' + second.a.label + ' и ' + second.b.label + ' проходит вторая прямая в σ. Пересеките её с продолжением ' + second.edge.id + '.',
     where: l.label + ' лежит на ' + secondLine.label + ' в σ и на ' + second.edge.id + ' в плоскости ' + base + '.',
     next: k.label + ' и ' + l.label + ' определяют линию пересечения двух плоскостей.',
@@ -233,18 +234,19 @@ function tryTrace(model, section, initial, first, second, target, outside) {
   if (!trace) return null;
   work.stage({
     what: 'Проведите след ' + k.label + l.label + '.',
-    why: 'Через две различные общие точки непараллельных плоскостей проходит их общая прямая.',
-    where: k.label + l.label + ' = σ ∩ (' + base + ').',
+    why: 'Плоскости различны. Через их две общие точки проходит единственная прямая, общая для обеих плоскостей.',
+    where: 'Прямая ' + k.label + l.label + ' — общая часть плоскостей σ и (' + base + ').',
     next: outside ? 'Весь след проходит вне основания. Используйте пересечение с продолжением ещё одного ребра.' :
-      'След проходит через основание. Только его часть внутри грани может стать стороной сечения.',
+      'След пересекает основание по отрезку. Этот отрезок является стороной сечения.',
     focus: [trace.id, k.id, l.id],
   }, { extensions: [base] });
   const boundary = outside ? work.add(operation('extend', edgeRef(target.edge.id)), false)?.id : edgeRef(target.edge.id);
   const point = boundary && work.add(operation('intersect', trace.id, boundary), false);
   if (!point) return null;
   work.stage({
-    what: 'Отметьте ' + point.label + ' = ' + trace.label + ' ∩ ' + target.edge.id + '.',
-    why: 'След и выбранная прямая принадлежат плоскости ' + base + '. Точка на следе принадлежит и σ.',
+    what: 'Отметьте общую точку ' + point.label + ' следа ' + trace.label +
+      (outside ? ' и продолжения ребра ' : ' и ребра ') + target.edge.id + '.',
+    why: 'След и прямая, проходящая через концы ребра, лежат в плоскости ' + base + '. Любая точка следа лежит в σ.',
     where: outside
       ? point.label + ' лежит вне многогранника, в σ и в плоскостях ' + base + ' и ' + target.face.id + '.'
       : point.label + ' лежит в σ и на ребре ' + target.edge.id + '. Это вершина сечения.',
@@ -278,7 +280,7 @@ function byTrace(model, section, initial, preference) {
 
 function whenParallel(model, section, initial) {
   if (planeIntersection(section.plane, model.base.plane).kind !== 'parallel') return null;
-  const work = session(model, section, initial);
+  const work = session(model, section, initial, 'parallel');
   const [a, b, c] = initial.points;
   const lateral = model.faces.slice(1).find(face => onPlane(face.plane, a.p) && onPlane(face.plane, b.p));
   const common = lateral && model.base.edges.find(edge => lateral.edges.includes(edge));
@@ -295,9 +297,9 @@ function whenParallel(model, section, initial) {
   work.stage({
     what: 'Сравните σ и плоскость ' + model.base.id + '.',
     why: 'Точки ' + a.label + ', ' + b.label + ' и ' + c.label +
-      ' находятся на одной высоте над основанием. Плоскость через них параллельна плоскости основания.',
+      ' находятся на одной положительной высоте над основанием и не лежат на одной прямой. Они задают плоскость, параллельную плоскости основания.',
     where: 'У разных параллельных плоскостей общих точек нет, поэтому следа на основании нет.',
-    next: 'Постройте сечение по боковым граням. На параллельных гранях прямые пересечения с σ тоже параллельны.',
+    next: 'Постройте сечение по боковым граням. Прямые пересечения σ с двумя параллельными плоскостями боковых граней параллельны.',
     focus: [faceRef(model.base.id), a.id, b.id, c.id],
   }, { extensions: [model.base.id], layer: 2 });
   return byFaces(work, true) ? work : null;
@@ -329,8 +331,8 @@ export function analyticGuide(model, section, state) {
       where: 'Найденные точки принадлежат рёбрам и плоскости σ.',
       next: 'Соедините точки на общих гранях в порядке обхода.' },
     { state, layer: 4, what: 'Выделите сечение.',
-      why: 'Выпуклый многогранник пересекается с плоскостью по выпуклой фигуре.',
-      where: 'Сечение содержит общие точки σ и многогранника.',
+      why: 'Отрезок между любыми двумя точками пересечения лежит и в плоскости, и в выпуклом многограннике.',
+      where: 'Сечение состоит из всех точек, которые принадлежат одновременно σ и многограннику.',
       next: 'Посмотрите вдоль нормали, чтобы увидеть истинную форму сечения.' },
   ];
 }

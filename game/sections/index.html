@@ -27,18 +27,20 @@
   </header>
 
   <main class="shell">
-    <div class="page-title">
+    <div class="page-title" id="page-title">
       <div>
         <h1>Сечения многогранников</h1>
         <p>Поворачивайте модель и переносите построения на школьный чертёж.</p>
       </div>
-      <div class="progress-card">
-        <div class="progress-head"><span>Выполнено</span><strong id="progress-value">0 из 45</strong></div>
-        <progress id="progress" value="0" max="45" aria-label="Выполненные задания"></progress>
+      <div class="progress-card" aria-label="Прогресс">
+        <h2>Прогресс по <span id="bank-size">45</span> заданиям</h2>
+        <dl id="progress-counts" class="progress-counts"></dl>
+        <p id="legacy-progress" hidden></p>
       </div>
     </div>
 
     <nav id="modes" class="modes" aria-label="Режим тренажёра">
+      <button type="button" data-mode="intro" aria-pressed="false">Вводный урок</button>
       <button type="button" data-mode="explore" aria-pressed="true">Увидеть плоскость</button>
       <button type="button" data-mode="predict" aria-pressed="false">Предскажи сечение</button>
       <button type="button" data-mode="basics" aria-pressed="false">Основы построения</button>
@@ -47,7 +49,7 @@
       <button type="button" data-mode="teacher" aria-pressed="false">Преподавателю</button>
     </nav>
 
-    <section class="assignment" aria-label="Банк заданий">
+    <section id="assignment" class="assignment" aria-label="Банк заданий">
       <div class="controls task-controls">
         <label><span>Многогранник</span><select id="model"></select></label>
         <label><span>Уровень</span><select id="level"></select></label>
@@ -64,10 +66,22 @@
         <div id="given-chips" class="given-chips" aria-label="Заданные точки"></div>
       </div>
       <p id="free-case" class="notice" role="status" hidden></p>
+      <p id="mode-notice" class="notice" role="status" hidden></p>
+      <div id="task-status" class="task-status" aria-label="Результаты по заданию" hidden></div>
+    </section>
+
+    <section id="lesson-header" class="lesson-header" aria-labelledby="lesson-title" hidden>
+      <p id="lesson-kind" class="lesson-kind"></p>
+      <div class="panel-top">
+        <h1 id="lesson-title"></h1>
+        <button id="leave-lesson" type="button" class="button subtle">К заданиям</button>
+      </div>
+      <div id="trace-cases" class="chip-row" aria-label="Положение плоскостей" hidden></div>
+      <p id="lesson-description" class="lesson-description" aria-live="polite"></p>
     </section>
 
     <section id="workspace" class="workspace" aria-label="Синхронные чертежи">
-      <div class="view-card">
+      <div class="view-card" id="space-card">
         <header class="view-head">
           <div class="view-title"><span class="view-icon spatial" aria-hidden="true">◇</span><h2>3D-модель</h2></div>
           <div class="view-tools">
@@ -83,7 +97,7 @@
           <button type="button" class="button small" id="normal-view" aria-pressed="false" title="Посмотреть перпендикулярно плоскости сечения">Истинная форма</button>
         </footer>
       </div>
-      <div class="view-card">
+      <div class="view-card" id="school-card">
         <header class="view-head">
           <div class="view-title"><span class="view-icon drafting" aria-hidden="true">▱</span><h2>Школьный чертёж</h2></div>
           <span class="projection" id="projection-label">Аксонометрия</span>
@@ -94,7 +108,19 @@
       </div>
     </section>
 
-    <div class="scene-controls">
+    <section id="lesson-controls" class="study-panel lesson-controls" aria-label="Следующий шаг урока" hidden>
+      <div id="lesson-question">
+        <h2 id="lesson-question-text"></h2>
+        <div id="lesson-answers" class="chip-row"></div>
+        <p id="lesson-feedback" aria-live="polite"></p>
+      </div>
+      <div class="lesson-buttons">
+        <button id="lesson-back" type="button" class="button">← Назад</button>
+        <button id="lesson-next" type="button" class="button primary">Дальше →</button>
+      </div>
+    </section>
+
+    <div id="scene-controls" class="scene-controls">
       <ul class="legend" aria-label="Условные обозначения">
         <li><i class="legend-dot"></i> Заданные точки</li>
         <li><i class="legend-plane"></i> Плоскость σ</li>
@@ -173,6 +199,7 @@
         </div>
       </div>
       <div id="tool-picker" class="tool-picker" aria-label="Инструменты построения"></div>
+      <p class="small-text muted" id="attempt-status"></p>
       <div id="tool-choices" class="tool-choices"></div>
       <div id="work-message" class="work-message" aria-live="polite"></div>
       <div class="hint-area">

@@ -37,9 +37,12 @@ button:disabled, select:disabled { cursor: default; opacity: .48; }
 .page-title { display: flex; justify-content: space-between; align-items: end; gap: 22px; padding-block: 25px 20px; }
 h1 { font-size: clamp(1.9rem, 3.35vw, 3.05rem); line-height: 1.12; font-weight: 775; letter-spacing: -.042em; }
 .page-title p { margin-top: 6px; color: var(--muted); font-size: .93rem; }
-.progress-card { min-width: 176px; padding: 9px 13px 10px; border: 1px solid var(--soft); border-radius: 12px; background: var(--paper); }
-.progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .75rem; color: var(--muted); }
-.progress-head strong { color: var(--blue-dark); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.progress-card { min-width: 288px; padding: 9px 12px; border: 1px solid var(--soft); border-radius: 12px; background: var(--paper); }
+.progress-card h2 { font-size: .76rem; font-weight: 750; }
+.progress-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 5px 0 0; }
+.progress-metric { display: flex; gap: 5px 9px; justify-content: space-between; font-size: .69rem; color: var(--muted); }
+.progress-metric dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--blue-dark); }
+#legacy-progress { font-size: .69rem; }
 progress { display: block; width: 100%; height: 5px; margin-top: 7px; border: 0; border-radius: 20px; overflow: hidden; appearance: none; }
 progress::-webkit-progress-bar { background: #e7edf7; }
 progress::-webkit-progress-value { background: #3165d5; border-radius: 20px; }
@@ -79,6 +82,8 @@ button.given-chip { min-height: 29px; }
 .given-chip small { color: #425f8a; padding-left: 3px; font-size: .70rem; }
 .lesson-presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .notice { border-left: 3px solid #e69b45; background: #fff7ea; margin-top: 10px; padding: 7px 10px; border-radius: 0 6px 6px 0; font-size: .83rem; color: #744019; }
+.task-status { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.task-status span { font-size: .69rem; padding: 2px 6px; background: #e9f4f3; color: #2a5b56; border-radius: 5px; }
 
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 13px; scroll-margin-top: 12px; }
 .view-card { min-width: 0; border: 1px solid #d7e1ef; border-radius: 15px; background: white; overflow: hidden; box-shadow: 0 3px 12px #203b6809; }
@@ -119,6 +124,7 @@ button.given-chip { min-height: 29px; }
 .diagram-svg line.line, .diagram-svg line.extension { stroke: #c3611e; stroke-width: 1.78; stroke-dasharray: 8 4 2 4; }
 .diagram-svg line.extension { stroke-dasharray: 6 5; }
 .diagram-svg line.trace { stroke: #7844b9; stroke-width: 2.7; stroke-dasharray: 12 4 2 4; }
+.diagram-svg line.trace-on-face { stroke: #7844b9; stroke-width: 4.2; }
 .diagram-svg line.is-highlight:not(.edge) { stroke-width: 4; }
 .diagram-svg line.is-error { stroke: var(--red); }
 .diagram-svg .line-hit, .diagram-svg .line-hit.is-error, .diagram-svg .line-hit.is-highlight:not(.edge) { stroke: transparent !important; stroke-width: 13 !important; pointer-events: stroke; cursor: pointer; }
@@ -135,7 +141,8 @@ button.given-chip { min-height: 29px; }
 .diagram-svg text.found { fill: #146f50; }
 .diagram-svg text.aux-point { fill: #894013; }
 .diagram-svg text.trace-label { fill: var(--violet); font-size: 17px; }
-.diagram-svg .sigma-label, .diagram-svg .trace-label { pointer-events: none; }
+.diagram-svg text.base-plane-label { fill: var(--orange); font-weight: 790; }
+.diagram-svg .sigma-label, .diagram-svg .trace-label, .diagram-svg .base-plane-label { pointer-events: none; }
 .diagram-svg[data-pick="face"] .line-hit, .diagram-svg[data-pick="face"] circle, .diagram-svg[data-pick="face"] text,
 .diagram-svg[data-pick="edge"] .body, .diagram-svg[data-pick="edge"] circle, .diagram-svg[data-pick="edge"] text,
 .diagram-svg[data-pick="edge"] .line-hit:not(.edge), .diagram-svg[data-pick="point"] .body,
@@ -203,6 +210,7 @@ fieldset legend span { margin-left: 3px; color: #61728b; font-weight: 560; }
 .result-title { font-size: .95rem; }
 .tool-picker { display: flex; gap: 5px; flex-wrap: wrap; }
 .tool-picker .button span { font-size: 1.1rem; line-height: .85; }
+#attempt-status { margin-top: 6px; }
 .tool-choices { margin-block: 9px; display: grid; gap: 6px; }
 .object-group { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .object-group > span { color: var(--muted); font-size: .75rem; min-width: 80px; }
@@ -223,13 +231,27 @@ fieldset legend span { margin-left: 3px; color: #61728b; font-weight: 560; }
 .copy-field { width: 100%; margin-top: 5px; border: 1px solid #aebfe5; border-radius: 4px; padding: 5px; }
 .presentation .page-title { padding-block: 10px; }
 .presentation .drawing { height: clamp(330px, 58vh, 780px); }
+.lesson-header { padding: 16px 0 12px; }
+.lesson-header h1 { font-size: clamp(1.6rem, 3.2vw, 2.4rem); }
+.lesson-header .panel-top { margin-bottom: 5px; }
+.lesson-kind { margin-bottom: 4px; color: #395378; font-size: .79rem; font-weight: 680; }
+.lesson-description { margin-top: 7px; color: var(--muted); }
+.lesson-mode .view-tools, .lesson-mode #normal-view { display: none; }
+.lesson-mode .diagram-svg [data-entity] { pointer-events: none !important; }
+.lesson-mode .drawing { height: clamp(250px, 45vh, 435px); }
+.lesson-mode .workspace.single-diagram { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 765px; margin-inline: auto; }
+.lesson-controls { display: flex; justify-content: space-between; align-items: start; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lesson-controls h2 { font-size: 1rem; margin-bottom: 5px; }
+.lesson-buttons { display: flex; gap: 6px; margin-left: auto; }
+#lesson-feedback { font-size: .83rem; color: #744019; margin-top: 4px; max-width: 710px; }
+#lesson-feedback.correct { color: var(--green); }
 
 @media (max-width: 970px) {
   .shell { width: calc(100% - 36px); }
   .modes button { padding-inline: 9px; }
 }
 @media (max-width: 760px) {
-  .progress-card { min-width: 140px; }
+  .progress-card { min-width: 240px; }
   .workspace { gap: 8px; }
   .view-head, .view-foot { padding-inline: 8px; }
   .legend { gap: 5px 9px; }
@@ -250,8 +272,7 @@ fieldset legend span { margin-left: 3px; color: #61728b; font-weight: 560; }
   .page-title, .presentation .page-title { padding: 15px 0 12px; align-items: start; flex-direction: column; gap: 10px; }
   h1 { font-size: clamp(1.64rem, 7vw, 2.30rem); }
   .page-title p { font-size: .79rem; }
-  .progress-card { width: 100%; display: flex; align-items: center; gap: 14px; padding: 5px 8px; min-height: 28px; }
-  .progress-card progress { margin: 0; flex: 1; }
+  .progress-card { width: 100%; min-width: 0; padding: 6px 8px; }
   .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 9px; overflow: visible; }
   .modes button { padding: 7px 4px; min-height: 36px; font-size: .77rem; white-space: normal; }
   .task-controls { display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: 6px; }
@@ -275,4 +296,7 @@ fieldset legend span { margin-left: 3px; color: #61728b; font-weight: 560; }
   .prediction-sets { grid-template-columns: 1fr; }
   .guide-controls .button { min-height: 38px; }
   .chip, .button.small { min-height: 36px; }
+  .lesson-mode .drawing { height: clamp(228px, 54vw, 330px); }
+  .lesson-header .panel-top { align-items: center; }
+  .lesson-description { font-size: .86rem; }
 }

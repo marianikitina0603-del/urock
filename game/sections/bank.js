@@ -74,6 +74,12 @@ export const tasks = records.map(([modelId, title, specs, method], index) => {
 export const taskById = Object.fromEntries(tasks.map(task => [task.id, task]));
 const loaded = new Map();
 
+export function tasksForMode(mode) {
+  if (mode === 'trace') return tasks.filter(task => task.options.trace || task.options.parallelExample);
+  if (mode === 'basics') return tasks.filter(task => task.level === 2 || task.level === 3 || task.id === '40');
+  return tasks;
+}
+
 export function loadTask(id) {
   if (!Object.hasOwn(taskById, id)) return null;
   if (!loaded.has(id)) {
@@ -82,7 +88,7 @@ export function loadTask(id) {
     const given = givenPoints(model, task.specs);
     const section = sectionOf(model, given);
     const initial = initialConstruction(given);
-    const plan = solutionPlan(model, section, initial, task.options);
+    const plan = solutionPlan(model, section, initial, { ...task.options, requireTrace: Boolean(task.options.trace) });
     loaded.set(id, {
       ...task, model, given, section, plan,
       admissibleTools: Object.keys(tools).filter(tool => tool !== 'select'),

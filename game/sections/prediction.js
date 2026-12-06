@@ -42,7 +42,7 @@ export function checkPrediction(model, section, prediction) {
     const crossed = face.edges.filter(edge => section.edgeHits[edge.id].length).map(edge => edge.id);
     details.push('На грани ' + id + ' точки на рёбрах ' + crossed.join(', ') + ' дают отрезок пересечения.');
   }
-  if (!count) details.push('При обходе границы получается ' + section.polygon.length + ' вершин. Совпадающие точки считаются один раз.');
+  if (!count) details.push('Число вершин при обходе границы равно ' + section.polygon.length + '. Совпадающие точки считаются один раз.');
   if (!shape) details.push(shapeNames[section.shape] + '. ' + shapeReasons[section.shape]);
   return { edges, faces, count, shape, details, correct: edges.correct && faces.correct && count && shape };
 }

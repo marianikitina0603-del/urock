@@ -4,13 +4,20 @@ import {
   restoreConstruction, isComplete, relatedHighlights,
 } from './construction.js';
 import { analyticGuide, solutionPlan } from './solutions.js';
-import { tasks, taskById, loadTask, levels } from './bank.js';
+import { tasks, tasksForMode, loadTask, levels } from './bank.js';
 import { checkPrediction } from './prediction.js';
 import { createDiagram, makeScene } from './visualization.js';
+import {
+  progressKey, legacyKey, progressKinds, readProgress, countProgress, recordExplanation,
+  recordPrediction, showConstructionHelp, saveConstruction, resetConstruction,
+} from './progress.js';
+import { readTeachingLink, taskLink } from './links.js';
+import { introScene, introSteps, traceCases, traceIntro } from './learning.js';
 
 const $ = id => document.getElementById(id);
-const storageKey = 'urock-sections-v1';
 const modeNames = ['explore', 'predict', 'basics', 'trace', 'practice', 'teacher'];
+const learningNames = ['intro', 'trace-demo'];
+const modeDefaults = { basics: '10', trace: '28' };
 const lessonPresets = {
   basics: [['10', 'Стороны на гранях'], ['40', 'Продление прямой'], ['20', 'Параллельные грани']],
   trace: [['28', 'След пересекает основание'], ['29', 'След вне основания'], ['19', 'Параллельный случай']],
@@ -20,7 +27,7 @@ const layerDescriptions = [
   'Три различные точки, которые не лежат на одной прямой, задают секущую плоскость.',
   'Голубой участок изображает бесконечную плоскость σ. Она продолжается во всех направлениях.',
   'Пунктир показывает отрезки пересечения с гранями. Прямые пересечения плоскостей продолжаются за пределами граней.',
-  'Зелёный многоугольник состоит из всех точек σ внутри многогранника и на его границе.',
+  'Сечение состоит из всех общих точек плоскости σ и многогранника. Его внутренняя область закрашена зелёным.',
   'Выберите, какую часть оставить по одну сторону от плоскости. Зелёная грань показывает срез.',
 ];
 const geometryMessages = {
@@ -30,28 +37,34 @@ const geometryMessages = {
   point: 'У плоскости и многогранника одна общая точка. Многоугольного сечения нет.',
 };
 
-function safeRead() {
+function safeRead(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey) || '{}');
-    return data && typeof data === 'object' ? data : {};
+    const data = JSON.parse(localStorage.getItem(key) || 'null');
+    return data && typeof data === 'object' ? data : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-const saved = safeRead();
-const completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter(id => Object.hasOwn(taskById, id)) : []);
-const drafts = saved.drafts && typeof saved.drafts === 'object' ? saved.drafts : {};
+const progress = readProgress(safeRead(progressKey), safeRead(legacyKey));
 const selection = new URLSearchParams(location.search);
-let task = loadTask(selection.get('task')) || loadTask(saved.task) || loadTask('01');
-let mode = modeNames.includes(selection.get('mode')) ? selection.get('mode') :
-  (modeNames.includes(saved.mode) ? saved.mode : 'explore');
+const teachingLink = readTeachingLink(selection);
+const requestedMode = selection.get('mode');
+const deepLearning = learningNames.includes(requestedMode);
+let returnMode = requestedMode === 'trace-demo' ? 'trace' :
+  modeNames.includes(progress.mode) ? progress.mode : 'explore';
+let mode = [...modeNames, ...learningNames].includes(requestedMode) ? requestedMode : returnMode;
+const requestedTask = loadTask(selection.get('task')) || loadTask(progress.task);
+let task = modeTask(deepLearning ? returnMode : mode, requestedTask, teachingLink?.modelId);
+let modeNotice = teachingLink?.invalid
+  ? 'Положение точек в ссылке прочитать не удалось. Показаны точки задания.'
+  : requestedTask && requestedTask.id !== task.id && (mode === 'trace' || mode === 'basics') ? modeTaskNotice(requestedTask) : '';
 let filter = '';
-let specs = task.specs.map(spec => [...spec]);
-let given = task.given;
-let section = task.section;
+let specs = (teachingLink?.specs || task.specs).map(spec => [...spec]);
+let given = givenPoints(task.model, specs);
+let section = sectionOf(task.model, given);
 let starting = initialConstruction(given);
-let work = restoreConstruction(task.model, given, drafts[task.id]);
+let work = restoreConstruction(task.model, task.given, progress.attempts[task.id]?.actions);
 let layer = 1;
 let cut = 0;
 let faceOpacity = .55;
@@ -72,12 +85,17 @@ let guidePosition = 0;
 let cachedGuide = [];
 let prediction;
 let predictionResult;
+let predictionCounted = false;
 let predictionPick;
 let normalView = false;
 let toastTimer;
 let fullscreenFallback = false;
+let learningStep = 0;
+let learningAnswer = null;
+let traceCase = traceCases.find(example => example.id === selection.get('case')) || traceCases[0];
 
 const canEdit = () => mode === 'explore' || mode === 'teacher';
+const learning = () => learningNames.includes(mode);
 const custom = () => specs.some(([edge, t], index) => edge !== task.specs[index][0] || t !== task.specs[index][1]);
 const guiding = () => mode === 'basics' || mode === 'trace' || (mode === 'teacher' && teacherGuide);
 const guideStep = () => guiding() && guidePosition > 0 ? cachedGuide[guidePosition - 1] : null;
@@ -85,17 +103,17 @@ const displayState = () => mode === 'practice' ? work : guideStep()?.state || st
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ task: task.id, mode, completed: [...completed], drafts }));
+    progress.task = task.id;
+    progress.mode = learning() ? returnMode : mode;
+    localStorage.setItem(progressKey, JSON.stringify(progress));
   } catch {
     // The trainer remains usable when storage is disabled.
   }
 }
 
-function markComplete() {
-  if (completed.has(task.id)) return;
-  completed.add(task.id);
-  const option = $('task').selectedOptions[0];
-  if (option?.value === task.id) option.textContent = '✓ ' + option.textContent;
+function explainTask() {
+  if (custom()) return;
+  recordExplanation(progress, task.id);
   save();
   renderProgress();
 }
@@ -104,6 +122,7 @@ function resetPrediction() {
   prediction = { edges: new Set(), faces: new Set(), count: '', shape: '' };
   predictionResult = null;
   predictionPick = 'edge';
+  predictionCounted = false;
 }
 
 function node(tag, className = '', label = '') {
@@ -131,24 +150,59 @@ function fillOptions(select, options, value) {
 }
 
 function renderProgress() {
-  $('progress').value = completed.size;
-  $('progress').max = tasks.length;
-  $('progress-value').textContent = completed.size + ' из ' + tasks.length;
+  $('bank-size').textContent = tasks.length;
+  const counts = countProgress(progress);
+  $('progress-counts').replaceChildren(...progressKinds.map(([kind, label]) => {
+    const metric = node('div', 'progress-metric');
+    const value = node('dd', '', String(counts[kind]));
+    value.dataset.progress = kind;
+    metric.append(node('dt', '', label), value);
+    return metric;
+  }));
+  $('legacy-progress').hidden = !progress.legacy.length;
+  $('legacy-progress').textContent = 'Старые отметки без указания режима: ' + progress.legacy.length + '.';
+  renderTaskStatus();
 }
 
 function visibleTasks() {
-  return tasks.filter(item => item.modelId === task.modelId && (!filter || String(item.level) === filter));
+  return tasksForMode(mode).filter(item => item.modelId === task.modelId && (!filter || String(item.level) === filter));
+}
+
+function modeTask(targetMode, preferred, manualModel) {
+  const eligible = tasksForMode(targetMode);
+  const modelId = manualModel || preferred?.modelId;
+  if (preferred && preferred.modelId === modelId && eligible.some(item => item.id === preferred.id)) return preferred;
+  const preferredId = modeDefaults[targetMode] || '01';
+  const next = eligible.find(item => item.id === preferredId && item.modelId === modelId) ||
+    eligible.find(item => item.modelId === modelId) || eligible.find(item => item.id === preferredId) || eligible[0];
+  return loadTask(next.id);
+}
+
+function modeTaskNotice(previous) {
+  const name = mode === 'trace' ? 'Метод следов' : 'Основы построения';
+  return 'В режиме «' + name + '» открыто подходящее задание № ' + task.id +
+    '. Задание № ' + previous.id + ' доступно в режиме «Самостоятельно».';
+}
+
+function renderTaskStatus() {
+  const record = custom() ? null : progress.records[task.id];
+  const labels = progressKinds.filter(([kind]) => record?.[kind]).map(([, label]) => node('span', '', label));
+  $('task-status').hidden = !labels.length;
+  $('task-status').replaceChildren(...labels);
 }
 
 function renderBank() {
-  fillOptions($('model'), Object.values(models).map(model => [model.id, model.title]), task.modelId);
-  fillOptions($('level'), [['', 'Все уровни'], ...levels.map((level, index) => [index + 1, (index + 1) + ' · ' + level])], filter);
+  const eligible = tasksForMode(mode);
+  fillOptions($('model'), Object.values(models).filter(model => eligible.some(item => item.modelId === model.id))
+    .map(model => [model.id, model.title]), task.modelId);
+  const availableLevels = new Set(eligible.map(item => item.level));
+  fillOptions($('level'), [['', 'Все уровни'], ...levels.map((level, index) => [index + 1, (index + 1) + ' · ' + level])
+    .filter(([id]) => availableLevels.has(id))], filter);
   const matching = visibleTasks();
   if (!matching.some(item => item.id === task.id)) filter = '';
   $('level').value = filter;
   const current = visibleTasks();
-  fillOptions($('task'), current.map(item => [item.id, (completed.has(item.id) ? '✓ ' : '') +
-    '№ ' + item.id + ' · ' + item.title]), task.id);
+  fillOptions($('task'), current.map(item => [item.id, '№ ' + item.id + ' · ' + item.title]), task.id);
   const index = current.findIndex(item => item.id === task.id);
   $('task-back').disabled = index <= 0;
   $('task-next').disabled = index >= current.length - 1;
@@ -156,6 +210,7 @@ function renderBank() {
   $('lesson-presets').hidden = !presets;
   $('lesson-presets').replaceChildren(...(presets || []).map(([id, label]) =>
     button(label, 'button small', () => setTask(id), task.id === id)));
+  if (mode === 'trace') $('lesson-presets').append(button('Как возникает след', 'button small', () => changeMode('trace-demo')));
 }
 
 function renderContext() {
@@ -176,14 +231,30 @@ function renderContext() {
     : geometryMessages[section.kind];
   $('free-case').hidden = !warning || teacherHidden;
   $('free-case').textContent = warning || '';
+  $('mode-notice').hidden = !modeNotice;
+  $('mode-notice').textContent = modeNotice;
+  renderTaskStatus();
 }
 
-function changeMode(next, keepTask = false) {
-  if (!modeNames.includes(next) || mode === next) return;
+function changeMode(next) {
+  if (![...modeNames, ...learningNames].includes(next) || mode === next) return;
   const wasEditable = canEdit();
+  const previous = task;
+  if (!learning()) returnMode = mode;
   mode = next;
-  if (!keepTask && next === 'basics' && ![2, 3].includes(task.level)) return setTask('10');
-  if (!keepTask && next === 'trace' && !task.options.trace && !task.options.parallelExample) return setTask('28');
+  if (learning()) {
+    learningStep = 0;
+    learningAnswer = null;
+    traceCase = traceCases[0];
+    space.reset();
+    return paintAll();
+  }
+  const nextTask = modeTask(next, task);
+  if (nextTask.id !== task.id) {
+    task = nextTask;
+    return setTask(task.id, modeTaskNotice(previous));
+  }
+  modeNotice = '';
   resetView();
   if (!canEdit() || !wasEditable) {
     specs = task.specs.map(spec => [...spec]);
@@ -213,12 +284,13 @@ function resetView() {
   space.reset();
 }
 
-function setTask(id) {
+function setTask(id, notice = '') {
   const next = loadTask(id);
-  if (!next) return;
+  if (!next || !tasksForMode(mode).some(item => item.id === id)) return;
   task = next;
+  modeNotice = notice;
   specs = task.specs.map(spec => [...spec]);
-  work = restoreConstruction(task.model, task.given, drafts[task.id]);
+  work = restoreConstruction(task.model, task.given, progress.attempts[task.id]?.actions);
   resetView();
   calculate();
   extensions = new Set();
@@ -233,16 +305,17 @@ function calculate() {
 }
 
 function selectModel(id) {
-  const next = tasks.find(item => item.modelId === id && filter && String(item.level) === filter) ||
-    tasks.find(item => item.modelId === id && item.level === task.level) ||
-    tasks.find(item => item.modelId === id);
+  const eligible = tasksForMode(mode);
+  const next = eligible.find(item => item.modelId === id && filter && String(item.level) === filter) ||
+    eligible.find(item => item.modelId === id && item.level === task.level) ||
+    eligible.find(item => item.modelId === id);
   if (next) setTask(next.id);
 }
 
 function selectLevel(level) {
   filter = level;
   if (!level || String(task.level) === level) return renderBank();
-  const next = visibleTasks()[0] || tasks.find(item => String(item.level) === level);
+  const next = visibleTasks()[0] || tasksForMode(mode).find(item => String(item.level) === level);
   if (next) setTask(next.id);
 }
 
@@ -258,6 +331,7 @@ function effectiveLayer() {
 }
 
 function updateGeometry() {
+  if (learning()) return drawLesson();
   const displayed = effectiveLayer();
   const scene = makeScene(task.model, section, displayState(), {
     layer: displayed, faceOpacity, showHelpers, cut,
@@ -274,6 +348,17 @@ function updateGeometry() {
 
 function updateHighlights() {
   if (!prediction) return;
+  if (learning()) {
+    for (const view of document.querySelectorAll('.diagram-svg')) {
+      view.dataset.pick = '';
+      for (const item of view.querySelectorAll('[data-entity]')) {
+        item.classList.toggle('is-highlight', mode === 'trace-demo' && learningStep === 0 &&
+          item.dataset.entity === faceRef(traceCase.model.base.id));
+        item.classList.remove('is-choice', 'is-error');
+      }
+    }
+    return;
+  }
   const active = guideStep();
   const hints = hintLevel >= 2 && selectedHint ? selectedHint.info.focus : [];
   const highlights = relatedHighlights(task.model, displayState(), [
@@ -301,6 +386,7 @@ function updateHighlights() {
 }
 
 function selectOnDiagram(id) {
+  if (learning()) return;
   const entity = entityAt(task.model, displayState(), id);
   if (!entity) return;
   if (mode === 'predict' && entity.type === predictionPick) return togglePrediction(entity.type, entity.label);
@@ -365,7 +451,7 @@ function editPoint(id, edge, t) {
     calculate();
     if (!section.plane) layer = 1;
     else if (layer === 5 && section.kind !== 'polygon') layer = 4;
-    cut = 0;
+    if (layer !== 5) cut = 0;
     if (teacherGuide) {
       guidePosition = 0;
       refreshGuide();
@@ -427,7 +513,7 @@ function setLayer(next) {
   }
   layer = next;
   cut = next === 5 ? (cut || 1) : 0;
-  if (layer >= 4 && mode === 'explore' && task.level === 1 && !custom()) markComplete();
+  if (layer >= 4) explainTask();
   renderLayers();
   updateGeometry();
 }
@@ -530,7 +616,9 @@ function renderPrediction() {
   }
   const details = node('ul', 'reason-list');
   details.append(...predictionResult.details.map(reason => node('li', '', reason)));
-  result.replaceChildren(title, summary, ...(predictionResult.details.length ? [details] : []));
+  const review = predictionResult.correct && !predictionCounted && !progress.records[task.id]?.predicted
+    ? [node('p', 'small-text muted', 'Ответ уже был открыт для этого задания. Эта проверка помогает разобрать сечение.')] : [];
+  result.replaceChildren(title, ...review, summary, ...(predictionResult.details.length ? [details] : []));
 }
 
 function runPrediction() {
@@ -540,7 +628,10 @@ function runPrediction() {
     return;
   }
   predictionResult = checkPrediction(task.model, section, prediction);
-  if (predictionResult.correct) markComplete();
+  predictionCounted = recordPrediction(progress, task.id, predictionResult.correct);
+  if (!predictionResult.correct) recordExplanation(progress, task.id);
+  save();
+  renderProgress();
   renderPrediction();
   updateGeometry();
 }
@@ -600,11 +691,12 @@ function applyAction(action) {
   } else {
     errors = [];
     focus = [result.entity.id, ...action.ids];
+    const alreadyComplete = isComplete(work, section);
     work = result.state;
     workFeedback = { info: result.info, message: result.added ? '' : 'Объект уже построен.' };
     if (result.added) {
-      drafts[task.id] = work.actions;
-      if (isComplete(work, section)) markComplete();
+      const outcome = saveConstruction(progress, task.id, work.actions, !alreadyComplete && isComplete(work, section));
+      if (outcome) renderProgress();
       save();
     }
   }
@@ -615,7 +707,8 @@ function applyAction(action) {
 function clearWork(undo) {
   const previous = undo ? work.actions.slice(0, -1) : [];
   work = restoreConstruction(task.model, task.given, previous);
-  drafts[task.id] = work.actions;
+  if (undo) saveConstruction(progress, task.id, work.actions);
+  else resetConstruction(progress, task.id);
   operands = [];
   errors = [];
   focus = [];
@@ -664,7 +757,12 @@ function renderPractice() {
   const first = operands.length ? entityAt(task.model, work, operands[0])?.label : '';
   $('tool-instruction').textContent = first ? 'Выбрано ' + first + '. ' +
     (allowed === 'point' ? 'Укажите точку.' : 'Укажите второй объект.') : tools[tool].prompt;
-  $('undo').disabled = $('reset-work').disabled = work.actions.length === 0;
+  const assisted = Boolean(progress.attempts[task.id]?.assisted);
+  $('attempt-status').textContent = assisted
+    ? 'В этой попытке уже открывалась подсказка или разбор. Сброс начнёт новую попытку.'
+    : 'В этой попытке подсказки и разбор ещё не открывались.';
+  $('undo').disabled = work.actions.length === 0;
+  $('reset-work').disabled = work.actions.length === 0 && !assisted;
   renderWorkMessage();
   renderHint();
 }
@@ -691,9 +789,13 @@ function renderWorkMessage() {
 
 function chooseHint(level) {
   hintLevel = hintLevel === level ? 0 : level;
-  const options = { ...task.options, parallelExample: false };
+  const options = { ...task.options, parallelExample: false, requireTrace: false };
   selectedHint = hintLevel ? solutionPlan(task.model, section, work, options)?.operations[0] : null;
-  renderHint();
+  if (selectedHint) {
+    showConstructionHelp(progress, task.id);
+    save();
+  }
+  renderPractice();
   updateHighlights();
 }
 
@@ -731,7 +833,8 @@ function refreshGuide() {
     cachedGuide = solutionPlan(task.model, section, starting, { connectFirst: true, preferParallel: true })?.steps ||
       analyticGuide(task.model, section, starting);
   } else {
-    cachedGuide = task.explanations.length ? task.explanations : analyticGuide(task.model, section, starting);
+    cachedGuide = mode === 'trace' ? task.explanations :
+      (task.explanations.length ? task.explanations : analyticGuide(task.model, section, starting));
   }
 }
 
@@ -743,8 +846,13 @@ function renderGuide() {
   const length = cachedGuide.length;
   const title = { basics: 'Основы построения', trace: 'Метод следов', teacher: 'Пошаговый показ' }[mode];
   $('guide-title').textContent = title;
-  $('guide-subtitle').textContent = mode === 'trace' ? 'Следом называют прямую пересечения секущей плоскости с плоскостью грани.' :
-    'На обоих чертежах видны объекты, которые уже построены.';
+  if (mode === 'trace') {
+    $('guide-subtitle').textContent = task.plan?.method === 'parallel'
+      ? 'Плоскость основания параллельна секущей плоскости. Сечение построим по боковым граням.'
+      : 'Постройте след секущей плоскости на плоскости основания.';
+  } else {
+    $('guide-subtitle').textContent = 'На обоих чертежах видны объекты, которые уже построены.';
+  }
   $('guide-back').disabled = guidePosition === 0;
   $('guide-next').disabled = guidePosition >= length;
   $('guide-forward-view').disabled = guidePosition >= length;
@@ -762,9 +870,9 @@ function renderGuide() {
     $('guide-content').replaceChildren(...explanation(step));
   } else if (mode === 'trace') {
     $('guide-content').replaceChildren(
-      node('p', '', 'Грань и ребро имеют границы. Плоскость грани и прямая ребра продолжаются за пределы многогранника.'),
-      node('p', '', 'Две секущиеся плоскости дают общую прямую. Две прямые могут пересечься в одной точке.'),
-      node('p', '', 'След продолжается бесконечно. Стороной сечения служит только его часть внутри грани, если такая часть есть.'),
+      node('p', '', 'Грань лежит в плоскости, а ребро — на прямой. Плоскость и прямая продолжаются за пределы многогранника.'),
+      node('p', '', 'Две различные непараллельные плоскости пересекаются по прямой. Эта прямая называется следом одной плоскости на другой.'),
+      node('p', '', 'След может пересекать основание по отрезку, проходить через вершину или лежать вне основания. У параллельных плоскостей следа нет.'),
     );
   } else {
     $('guide-content').replaceChildren(node('p', '', length
@@ -778,7 +886,13 @@ function moveGuide(step) {
   if (next < 0 || next > cachedGuide.length) return;
   guidePosition = next;
   focus = [];
-  if (guidePosition === cachedGuide.length && mode !== 'teacher') markComplete();
+  if (step > 0 && !custom()) {
+    if (guidePosition === cachedGuide.length) explainTask();
+    else {
+      showConstructionHelp(progress, task.id);
+      save();
+    }
+  }
   renderGuide();
   updateGeometry();
 }
@@ -802,16 +916,13 @@ function toast(message, fallbackUrl) {
 }
 
 async function copyTask() {
-  const target = new URL(location.href);
-  target.search = '';
-  target.hash = '';
-  target.searchParams.set('task', task.id);
-  target.searchParams.set('mode', mode);
+  const target = taskLink(location.href, task.id, mode, { modelId: task.modelId, specs });
   try {
-    await navigator.clipboard.writeText(target.href);
-    toast(custom() ? 'Ссылка на исходное задание скопирована.' : 'Ссылка на задание скопирована.');
+    await navigator.clipboard.writeText(target);
+    toast(mode === 'teacher' ? 'Ссылка с положением трёх точек скопирована.' :
+      custom() ? 'Ссылка на исходное задание скопирована.' : 'Ссылка на задание скопирована.');
   } catch {
-    toast('Скопируйте ссылку на задание.', target.href);
+    toast('Скопируйте ссылку на задание.', target);
   }
 }
 
@@ -837,7 +948,82 @@ async function toggleFullscreen() {
   updateFullscreen();
 }
 
+function drawLesson() {
+  const intro = mode === 'intro';
+  const example = intro ? introScene : traceCase;
+  const extending = !intro && learningStep >= 1;
+  const scene = makeScene(example.model, example.section, example.state, {
+    layer: intro ? introSteps[learningStep].layer : extending ? 2 : 1,
+    cut: 0,
+    faceOpacity: .48,
+    showHelpers: true,
+    extensionIds: extending ? [example.model.base.id] : [],
+    comparison: extending ? { ...traceCase, reveal: learningStep === traceIntro.length - 1 } : null,
+  });
+  space.update(scene);
+  school.update(scene);
+  updateHighlights();
+}
+
+function renderLesson() {
+  const intro = mode === 'intro';
+  const steps = intro ? introSteps : traceIntro;
+  const stage = steps[learningStep];
+  const answered = learningAnswer === stage.question?.correct;
+  const last = learningStep === steps.length - 1;
+  $('lesson-kind').textContent = (intro ? 'Вводный урок на кубе' : 'Как возникает след') +
+    ' · Шаг ' + (learningStep + 1) + ' из ' + steps.length;
+  $('lesson-title').textContent = stage.title;
+  $('lesson-description').textContent = stage.text || traceCase.result;
+  $('trace-cases').hidden = intro;
+  $('trace-cases').replaceChildren(...(intro ? [] : traceCases.map(example => button(example.title, 'button small', () => {
+    traceCase = example;
+    renderLesson();
+    drawLesson();
+  }, traceCase.id === example.id))));
+  $('school-card').hidden = intro && learningStep < 2;
+  $('workspace').classList.toggle('single-diagram', $('school-card').hidden);
+  $('lesson-question').hidden = !stage.question;
+  if (stage.question) {
+    $('lesson-question-text').textContent = stage.question.text;
+    $('lesson-answers').replaceChildren(...stage.question.answers.map((answer, index) =>
+      button(answer, 'button', () => {
+        learningAnswer = index;
+        renderLesson();
+      }, index === learningAnswer)));
+    $('lesson-feedback').textContent = learningAnswer === null ? '' :
+      (answered ? 'Верно. ' : 'Попробуйте ещё раз. ') + stage.question.reason;
+    $('lesson-feedback').classList.toggle('correct', answered);
+  }
+  $('lesson-back').disabled = learningStep === 0;
+  $('lesson-next').disabled = Boolean(stage.question && !answered);
+  $('lesson-next').textContent = last ? (intro ? 'К тренажёру →' : 'К методу следов →') : 'Дальше →';
+}
+
+function moveLesson(direction) {
+  const steps = mode === 'intro' ? introSteps : traceIntro;
+  const next = learningStep + direction;
+  if (next >= steps.length) return changeMode(returnMode);
+  if (next < 0) return;
+  learningStep = next;
+  learningAnswer = null;
+  renderLesson();
+  drawLesson();
+}
+
 function paintAll() {
+  document.body.classList.toggle('lesson-mode', learning());
+  for (const id of ['page-title', 'modes', 'assignment', 'scene-controls']) $(id).hidden = learning();
+  $('lesson-header').hidden = $('lesson-controls').hidden = !learning();
+  if (learning()) {
+    for (const id of ['visual-mode', 'prediction', 'practice', 'guide', 'guide-forward-view']) $(id).hidden = true;
+    showSelection(null);
+    renderLesson();
+    updateGeometry();
+    return;
+  }
+  $('school-card').hidden = false;
+  $('workspace').classList.remove('single-diagram');
   for (const tab of $('modes').children) pressed(tab, tab.dataset.mode === mode);
   renderProgress();
   renderBank();
@@ -928,7 +1114,10 @@ $('reset-work').addEventListener('click', () => clearWork(false));
 $('guide-back').addEventListener('click', () => moveGuide(-1));
 $('guide-next').addEventListener('click', () => moveGuide(1));
 $('guide-forward-view').addEventListener('click', () => moveGuide(1));
-$('guide-practice').addEventListener('click', () => changeMode('practice', true));
+$('guide-practice').addEventListener('click', () => changeMode('practice'));
+$('leave-lesson').addEventListener('click', () => changeMode(returnMode));
+$('lesson-back').addEventListener('click', () => moveLesson(-1));
+$('lesson-next').addEventListener('click', () => moveLesson(1));
 $('toggle-answer').addEventListener('click', () => {
   teacherHidden = !teacherHidden;
   teacherGuide = false;

@@ -22,7 +22,7 @@ function patch(points, normal, factor) {
 }
 
 export function makeScene(model, section, construction, settings) {
-  const { layer, cut, faceOpacity, extensionIds, showHelpers, previewLine } = settings;
+  const { layer, cut, faceOpacity, extensionIds, showHelpers, previewLine, comparison } = settings;
   const plane = section.plane;
   const bodyCut = layer >= 5 && section.kind === 'polygon' ? cut : 0;
   const faces = model.faces.map(face => ({
@@ -44,8 +44,9 @@ export function makeScene(model, section, construction, settings) {
 
   const panels = [...faces];
   if (layer >= 2 && plane) {
-    const anchors = section.polygon?.length ? section.polygon : construction.points.map(point => point.p);
+    const anchors = section.polygon?.length ? section.polygon.slice() : construction.points.map(point => point.p);
     const center = section.center || mean(anchors);
+    if (comparison?.anchor) anchors.push(comparison.anchor);
     const { u, v } = planeBasis(plane.n);
     const span = Math.max(1.35 * model.radius, ...anchors.map(point => norm(sub(point, center)) + .35));
     const corners = [[-span, -span * .81], [span, -span * .81], [span, span * .81], [-span, span * .81]];
@@ -59,6 +60,7 @@ export function makeScene(model, section, construction, settings) {
     const face = model.faceById[id];
     if (!face) continue;
     const inPlane = displayedPoints.map(point => point.p).filter(point => onPlane(face.plane, point));
+    if (face === model.base && comparison?.anchor) inPlane.push(comparison.anchor);
     panels.push({ id: 'extension:' + id, kind: 'extension', normal: face.plane.n,
       points: patch([...face.points, ...inPlane], face.plane.n, model.radius * .40), label: id });
   }
@@ -77,6 +79,11 @@ export function makeScene(model, section, construction, settings) {
     ...line, kind: line.type, domain: previewLine?.id === line.id ? previewLine.domain : line.domain,
     normals: line.face ? [model.faceById[line.face].plane.n] : null,
   })), ...sectionLines];
+  if (comparison?.reveal && comparison.intersection.kind === 'line') {
+    lines.push({ id: 'trace-demo', kind: 'trace', line: comparison.intersection, label: 'ℓ', pickable: false });
+    if (comparison.baseSide) lines.push({ id: 'trace-base-side', kind: 'trace-on-face',
+      domain: [comparison.baseSide.a, comparison.baseSide.b], label: 'Часть следа в основании' });
+  }
   if (layer >= 3 && section.kind === 'face') {
     // The boundary remains drawable, while the interface explains that coincident planes have no unique line.
     panels.find(panel => panel.id === faceRef(section.coincidentFace.id)).coincident = true;
@@ -94,7 +101,8 @@ export function makeScene(model, section, construction, settings) {
       }
     });
   }
-  return { model, section, panels, lines, points, faceOpacity, frameCenter, frameRadius };
+  return { model, section, panels, lines, points, faceOpacity, frameCenter, frameRadius,
+    alpha: Boolean(comparison && layer >= 2) };
 }
 
 function element(tag, attributes = {}) {
@@ -245,7 +253,7 @@ export function createDiagram(host, settings) {
       if (panel.coincident) polygon.classList.add('coincident-plane');
       fragment.append(polygon);
     }
-    const lineOrder = ['edge', 'extension', 'cut-line', 'side', 'line', 'trace'];
+    const lineOrder = ['edge', 'extension', 'cut-line', 'side', 'line', 'trace', 'trace-on-face'];
     const orderedLines = scene.lines.slice().sort((a, b) => lineOrder.indexOf(a.kind) - lineOrder.indexOf(b.kind));
     for (const item of orderedLines) {
       const mid = item.domain ? 0 : dot(sub(frameCenter, item.line.p), item.line.u);
@@ -256,7 +264,7 @@ export function createDiagram(host, settings) {
       const [x2, y2] = project(b);
       const hidden = item.normals && item.normals.every(normal => dot(normal, basis.direction) <= EPS);
       const attrib = { x1, y1, x2, y2 };
-      const selectable = item.kind === 'edge' ? 'edge' : item.line ? 'line' : null;
+      const selectable = item.kind === 'edge' ? 'edge' : item.line && item.pickable !== false ? 'line' : null;
       const ink = svgShape('line', item, attrib, selectable);
       if (hidden) ink.classList.add('hidden-line');
       fragment.append(ink);
@@ -288,12 +296,16 @@ export function createDiagram(host, settings) {
         fragment.append(label);
       }
     }
-    const sigma = panels.find(panel => panel.id === 'sigma');
-    if (sigma) {
-      const ranked = sigma.points.map(project).sort((a, b) => a[1] - b[1]);
-      const [x, y] = ranked[0];
-      const label = element('text', { x: Math.max(15, Math.min(width - 18, x + 7)), y: Math.max(19, y + 16), class: 'sigma-label' });
-      label.textContent = 'σ';
+    const labels = [['sigma', 'σ', 'sigma-label']];
+    if (scene.alpha) labels.push(['extension:' + scene.model.base.id, 'α', 'base-plane-label']);
+    for (const [id, letter, className] of labels) {
+      const panel = panels.find(item => item.id === id);
+      if (!panel) continue;
+      const ranked = panel.points.map(project).sort((a, b) => a[1] - b[1]);
+      const [x, y] = letter === 'α' ? ranked.at(-1) : ranked[0];
+      const label = element('text', { x: Math.max(15, Math.min(width - 18, x + 7)),
+        y: Math.max(19, Math.min(height - 9, y + (letter === 'α' ? -7 : 16))), class: className });
+      label.textContent = letter;
       fragment.append(label);
     }
     const trace = scene.lines.find(line => line.kind === 'trace');
