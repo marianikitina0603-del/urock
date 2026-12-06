@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Сечения многогранников · UROCK</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Перейти к чертежам</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="../index.html" aria-label="UROCK — к списку тренажёров">
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="11" fill="currentColor"/>
+          <path d="m20 9 10 5.7v11.6L20 32l-10-5.7V14.7l10-5.7Zm0 11.6v11.2m0-11.2-9.8-5.7m9.8 5.7 9.8-5.7M10 24l20-7.5" fill="none" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        <span>UROCK</span>
+      </a>
+      <span class="masthead-topic">Стереометрия <b>·</b> 10–11 класс</span>
+      <button id="fullscreen" class="button subtle" type="button" aria-pressed="false">
+        <span aria-hidden="true">⛶</span> <span>На весь экран</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-title">
+      <div>
+        <h1>Сечения многогранников</h1>
+        <p>Поворачивайте модель и переносите построения на школьный чертёж.</p>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head"><span>Выполнено</span><strong id="progress-value">0 из 45</strong></div>
+        <progress id="progress" value="0" max="45" aria-label="Выполненные задания"></progress>
+      </div>
+    </div>
+
+    <nav id="modes" class="modes" aria-label="Режим тренажёра">
+      <button type="button" data-mode="explore" aria-pressed="true">Увидеть плоскость</button>
+      <button type="button" data-mode="predict" aria-pressed="false">Предскажи сечение</button>
+      <button type="button" data-mode="basics" aria-pressed="false">Основы построения</button>
+      <button type="button" data-mode="trace" aria-pressed="false">Метод следов</button>
+      <button type="button" data-mode="practice" aria-pressed="false">Самостоятельно</button>
+      <button type="button" data-mode="teacher" aria-pressed="false">Преподавателю</button>
+    </nav>
+
+    <section class="assignment" aria-label="Банк заданий">
+      <div class="controls task-controls">
+        <label><span>Многогранник</span><select id="model"></select></label>
+        <label><span>Уровень</span><select id="level"></select></label>
+        <label class="task-select"><span>Задание</span><select id="task"></select></label>
+        <div class="task-actions" aria-label="Навигация по заданиям">
+          <button id="task-back" class="button icon-button" type="button" aria-label="Предыдущее задание">←</button>
+          <button id="task-next" class="button icon-button" type="button" aria-label="Следующее задание">→</button>
+          <button id="share" class="button subtle" type="button" aria-label="Копировать ссылку на задание">Ссылка <span aria-hidden="true">↗︎</span></button>
+        </div>
+      </div>
+      <div id="lesson-presets" class="lesson-presets" hidden></div>
+      <div class="assignment-context">
+        <div class="task-heading"><span id="task-number"></span><h2 id="task-title"></h2></div>
+        <div id="given-chips" class="given-chips" aria-label="Заданные точки"></div>
+      </div>
+      <p id="free-case" class="notice" role="status" hidden></p>
+    </section>
+
+    <section id="workspace" class="workspace" aria-label="Синхронные чертежи">
+      <div class="view-card">
+        <header class="view-head">
+          <div class="view-title"><span class="view-icon spatial" aria-hidden="true">◇</span><h2>3D-модель</h2></div>
+          <div class="view-tools">
+            <button type="button" class="button small" id="advance-layer-view" aria-label="Показать следующий слой">Слой 2 →</button>
+            <button type="button" class="button icon-button" id="zoom-out" aria-label="Уменьшить масштаб">−</button>
+            <button type="button" class="button icon-button" id="zoom-in" aria-label="Увеличить масштаб">+</button>
+            <button type="button" class="button icon-button" id="reset-camera" aria-label="Вернуть исходный ракурс" title="Вернуть исходный ракурс">⟲</button>
+          </div>
+        </header>
+        <div id="space" class="drawing space" tabindex="0" aria-label="3D-модель. Перетаскивайте мышью или используйте клавиши со стрелками. Масштаб меняется колёсиком или жестом двумя пальцами." ></div>
+        <footer class="view-foot">
+          <span>Перетаскивание · вращение</span>
+          <button type="button" class="button small" id="normal-view" aria-pressed="false" title="Посмотреть перпендикулярно плоскости сечения">Истинная форма</button>
+        </footer>
+      </div>
+      <div class="view-card">
+        <header class="view-head">
+          <div class="view-title"><span class="view-icon drafting" aria-hidden="true">▱</span><h2>Школьный чертёж</h2></div>
+          <span class="projection" id="projection-label">Аксонометрия</span>
+          <button type="button" class="button small" id="guide-forward-view" aria-label="Следующий шаг разбора" hidden>Шаг →</button>
+        </header>
+        <div id="school" class="drawing school" aria-label="Школьный чертёж в фиксированной аксонометрии"></div>
+        <footer class="view-foot"><span class="hidden-edge-explanation"><i aria-hidden="true"></i> Невидимое ребро</span><span id="diagram-selection" aria-live="polite"></span></footer>
+      </div>
+    </section>
+
+    <div class="scene-controls">
+      <ul class="legend" aria-label="Условные обозначения">
+        <li><i class="legend-dot"></i> Заданные точки</li>
+        <li><i class="legend-plane"></i> Плоскость σ</li>
+        <li><i class="legend-cut"></i> Сечение</li>
+        <li><i class="legend-aux"></i> Вспомогательные</li>
+        <li><i class="legend-trace"></i> След</li>
+      </ul>
+      <details class="appearance">
+        <summary>Вид чертежей</summary>
+        <div class="appearance-panel">
+          <label class="range-label" for="opaque">Плотность граней <output id="opaque-value">55%</output></label>
+          <input type="range" min="0" max="100" step="1" value="55" id="opaque">
+          <label class="check-row"><input id="helpers" type="checkbox" checked> Вспомогательные построения</label>
+          <fieldset>
+            <legend>Продлить плоскости граней</legend>
+            <div id="extend-faces" class="chip-row"></div>
+          </fieldset>
+        </div>
+      </details>
+    </div>
+
+    <section id="visual-mode" class="study-panel" aria-label="Управление секущей плоскостью">
+      <div id="teacher-options" class="teacher-options" hidden>
+        <button id="toggle-answer" type="button" class="button">Скрыть ответ</button>
+        <button id="toggle-guide" type="button" class="button" aria-pressed="false">Пошаговый показ</button>
+      </div>
+      <div class="panel-top">
+        <div><h2>Слои построения</h2><p id="layer-caption"></p></div>
+        <button id="layer-next" type="button" class="button primary">Следующий слой <span aria-hidden="true">→</span></button>
+      </div>
+      <div id="layers" class="layers"></div>
+      <div id="cut-controls" class="cut-controls" hidden>
+        <span>Оставить часть по сторону от σ</span>
+        <div class="chip-row" id="cut-picks">
+          <button class="button small" data-cut="1" type="button">Часть 1</button>
+          <button class="button small" data-cut="-1" type="button">Часть 2</button>
+          <button class="button small" data-cut="0" type="button">Обе части</button>
+        </div>
+      </div>
+      <div class="point-panel">
+        <h3>Положение точек</h3>
+        <p>Выберите точку, затем ребро на чертеже. Ползунок задаёт расстояние от первой вершины в процентах длины ребра.</p>
+        <div id="point-editors" class="point-editors"></div>
+        <button id="restore-points" type="button" class="button subtle" hidden>Вернуть точки задания</button>
+      </div>
+    </section>
+
+    <section id="prediction" class="study-panel" aria-labelledby="predict-heading" hidden>
+      <div class="panel-top">
+        <div><h2 id="predict-heading">Прогноз сечения</h2><p>Отметьте рёбра с общими точками и грани, на которых получится сторона сечения.</p></div>
+      </div>
+      <div id="choice-mode" class="chip-row">
+        <button class="button" type="button" data-pick="edge">Выбираю рёбра</button>
+        <button class="button" type="button" data-pick="face">Выбираю грани</button>
+      </div>
+      <div class="prediction-sets">
+        <fieldset><legend>Рёбра <span id="edge-count"></span></legend><div class="chip-row" id="predict-edges"></div></fieldset>
+        <fieldset><legend>Грани <span id="face-count"></span></legend><div class="chip-row" id="predict-faces"></div></fieldset>
+      </div>
+      <p class="muted small-text">Если вершина многогранника лежит в σ, отметьте все рёбра, которые её содержат.</p>
+      <div class="prediction-form controls">
+        <label><span>Число вершин</span><select id="predict-count"></select></label>
+        <label><span>Форма сечения</span><select id="predict-shape"></select></label>
+        <button id="check-prediction" type="button" class="button primary">Проверить прогноз</button>
+        <button id="hide-prediction" type="button" class="button subtle" hidden>Скрыть ответ</button>
+      </div>
+      <div id="prediction-result" class="prediction-result" aria-live="polite" hidden></div>
+    </section>
+
+    <section id="practice" class="study-panel" aria-labelledby="practice-heading" hidden>
+      <div class="panel-top">
+        <div><h2 id="practice-heading">Постройте сечение</h2><p id="tool-instruction"></p></div>
+        <div class="chip-row">
+          <button id="undo" type="button" class="button small"><span aria-hidden="true">↶</span> Отменить</button>
+          <button id="reset-work" type="button" class="button small">Сбросить</button>
+        </div>
+      </div>
+      <div id="tool-picker" class="tool-picker" aria-label="Инструменты построения"></div>
+      <div id="tool-choices" class="tool-choices"></div>
+      <div id="work-message" class="work-message" aria-live="polite"></div>
+      <div class="hint-area">
+        <div class="hint-head"><h3>Подсказка</h3><div id="hint-picks" class="chip-row"></div></div>
+        <div id="hint-content" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="guide" class="study-panel" aria-labelledby="guide-title" hidden>
+      <div class="panel-top">
+        <div><h2 id="guide-title"></h2><p id="guide-subtitle"></p></div>
+        <div class="guide-controls">
+          <button type="button" id="guide-back" class="button" aria-label="Предыдущий шаг">←</button>
+          <button type="button" id="guide-next" class="button primary">Начать разбор <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <div id="guide-status" class="guide-progress"></div>
+      <div id="guide-content" aria-live="polite"></div>
+      <button id="guide-practice" type="button" class="button subtle">Построить самостоятельно →</button>
+    </section>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <noscript>Для построения и вращения модели включите JavaScript в браузере.</noscript>
+  </main>
+</body>
+</html>
