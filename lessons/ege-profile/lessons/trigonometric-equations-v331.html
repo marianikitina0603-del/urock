@@ -245,6 +245,18 @@ body.question-focus .question-card.is-focused .question-statement{font-size:1.12
 
 .trig-selection .model-readout{white-space:pre-line}.trig-selection .model-controls input{min-width:0}.trig-selection .model-svg{max-height:430px}.trig-selection .model-body{overflow:hidden}.teacher-only,.question-feedback,.support-panel,.note{min-width:0;max-width:100%;overflow-x:auto;}
 
+/* Fractions for dynamic circle labels, with a standalone offline renderer. */
+.trig-selection .model-readout{white-space:normal;line-height:1.75;overflow-wrap:anywhere;}
+.trig-selection .trig-math{display:inline-flex;align-items:center;gap:.12em;white-space:nowrap;font-family:Cambria,"Times New Roman",serif;font-size:1.15em;vertical-align:middle;line-height:1.15;}
+.trig-selection .trig-math .trig-math{font-size:1em;}
+.trig-selection .trig-frac{display:inline-grid;grid-template-rows:auto auto;align-items:center;text-align:center;vertical-align:middle;line-height:1.1;margin:.15em .06em;min-width:.85em;}
+.trig-selection .trig-frac>span:first-child{border-bottom:1px solid currentColor;padding:0 .14em .1em;}
+.trig-selection .trig-frac>span:last-child{padding:.1em .14em 0;}
+.trig-selection .trig-series{display:flex;align-items:center;flex-wrap:wrap;gap:.15em;min-width:0;margin:.15em 0;}
+.trig-selection .trig-root{display:inline-block;white-space:nowrap;vertical-align:middle;}
+
+.trig-selection .trig-series>.trig-math{display:inline-block;white-space:normal;}
+
 </style></head><body>
 <header><div><small>УНИВЕРСАЛЬНЫЙ HTML-МОДУЛЬ · V3.3.1</small><h1 id="moduleTitle"></h1><small><span id="moduleGrade"></span> · <span id="headerCount">4 занятия</span> по <span id="headerDuration">60</span> минут</small></div><div><label for="mode">Режим: </label><select id="mode"><option value="student">Ученик</option><option value="teacher">Преподаватель</option></select></div></header>
 <main><div class="toolbar"><label for="count">Количество занятий:</label><select id="count"><option>3</option><option selected>4</option><option>5</option></select><span id="cycleInfo" class="tag"></span><div class="worksheet-theme-picker"><label for="worksheetTheme">Оформление листа:</label><span class="worksheet-theme-swatch" id="themeSwatch" aria-hidden="true"></span><select id="worksheetTheme" aria-label="Тема оформления рабочего листа"><option value="sage">🌿 Шалфейная</option><option value="cream">📜 Кремовая</option><option value="lavender">💜 Лавандовая</option><option value="sky">🩵 Голубая</option><option value="peach">🍑 Персиковая</option><option value="contrast">◼ Контрастная</option></select></div><button id="settingsButton">⚙ Настройки модуля</button><button id="saveProgress" title="Сохранить состояние прямо сейчас">💾 Сохранить</button><button id="downloadProgress">⬇ Резервная копия</button><button id="uploadProgress">⬆ Продолжить из файла</button><input type="file" id="progressFile" accept=".json,application/json" class="hide"><span id="saveStatus" class="save-status" aria-live="polite">Ожидает сохранения</span><button id="showAnalytics">📊 Карта освоения</button><button id="openNotebook">📓 Тетрадь</button><button id="openPrint">🖨 Печать / PDF</button><button id="export">Экспорт отчёта JSON</button><button id="reset">Сброс занятия</button></div><div class="progress"><div id="progress"></div></div>
@@ -307,7 +319,11 @@ globalThis.WorksheetContent=function(){
  function isRootQuestion(q){return q?.type==='text'&&typeof q.q==='string'&&q.q.includes('Пункт а и обоснование б проверяет преподаватель');}
  function check(q,a){if(!isRootQuestion(q))return undefined;const actual=rootSet(a);if(!actual)return false;return q.answer.some(s=>{const exp=rootSet(s);return exp!==null&&exp.length===actual.length&&exp.every((v,i)=>v===actual[i]);});}
  const mathFn={sin:Math.sin,cos:Math.cos,tg:Math.tan,ctg:x=>1/Math.tan(x)};
- const piLabel=t=>{if(t===0)return '0';const g=Number(gcd(BigInt(t),12n)),n=Math.abs(t)/g,d=12/g;return (t<0?'−':'')+(n===1?'':n)+'π'+(d===1?'':'/'+d);};
+ const piParts=t=>{if(t===0)return ['', '0', 1];const g=Number(gcd(BigInt(t),12n)),n=Math.abs(t)/g,d=12/g;return [t<0?'−':'',(n===1?'':n)+'π',d];};
+ const piLabel=t=>{const [s,n,d]=piParts(t);return s+n+(d===1?'':'/'+d);};
+ const piHTML=t=>{const [s,n,d]=piParts(t);return `<span class="trig-math" aria-label="${piLabel(t)}">${s}${d===1?n:`<span class="trig-frac"><span>${n}</span><span>${d}</span></span>`}</span>`;};
+ // Native SVG fractions also work offline, independently of KaTeX and MathLive.
+ const piSVG=(t,x,y,anchor='middle')=>{const [s,n,d]=piParts(t);if(d===1)return `<text x="${x}" y="${y+3}" text-anchor="${anchor}">${s+n}</text>`;const w=Math.max(12,6*n.length+2),sign=s?7:0,total=w+sign,center=x+(anchor==='start'?total/2:anchor==='end'?-total/2:0),fc=center+sign/2;return `<g aria-label="${piLabel(t)}">${s?`<text x="${center-total/2}" y="${y+3}">${s}</text>`:''}<text x="${fc}" y="${y-3}" text-anchor="middle">${n}</text><path d="M${fc-w/2} ${y}h${w}" stroke="currentColor" stroke-width=".8"/><text x="${fc}" y="${y+10}" text-anchor="middle">${d}</text></g>`;};
  function model(q,id,host,test){if(test||q.role!=='primary'||!isRootQuestion(q)||host.querySelector('.trig-selection'))return;
   // The host engine already guards hidden hints through its card markup.
   if(!host.querySelector('.hint-question'))return;
@@ -317,20 +333,20 @@ globalThis.WorksheetContent=function(){
   const tc=[[-Math.sqrt(3),'−√3'],[-1,'−1'],[-1/Math.sqrt(3),'−√3/3'],[0,'0'],[1/Math.sqrt(3),'√3/3'],[1,'1'],[Math.sqrt(3),'√3']];
   function options(){const rows=['sin','cos'].includes(fn.value)?sc:tc;target.innerHTML=rows.map(([v,s])=>`<option value="${v}">${s}</option>`).join('');target.value=String(rows===sc?.5:1);}
   function paint(){const f=fn.value,v=Number(target.value),L=+lo.value,R=+hi.value,T=['sin','cos'].includes(f)?24:12;const match=t=>{const a=t*Math.PI/12;if(f==='tg'&&Math.abs(Math.cos(a))<1e-10)return false;if(f==='ctg'&&Math.abs(Math.sin(a))<1e-10)return false;return Math.abs(mathFn[f](a)-v)<1e-9;};const bases=Array.from({length:T},(_,i)=>i).filter(match),roots=Array.from({length:R-L+1},(_,i)=>L+i).filter(match);
-   el('lo-label').textContent=piLabel(L);el('hi-label').textContent=piLabel(R);
+   el('lo-label').innerHTML=piHTML(L);el('hi-label').innerHTML=piHTML(R);
    const X=t=>180+100*Math.cos(t*Math.PI/12),Y=t=>120-100*Math.sin(t*Math.PI/12);
    let circ=`<circle cx="180" cy="120" r="100" fill="none" stroke="var(--sage)" stroke-width="1.7"/><path d="M65 120H295 M180 8V232" stroke="currentColor" stroke-opacity=".6"/>`;
    if(R-L>=24)circ+=`<circle cx="180" cy="120" r="106" fill="none" stroke="var(--accent)" stroke-width="4" opacity=".55"/>`;
    else if(R>L){const a=L*Math.PI/12,b=R*Math.PI/12;circ+=`<path d="M${180+106*Math.cos(a)} ${120-106*Math.sin(a)} A106 106 0 ${R-L>12?1:0} 0 ${180+106*Math.cos(b)} ${120-106*Math.sin(b)}" fill="none" stroke="var(--accent)" stroke-width="4"/>`;}
-   for(let t=0;t<24;t++){circ+=`<circle cx="${X(t)}" cy="${Y(t)}" r="${t%6===0?2.8:1.6}" fill="var(--ink)" opacity=".45"/>`;if(match(t))circ+=`<path d="M180 120L${X(t)} ${Y(t)}" stroke="var(--sage)" stroke-width="2"/><circle cx="${X(t)}" cy="${Y(t)}" r="5" fill="var(--sage)" stroke="white"/><text x="${180+84*Math.cos(t*Math.PI/12)}" y="${120-84*Math.sin(t*Math.PI/12)+4}" text-anchor="middle">${piLabel(t)}</text>`;}
+   for(let t=0;t<24;t++){circ+=`<circle cx="${X(t)}" cy="${Y(t)}" r="${t%6===0?2.8:1.6}" fill="var(--ink)" opacity=".45"/>`;if(match(t))circ+=`<path d="M180 120L${X(t)} ${Y(t)}" stroke="var(--sage)" stroke-width="2"/><circle cx="${X(t)}" cy="${Y(t)}" r="5" fill="var(--sage)" stroke="white"/>${piSVG(t,180+76*Math.cos(t*Math.PI/12),120-76*Math.sin(t*Math.PI/12))}`;}
    if(f==='sin')circ+=`<path d="M67 ${120-100*v}H293" stroke="var(--accent)" stroke-dasharray="4 3"/>`;if(f==='cos')circ+=`<path d="M${180+100*v} 8V232" stroke="var(--accent)" stroke-dasharray="4 3"/>`;
-   circ+=`<text x="291" y="113">0</text><text x="186" y="14">π/2</text><text x="62" y="113">π</text><text x="185" y="233">3π/2</text>`;
+   circ+=`${piSVG(0,291,113,"start")}${piSVG(6,194,17,"start")}${piSVG(12,62,113,"end")}${piSVG(18,194,226,"start")}`;
    const N=t=>L===R?180:24+(t-L)*312/(R-L);let line=`<path d="M24 266H336" stroke="var(--line)"/><path d="M${N(L)} 266H${N(R)}" stroke="var(--accent)" stroke-width="3"/><circle cx="${N(L)}" cy="266" r="3" fill="var(--accent)"/><circle cx="${N(R)}" cy="266" r="3" fill="var(--accent)"/>`;
    for(const t of roots)line+=`<circle cx="${N(t)}" cy="266" r="4" fill="var(--sage)" stroke="white"/>`;
-   line+=`<text x="${N(L)}" y="286" text-anchor="${L===R?'middle':'start'}">${piLabel(L)}</text>${L===R?'':`<text x="${N(R)}" y="286" text-anchor="end">${piLabel(R)}</text>`}`;
+   line+=`${piSVG(L,N(L),284,L===R?"middle":"start")}${L===R?"":piSVG(R,N(R),284,"end")}`;
    el('draw').innerHTML=`<svg class="model-svg" viewBox="0 0 360 296" role="img" aria-label="Единичная окружность и корни на числовой прямой">${circ}${line}</svg>`;
-   const series=bases.map(t=>{const k0=Math.ceil((L-t)/T),k1=Math.floor((R-t)/T);const ks=k0<=k1?Array.from({length:k1-k0+1},(_,i)=>k0+i).join(', '):'нет';return `x = ${t?piLabel(t)+' + ':''}${T===24?'2π':'π'}k; k: ${ks}`;});
-   el('out').textContent=series.join('\n')+'\nКорни на отрезке: '+(roots.length?roots.map(piLabel).join('; '):'нет')+'\nЧисло различных корней: '+roots.length;
+   const series=bases.map(t=>{const k0=Math.ceil((L-t)/T),k1=Math.floor((R-t)/T);const ks=k0<=k1?Array.from({length:k1-k0+1},(_,i)=>k0+i).join(', '):'нет';return `<div class="trig-series"><span class="trig-math"><i>x</i> = ${t?piHTML(t)+' + ':''}${T===24?'2π':'π'}<i>k</i></span><span>; <i>k</i>: ${ks}</span></div>`;});
+   el('out').innerHTML=series.join('')+'<div class="trig-root-list">Корни на отрезке: '+(roots.length?roots.map(t=>`<span class="trig-root">${piHTML(t)}</span>`).join('; '):'нет')+'</div><div>Число различных корней: '+roots.length+'</div>';
   }
   fn.onchange=()=>{options();paint();};target.onchange=paint;lo.oninput=()=>{if(+lo.value>+hi.value)hi.value=lo.value;paint();};hi.oninput=()=>{if(+hi.value<+lo.value)lo.value=hi.value;paint();};el('reset').onclick=()=>{fn.value='sin';lo.value='-24';hi.value='12';options();paint();};options();paint();host.querySelector('.question-statement').after(wrap);
  }
