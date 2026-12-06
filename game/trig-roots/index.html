@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Тригонометрическая окружность · Отбор корней</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div>
+        <p class="subject">Алгебра · 10–11 класс · ЕГЭ №13</p>
+        <h1>Тригонометрическая окружность</h1>
+        <p class="subtitle">От углов и оборотов к отбору корней</p>
+      </div>
+      <div class="header-actions">
+        <button id="progress-open" type="button">Мой прогресс</button>
+        <button id="teacher-open" type="button">Преподавателю</button>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="chapter-nav panel" aria-label="Учебные модули">
+        <h2>Модули</h2>
+        <div id="modules"></div>
+      </nav>
+      <main id="training">
+        <section class="task panel" aria-labelledby="module-title">
+          <div class="task-top">
+            <h2 id="module-title"></h2>
+            <div class="modes" aria-label="Режим работы">
+              <button id="learn-mode" type="button" aria-pressed="false">Разбор</button>
+              <button id="practice-mode" type="button" aria-pressed="true">Практика</button>
+            </div>
+          </div>
+          <div class="task-nav">
+            <button type="button" id="prev" aria-label="Предыдущее задание">←</button>
+            <label for="tasks">Задание</label>
+            <select id="tasks" aria-label="Номер задания"></select>
+            <button type="button" id="next" aria-label="Следующее задание">→</button>
+          </div>
+          <div id="learn" hidden>
+            <h3 id="learn-title">Как это работает</h3>
+            <ol id="learn-content"></ol>
+            <div class="progress-table" id="table-values" hidden>
+              <table>
+                <caption>Значения в первой четверти и на её границах</caption>
+                <thead><tr><th scope="col">Угол</th><th scope="col">0</th><th scope="col">π/6</th><th scope="col">π/4</th><th scope="col">π/3</th><th scope="col">π/2</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">sin</th><td>0</td><td>1/2</td><td>√2/2</td><td>√3/2</td><td>1</td></tr>
+                  <tr><th scope="row">cos</th><td>1</td><td>√3/2</td><td>√2/2</td><td>1/2</td><td>0</td></tr>
+                  <tr><th scope="row">tg</th><td>0</td><td>√3/3</td><td>1</td><td>√3</td><td>—</td></tr>
+                  <tr><th scope="row">ctg</th><td>—</td><td>√3</td><td>1</td><td>√3/3</td><td>0</td></tr>
+                </tbody>
+              </table>
+              <p class="note">Знак «—» означает, что функция не определена.</p>
+            </div>
+          </div>
+          <div id="prompt"></div>
+        </section>
+
+        <div class="work-grid">
+          <section class="visual panel" aria-labelledby="visual-title">
+            <div class="section-head">
+              <h2 id="visual-title">Окружность</h2>
+              <output id="angle-readout"></output>
+            </div>
+            <div id="board" class="board">
+              <svg id="circle" viewBox="0 0 360 330" role="img" aria-label="Тригонометрическая окружность"></svg>
+              <div id="circle-controls" class="circle-controls">
+                <button id="turn-back" type="button" aria-label="На один оборот назад">−2π</button>
+                <button id="step-back" type="button" aria-label="Уменьшить угол на шаг">−</button>
+                <button id="step-forward" type="button" aria-label="Увеличить угол на шаг">+</button>
+                <button id="turn-forward" type="button" aria-label="На один оборот вперёд">+2π</button>
+              </div>
+              <p id="turn-note" class="turn-note"></p>
+              <label id="precision-label" class="precision">Шаг точки
+                <select id="precision">
+                  <option value="12">π/12</option>
+                  <option value="24">π/24</option>
+                  <option value="36">π/36</option>
+                  <option value="48">π/48</option>
+                  <option value="72">π/72</option>
+                </select>
+              </label>
+              <div id="line-x" class="line-wrap">
+                <div class="line-head"><label for="range-x" id="line-x-label">Числовая прямая x</label><span id="line-x-value"></span></div>
+                <svg id="svg-x" viewBox="0 0 560 104" role="img" aria-label="Числовая прямая x"></svg>
+                <input id="range-x" type="range" min="0" max="1" value="0" aria-label="Переместить точку по прямой x">
+              </div>
+              <div id="line-t" class="line-wrap" hidden>
+                <div class="line-head"><label for="range-t">Числовая прямая t</label><span id="line-t-value"></span></div>
+                <svg id="svg-t" viewBox="0 0 560 104" role="img" aria-label="Числовая прямая t"></svg>
+                <input id="range-t" type="range" min="0" max="1" value="0" aria-label="Переместить точку по прямой t">
+              </div>
+            </div>
+            <p id="legend" class="legend"></p>
+            <div id="visual-actions"></div>
+          </section>
+          <section class="answer panel" aria-labelledby="answer-title">
+            <h2 id="answer-title">Ваше решение</h2>
+            <div id="answer-fields"></div>
+            <div id="solve-actions" class="actions">
+              <button id="undo" type="button">Отменить действие</button>
+              <button id="check-step" type="button">Проверить шаг</button>
+              <button id="check-final" type="button" class="primary">Проверить ответ</button>
+            </div>
+            <p id="result" class="feedback" aria-live="polite"></p>
+            <div class="help-actions">
+              <button id="hint" type="button">Подсказка <span id="hint-count"></span></button>
+              <button id="solution" type="button">Показать решение</button>
+            </div>
+            <div id="help" class="help" aria-live="polite" hidden></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <dialog id="progress-dialog" aria-labelledby="progress-title">
+    <div class="section-head"><h2 id="progress-title">Прогресс</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
+    <div id="progress-content"></div>
+  </dialog>
+  <dialog id="teacher-dialog" aria-labelledby="teacher-title">
+    <div class="section-head"><h2 id="teacher-title">Режим преподавателя</h2><form method="dialog"><button aria-label="Закрыть">×</button></form></div>
+    <form id="teacher-form">
+      <div class="form-grid">
+        <label>Левая граница<input id="teacher-left" value="−2π" required></label>
+        <label>Правая граница<input id="teacher-right" value="2π" required></label>
+        <label class="inline"><input id="teacher-lc" type="checkbox" checked> Включить левую</label>
+        <label class="inline"><input id="teacher-rc" type="checkbox" checked> Включить правую</label>
+      </div>
+      <label>Источник корней
+        <select id="teacher-source">
+          <option value="sin">sin x = a</option><option value="cos" selected>cos x = a</option>
+          <option value="tg">tg x = a</option><option value="ctg">ctg x = a</option>
+          <option value="series">Серии, заданные вручную</option>
+        </select>
+      </label>
+      <label id="teacher-value-label">Значение a<input id="teacher-value" value="−1/2"></label>
+      <label id="teacher-series-label" hidden>Начальный угол и шаг через «;». Одна серия на строку
+        <textarea id="teacher-series" rows="3" placeholder="2π/3; 2π"></textarea>
+      </label>
+      <fieldset id="teacher-visibility">
+        <legend>Видимость</legend>
+        <label class="inline"><input id="show-projections" type="checkbox" checked> Проекции</label>
+        <label class="inline"><input id="show-arc" type="checkbox" checked> Дуга</label>
+        <label class="inline"><input id="show-families" type="checkbox"> Возможные корни</label>
+        <label class="inline"><input id="show-answer" type="checkbox"> Готовый ответ</label>
+      </fieldset>
+      <div class="actions">
+        <button class="primary" type="submit">Открыть демонстрацию</button>
+        <button id="make-link" type="button">Создать ссылку ученику</button>
+      </div>
+      <label id="share-label" hidden>Ссылка на задание
+        <input id="share-link" readonly>
+      </label>
+      <p id="teacher-error" class="feedback" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <noscript>Для работы тренажёра включите JavaScript.</noscript>
+</body>
+</html>
