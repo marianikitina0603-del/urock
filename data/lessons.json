@@ -198,5 +198,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/trigonometric-equations-v331.html",
     "label": "11 класс · ЕГЭ профиль · 2/3/4/5 занятий по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-profile-solids-of-revolution-v331",
+    "title": "Тела вращения. ЕГЭ профиль",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/solids-of-revolution-v331.html",
+    "label": "11 класс · ЕГЭ профиль · первая и вторая части · 2/3/4/5 занятий по 60 минут · v3.3.1"
   }
 ]
