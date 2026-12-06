@@ -6,6 +6,7 @@ import {BANK, MODULES, errors} from './bank.mjs';
 import {checkAngles, checkChoice, checkFamilies, checkInterval, parseAngles, parseFamilies, matches} from './check.mjs';
 import {renderCircle, renderLine, pointerLine, pointerPhase, splitBands} from './visual.mjs';
 import {customTask, fromLink, linkFor} from './teacher.mjs';
+import {renderFormula} from './formula.mjs';
 
 const $ = id => document.getElementById(id);
 const node = (tag, content, className) => {
@@ -14,6 +15,12 @@ const node = (tag, content, className) => {
   if (className) el.className = className;
   return el;
 };
+const formulaNode = (tag, content, className) => {
+  const el = node(tag, undefined, className);
+  renderFormula(el, content);
+  return el;
+};
+
 const createButton = (text, action) => {
   const button = node('button', text);
   button.type = 'button';
@@ -102,7 +109,7 @@ function setTask(task, mode = 'practice') {
 }
 
 function say(message, status = '') {
-  $('result').textContent = message;
+  renderFormula($('result'), message);
   $('result').dataset.state = status;
 }
 
@@ -130,20 +137,20 @@ function render() {
   $('prev').disabled = task.custom || index === 0;
   $('next').disabled = task.custom || index === items.length - 1;
   $('learn').hidden = mode !== 'learn';
-  $('learn-content').replaceChildren(...MODULES[module].topics.map(line => node('li', line)));
+  $('learn-content').replaceChildren(...MODULES[module].topics.map(line => formulaNode('li', line)));
   $('table-values').hidden = mode !== 'learn' || module !== 1;
   const prompt = [];
   if (task.kind === 'selection') {
-    prompt.push(node('p', task.equation, 'prompt-main formula'));
-    if (task.given) prompt.push(node('p', 'Общее решение. ' + formatFamilies(task.families), 'formula'));
+    prompt.push(formulaNode('p', task.equation, 'prompt-main formula'));
+    if (task.given) prompt.push(formulaNode('p', 'Общее решение. ' + formatFamilies(task.families), 'formula'));
     else if (!task.transform) prompt.push(node('p', 'а) Решите уравнение.'));
     if (task.transform) {
-      prompt.push(node('p', 'Замена t = ' + task.transform.label + '. Постройте промежуток для t.', 'formula'));
+      prompt.push(formulaNode('p', 'Замена t = ' + task.transform.label + '. Постройте промежуток для t.', 'formula'));
     }
-    prompt.push(node('p', (task.given || task.transform ? 'Отберите' : 'б) Отберите') +
+    prompt.push(formulaNode('p', (task.given || task.transform ? 'Отберите' : 'б) Отберите') +
       ' корни при x ∈ ' + formatInterval(task.span) + '.', 'formula'));
   } else {
-    prompt.push(node('p', task.prompt, 'prompt-main'));
+    prompt.push(formulaNode('p', task.prompt, 'prompt-main'));
   }
   $('prompt').replaceChildren(...prompt);
   $('angle-readout').setAttribute('aria-label', 'Текущий угол');
@@ -165,7 +172,7 @@ function render() {
   const fields = [];
   if (teaching) {
     fields.push(node('p', 'Шаг ' + (state.demoStep + 1) + ' из 4', 'note'),
-      node('p', ['Прочитайте условие и серии корней.',
+      formulaNode('p', ['Прочитайте условие и серии корней.',
         'Отметьте границы на прямой и проследите дугу в сторону возрастания.',
         'Просмотрите все обороты и сравните точки с представителями серий.',
         display.answer ? task.explanation : 'Запишите подходящие углы по возрастанию и проверьте скобки.'][state.demoStep]),
@@ -186,7 +193,9 @@ function render() {
         const radio = input('choice-' + index, 'radio');
         radio.name = 'choice';
         radio.value = choice;
-        group.append(fieldLabel(' ' + choice, radio, 'inline'));
+        const label = fieldLabel('', radio, 'inline');
+        label.append(formulaNode('span', choice));
+        group.append(label);
       });
       fields.push(group);
     }
@@ -301,17 +310,17 @@ function renderVisual() {
   renderCircle($('circle'), {cursor: t, span: task.transform ? arcT : arcX, bounds: getBounds(task.transform ? rangeT : rangeX),
     marks: [...marks, ...lessonMarks].map(mark => ({...mark, a: tFromX(mark.a)})), anchor: task.anchor,
     projections, fn: task.fn, trace: task.module === 0, guide});
-  $('angle-readout').textContent = (task.transform ? 't' : 'x') + ' = ' + formatAngle(t);
+  renderFormula($('angle-readout'), (task.transform ? 't' : 'x') + ' = ' + formatAngle(t));
   const phase = onCircle(t);
   const companion = compareAngles(t, angle(0)) < 0 ? phase : shiftAngle(phase, q(-2));
-  $('angle-companion').textContent = 'Та же точка при ' + formatAngle(companion);
+  renderFormula($('angle-companion'), 'Та же точка при ' + formatAngle(companion));
   const turns = fullTurns(t);
   const start = angle(2 * band(t)), end = angle(2 * (band(t) + 1));
   const order = coefficient(t) < 0 ? 'по часовой стрелке' : coefficient(t) > 0 ? 'против часовой стрелки' : 'в начальной точке';
   const degrees = task.module === 0 ? ' Угол в градусах: ' +
     (coefficient(t) * 180).toLocaleString('ru', {maximumFractionDigits: 2}) + '°.' : '';
-  $('turn-note').textContent = 'От 0: ' + order + '. Полных оборотов: ' + turns + '. Текущая дорожка ' +
-    formatInterval(interval(start, end, true, false)) + '.' + degrees;
+  renderFormula($('turn-note'), 'От 0: ' + order + '. Полных оборотов: ' + turns + '. Текущая дорожка ' +
+    formatInterval(interval(start, end, true, false)) + '.' + degrees);
   const bands = splitBands((task.transform ? arcT : arcX) || interval(angle(0), angle(0)));
   const legends = [];
   if (task.module >= 3 || teaching) legends.push('● ○ границы');
@@ -331,7 +340,7 @@ function renderVisual() {
   }
   if (bands.length > 1) legends.push('Дорожки от внутренней: ' + bands.map((segment, index) => (index + 1) + ') ' +
     formatAngle(angle(2 * segment.k)) + '…' + formatAngle(angle(2 * segment.k + 2))).join(', '));
-  $('legend').textContent = legends.join(' · ');
+  renderFormula($('legend'), legends.join(' · '));
   renderAxes('x', x, arcX, rangeX, marks, precision, [task.span?.left, task.span?.right]);
   if (task.transform) {
     renderAxes('t', t, arcT, rangeT, marks.map(mark => ({...mark, a: tFromX(mark.a)})), precision,
@@ -343,7 +352,7 @@ function renderAxes(id, cursor, arc, span, marks, precision, framing) {
   const currentLimits = limits([cursor, ...framing, ...(getBounds(span).map(([v]) => v)),
     ...marks.map(mark => mark.a)]);
   state['limits-' + id] = currentLimits;
-  $('line-' + id + '-value').textContent = id + ' = ' + formatAngle(cursor);
+  renderFormula($('line-' + id + '-value'), id + ' = ' + formatAngle(cursor));
   const slider = $('range-' + id);
   slider.min = currentLimits[0] * precision;
   slider.max = currentLimits[1] * precision;
@@ -462,7 +471,7 @@ function reveal() {
   disclose(5);
   record('viewed');
   $('help').hidden = false;
-  $('help').textContent = state.task.explanation;
+  renderFormula($('help'), state.task.explanation);
   if (state.task.lessonKind === 'place') state.x = state.task.target;
   renderVisual();
 }
@@ -519,7 +528,7 @@ $('hint').onclick = () => {
   $('hint-count').textContent = level + '/4';
   $('hint').disabled = level === 4;
   $('help').hidden = false;
-  $('help').textContent = level === 4 ? demonstrateStep() : state.task.hints[level - 1];
+  renderFormula($('help'), level === 4 ? demonstrateStep() : state.task.hints[level - 1]);
   for (const id of ['circle', 'line-x', 'line-t']) $(id).classList.remove('attention');
   if (level === 2) $(state.task.transform ? 'line-t' : state.task.module >= 3 ? 'line-x' : 'circle').classList.add('attention');
   if (level === 4 && state.task.module === 0) state.x = angle(Math.sign(coefficient(state.task.target)), 12);
@@ -565,28 +574,31 @@ $('step-back').onclick = () => shiftCursor(q(-1, state.precision));
 $('step-forward').onclick = () => shiftCursor(q(1, state.precision));
 
 function pointerDrag(el, start, move) {
-  let drag = undefined;
+  let drag;
+  let inverse;
   el.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
-    drag = start(event);
+    inverse = el.getScreenCTM()?.inverse();
+    if (!inverse) return;
+    drag = start(event, inverse);
     el.setPointerCapture(event.pointerId);
   });
   el.addEventListener('pointermove', event => {
-    if (drag && el.hasPointerCapture(event.pointerId)) move(event, drag);
+    if (drag && el.hasPointerCapture(event.pointerId)) move(event, drag, inverse);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     el.addEventListener(type, () => { drag = undefined; });
   }
 }
 function snap(r) { return angle(Math.round(r * state.precision), state.precision); }
-pointerDrag($('circle'), event => {
-  const phase = pointerPhase(event, $('circle'));
+pointerDrag($('circle'), (event, inverse) => {
+  const phase = pointerPhase(event, inverse);
   const currentBand = band(tFromX(state.x));
   const value = 2 * currentBand + (phase < 0 ? phase + 2 : phase);
   setX(xFromT(snap(value)));
   return {phase, value};
-}, (event, drag) => {
-  const phase = pointerPhase(event, $('circle'));
+}, (event, drag, inverse) => {
+  const phase = pointerPhase(event, inverse);
   let delta = phase - drag.phase;
   if (delta > 1) delta -= 2;
   if (delta < -1) delta += 2;
@@ -600,12 +612,12 @@ for (const id of ['x', 't']) {
     setX(id === 'x' ? a : xFromT(a));
   };
   const svg = $('svg-' + id);
-  const usePosition = (event, drag) => {
-    const a = snap(pointerLine(event, svg, drag.range));
+  const usePosition = (event, drag, inverse) => {
+    const a = snap(pointerLine(event, inverse, drag.range));
     setX(id === 'x' ? a : xFromT(a));
     return drag;
   };
-  pointerDrag(svg, event => usePosition(event, {range: state['limits-' + id]}), usePosition);
+  pointerDrag(svg, (event, inverse) => usePosition(event, {range: state['limits-' + id]}, inverse), usePosition);
 }
 
 $('progress-open').onclick = () => {
@@ -699,5 +711,6 @@ function openSharedTask() {
   }
 }
 
+for (const cell of $('table-values').querySelectorAll('td, th')) renderFormula(cell, cell.textContent);
 window.addEventListener('hashchange', openSharedTask);
 openSharedTask();

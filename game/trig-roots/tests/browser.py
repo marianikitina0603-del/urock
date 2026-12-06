@@ -60,6 +60,8 @@ def run(browser, url):
     }""")
     expect(page.locator("#angle-readout")).to_have_text("x = 5π/3")
     expect(page.locator("#angle-companion")).to_have_text("Та же точка при −π/3")
+    expect(page.locator("#angle-companion .fraction-numerator")).to_have_text("π")
+    expect(page.locator("#angle-companion .fraction-denominator")).to_have_text("3")
     page.locator("#turn-back").click()
     expect(page.locator("#angle-readout")).to_have_text("x = −π/3")
     expect(page.locator("#angle-companion")).to_have_text("Та же точка при 5π/3")
@@ -113,6 +115,18 @@ def run(browser, url):
     fail(page, "скобку")
     print("PASS 5 — Многовитковая дуга и открытые границы")
 
+    module(page, "Отбор корней")
+    expect(page.locator("#prompt .fraction-numerator")).to_have_text(["π", "3π"])
+    expect(page.locator("#prompt .fraction-denominator")).to_have_text(["2", "2"])
+    expect(page.locator("#prompt p").nth(1)).to_contain_text("−π/2 + 2π·n")
+    for numerator in page.locator("#prompt .fraction-numerator").all():
+        top = numerator.bounding_box()
+        bottom = numerator.locator("..").locator(".fraction-denominator").bounding_box()
+        assert top and bottom and top["y"] + top["height"] <= bottom["y"]
+        expect(numerator).to_have_css("border-bottom-width", "1px")
+    expect(page.locator("#svg-x .fraction-numerator", has_text="3π").first).to_be_visible()
+    print("PASS — Дроби в условии и на числовой прямой")
+
     module(page, "Отбор корней", 2)
     assert page.locator("#circle rect[fill='#15704d']").count() == 0
     page.locator("#angles").fill("0; π")
@@ -157,6 +171,8 @@ def run(browser, url):
     page.locator("#angles").fill("3π/2; 8π/3")
     correct(page)
     module(page, "Задания ЕГЭ №13", 6)
+    expect(page.locator("#prompt .fraction-numerator").first).to_contain_text("cos 2x − 1")
+    expect(page.locator("#prompt .fraction-denominator").first).to_have_text("sin x")
     page.locator("#families").fill("0; π")
     fail(page, "область определения")
     page.locator("#families-none").check()

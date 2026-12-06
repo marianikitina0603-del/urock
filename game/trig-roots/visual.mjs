@@ -1,4 +1,5 @@
 import {coefficient, compareAngles, formatAngle, angle, q, shiftAngle, onCircle, fullTurns, trig} from './math.mjs';
+import {renderFormula} from './formula.mjs';
 
 const center = {x: 180, y: 157};
 const radius = 101;
@@ -15,6 +16,17 @@ const circle = (p, r, fill, stroke = 'none', extra = '') =>
   '<circle cx="' + format(p.x) + '" cy="' + format(p.y) + '" r="' + r + '" fill="' + fill + '" stroke="' + stroke + '" ' + extra + '/>';
 const text = (p, label, style = '') => '<text x="' + format(p.x) + '" y="' + format(p.y) +
   '" text-anchor="middle" fill="#334766" font-family="system-ui,sans-serif" ' + style + '>' + clean(label) + '</text>';
+
+function angleLabel(at, value, className = '') {
+  return '<foreignObject x="' + format(at.x - 60) + '" y="' + format(at.y - 14) +
+    '" width="120" height="28" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" class="svg-angle ' +
+    className + '">' + clean(formatAngle(value)) + '</div></foreignObject>';
+}
+
+function draw(svg, items) {
+  svg.innerHTML = items.join('');
+  for (const label of svg.querySelectorAll('.svg-angle')) renderFormula(label, label.textContent);
+}
 
 function marker(p, kind, included = true, status = '') {
   if (kind === 'cursor') return circle(p, 5, '#18375f', color.surface, 'stroke-width="1.5"');
@@ -108,17 +120,14 @@ export function renderCircle(svg, model) {
     text({x: center.x + 14, y: 20}, projections ? 'sin' : '+', 'font-size="12"'),
   ];
   const axisLabels = [
-    {value: angle(0), dx: -25, dy: -9},
-    {value: angle(1, 2), dx: 21, dy: 18},
-    {value: angle(1), dx: 25, dy: -9},
-    {value: angle(3, 2), dx: 21, dy: -32},
+    {value: angle(0), positive: {x: 254, y: 145}, negative: {x: 254, y: 170}},
+    {value: angle(1, 2), positive: {x: 159, y: 82}, negative: {x: 203, y: 82}},
+    {value: angle(1), positive: {x: 106, y: 145}, negative: {x: 106, y: 170}},
+    {value: angle(3, 2), positive: {x: 159, y: 232}, negative: {x: 203, y: 232}},
   ];
-  const labelStyle = 'font-size="12" paint-order="stroke" stroke="#f7faff" stroke-width="2.5"';
-  for (const {value, dx, dy} of axisLabels) {
-    const tick = point(radius, coefficient(value));
-    const at = {x: tick.x + dx, y: tick.y + dy};
-    items.push(circle(tick, 2.6, color.circle), text(at, formatAngle(value), labelStyle),
-      text({...at, y: at.y + 16}, formatAngle(shiftAngle(value, q(-2))), labelStyle + ' class="angle-negative"'));
+  for (const {value, positive, negative} of axisLabels) {
+    items.push(circle(point(radius, coefficient(value)), 2.6, color.circle), angleLabel(positive, value),
+      angleLabel(negative, shiftAngle(value, q(-2)), 'angle-negative'));
   }
   for (const [index, label] of ['I', 'II', 'III', 'IV'].entries()) {
     const position = point(radius * .63, index / 2 + .25);
@@ -155,7 +164,7 @@ export function renderCircle(svg, model) {
     items.push(marker(point(radius - Math.min(previous, 5) * 8, projected), 'root', true, mark.status));
   }
   items.push(line(center, p, color.blue, 'stroke-width="1.8"'), marker(p, 'cursor'));
-  svg.innerHTML = items.join('');
+  draw(svg, items);
 }
 
 export function renderLine(svg, {limits, cursor, span, bounds, marks}) {
@@ -168,7 +177,7 @@ export function renderLine(svg, {limits, cursor, span, bounds, marks}) {
   for (let tick = Math.ceil(min / spacing) * spacing; tick <= max; tick += spacing) {
     const px = x(tick);
     parts.push(line({x: px, y: y - 4}, {x: px, y: y + 6}),
-      text({x: px, y: y + 24}, formatAngle(angle(tick * 2, 2)), 'font-size="15"'));
+      angleLabel({x: px, y: y + 25}, angle(tick * 2, 2), 'line-angle'));
   }
   if (span) parts.push(line({x: x(coefficient(span.left)), y}, {x: x(coefficient(span.right)), y},
     color.purple, 'stroke-width="5"'));
@@ -177,7 +186,7 @@ export function renderLine(svg, {limits, cursor, span, bounds, marks}) {
     if (!visible(value)) continue;
     const px = x(value);
     parts.push(marker({x: px, y}, 'bound', included),
-      text({x: px, y: side === 'left' ? 16 : 33}, formatAngle(boundary), 'font-size="15"'));
+      angleLabel({x: px, y: side === 'left' ? 13 : 33}, boundary, 'line-angle'));
   }
   for (const mark of marks) {
     const v = coefficient(mark.a);
@@ -186,19 +195,19 @@ export function renderLine(svg, {limits, cursor, span, bounds, marks}) {
   const px = x(coefficient(cursor));
   parts.push(line({x: px, y: y + 4}, {x: px, y: y + 15}, color.blue, 'stroke-width="2"'),
     marker({x: px, y}, 'cursor'));
-  svg.innerHTML = parts.join('');
+  draw(svg, parts);
 }
 
-function svgPosition(event, svg) {
-  return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+function svgPosition(event, inverse) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
 }
 
-export function pointerPhase(event, svg) {
-  const p = svgPosition(event, svg);
+export function pointerPhase(event, inverse) {
+  const p = svgPosition(event, inverse);
   return Math.atan2(center.y - p.y, p.x - center.x) / pi;
 }
 
-export function pointerLine(event, svg, [min, max]) {
-  const {x} = svgPosition(event, svg);
+export function pointerLine(event, inverse, [min, max]) {
+  const {x} = svgPosition(event, inverse);
   return min + Math.max(0, Math.min(1, (x - 25) / 510)) * (max - min);
 }

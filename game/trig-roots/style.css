@@ -54,9 +54,22 @@ p + p { margin-top: .55rem; }
 .work-grid { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
 .visual { min-width: 0; }
 .angle-display { text-align: right; }
-#angle-readout { display: block; font: 1.3rem "Cambria Math", Georgia, serif; color: var(--blue); }
-#angle-companion { color: var(--muted); font-size: .88rem; line-height: 1.35; margin-top: .18rem; }
-#circle .angle-negative { fill: var(--blue); }
+#angle-readout { display: block; min-block-size: 2em; align-content: center; font: 1.3rem "Cambria Math", Georgia, serif; color: var(--blue); }
+#angle-companion { min-block-size: 2em; align-content: center; color: var(--muted); font-size: .88rem; line-height: 1.35; margin-top: .18rem; }
+.fraction {
+  position: relative; display: inline-grid; grid-template-columns: max-content;
+  vertical-align: middle; text-align: center; white-space: nowrap;
+  font: inherit; font-size: .83em; line-height: 1.05;
+}
+.fraction-numerator { border-bottom: 1px solid currentColor; padding: 0 .13em .1em; }
+.fraction-denominator { padding: .1em .13em 0; }
+.fraction-slash { position: absolute; clip-path: inset(50%); }
+.svg-angle {
+  display: flex; justify-content: center; align-items: center; height: 100%; gap: .06em; white-space: pre;
+  color: #334766; font: 13px "Cambria Math", "DejaVu Serif", Georgia, serif;
+}
+.svg-angle.angle-negative { color: var(--blue); }
+.svg-angle.line-angle { font-size: 15px; }
 .board { position: relative; }
 #circle { width: min(100%, 400px); display: block; margin: .15rem auto 0; touch-action: none; user-select: none; cursor: crosshair; }
 .circle-controls { justify-content: center; }
@@ -66,7 +79,7 @@ p + p { margin-top: .55rem; }
 .precision select { padding: .2rem .4rem; }
 .line-wrap { border-top: 1px solid var(--border); margin-top: .5rem; padding-top: .45rem; }
 .line-head { font-size: .88rem; }
-.line-head span { color: var(--blue); font-weight: 600; }
+.line-head > span { min-block-size: 2em; align-content: center; color: var(--blue); font-weight: 600; }
 .line-wrap svg { display: block; width: 100%; cursor: crosshair; touch-action: none; }
 input[type=range] { width: 100%; accent-color: var(--blue); margin: 0; display: block; }
 .legend { margin-top: .55rem; overflow-wrap: anywhere; }
