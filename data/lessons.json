@@ -169,6 +169,15 @@
     "label": "10 класс · Алгебра · 7 модулей · 100 заданий"
   },
   {
+    "id": "grade10-geometry-polyhedron-sections",
+    "title": "Сечения многогранников",
+    "section": "grade10",
+    "category": "geometry",
+    "type": "trainer",
+    "path": "game/sections/index.html",
+    "label": "10 класс · Геометрия · Стереометрия"
+  },
+  {
     "id": "ege-profile-logarithms-v331-20261204",
     "title": "Логарифмы — ЕГЭ профиль",
     "section": "ege-profile",

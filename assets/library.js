@@ -4,7 +4,7 @@ const read=k=>{try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Arra
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е').trim();
 const safe=p=>typeof p==='string'&&!p.includes('//')&&(
-  p==='game/trig-roots/index.html'||/^lessons\/(grade(?:5|6|7|8|9|10|11)|oge|ege-base|ege-profile)\/[a-z0-9_/-]+\.html$/.test(p)
+  p==='game/trig-roots/index.html'||p==='game/sections/index.html'||/^lessons\/(grade(?:5|6|7|8|9|10|11)|oge|ege-base|ege-profile)\/[a-z0-9_/-]+\.html$/.test(p)
 );
 const valid=x=>x&&typeof x.title==='string'&&safe(x.path)&&typeof x.section==='string'&&typeof x.category==='string';
 async function load(){const r=await fetch(new URL('data/lessons.json',base),{cache:'no-store'});if(!r.ok)throw Error('Каталог недоступен');const a=await r.json();if(!Array.isArray(a))throw Error('Некорректный каталог');return a.filter(valid)}
