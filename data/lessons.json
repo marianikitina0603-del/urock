@@ -190,5 +190,13 @@
     "category": "mathematics",
     "path": "lessons/grade5/mathematics/fractions-proper-improper-v331-2026.html",
     "label": "5 класс · 2/3/4 занятия по 60 минут · интерактивный рабочий лист"
+  },
+  {
+    "id": "ege-profile-trigonometric-equations-v331-20261206",
+    "title": "Решение тригонометрических уравнений. ЕГЭ",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/trigonometric-equations-v331.html",
+    "label": "11 класс · ЕГЭ профиль · 2/3/4/5 занятий по 60 минут · v3.3.1"
   }
 ]
