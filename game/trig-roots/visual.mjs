@@ -1,4 +1,4 @@
-import {coefficient, compareAngles, formatAngle, angle, onCircle, fullTurns, trig} from './math.mjs';
+import {coefficient, compareAngles, formatAngle, angle, q, shiftAngle, onCircle, fullTurns, trig} from './math.mjs';
 
 const center = {x: 180, y: 157};
 const radius = 101;
@@ -107,11 +107,18 @@ export function renderCircle(svg, model) {
     text({x: 330, y: center.y - 8}, projections ? 'cos' : '+', 'font-size="12"'),
     text({x: center.x + 14, y: 20}, projections ? 'sin' : '+', 'font-size="12"'),
   ];
-  const axes = [['0', 0, -13, -7], ['π/2', .5, 15, 15], ['π', 1, 13, -7], ['3π/2', 1.5, 19, -10]];
-  for (const [label, value, dx, dy] of axes) {
-    const tick = point(radius, value);
-    items.push(circle(tick, 2.6, color.circle), text({x: tick.x + dx, y: tick.y + dy}, label,
-      'font-size="12" paint-order="stroke" stroke="#f7faff" stroke-width="2.5"'));
+  const axisLabels = [
+    {value: angle(0), dx: -25, dy: -9},
+    {value: angle(1, 2), dx: 21, dy: 18},
+    {value: angle(1), dx: 25, dy: -9},
+    {value: angle(3, 2), dx: 21, dy: -32},
+  ];
+  const labelStyle = 'font-size="12" paint-order="stroke" stroke="#f7faff" stroke-width="2.5"';
+  for (const {value, dx, dy} of axisLabels) {
+    const tick = point(radius, coefficient(value));
+    const at = {x: tick.x + dx, y: tick.y + dy};
+    items.push(circle(tick, 2.6, color.circle), text(at, formatAngle(value), labelStyle),
+      text({...at, y: at.y + 16}, formatAngle(shiftAngle(value, q(-2))), labelStyle + ' class="angle-negative"'));
   }
   for (const [index, label] of ['I', 'II', 'III', 'IV'].entries()) {
     const position = point(radius * .63, index / 2 + .25);

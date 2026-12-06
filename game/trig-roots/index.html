@@ -66,10 +66,13 @@
           <section class="visual panel" aria-labelledby="visual-title">
             <div class="section-head">
               <h2 id="visual-title">Окружность</h2>
-              <output id="angle-readout"></output>
+              <div class="angle-display">
+                <output id="angle-readout" aria-describedby="angle-companion"></output>
+                <p id="angle-companion"></p>
+              </div>
             </div>
             <div id="board" class="board">
-              <svg id="circle" viewBox="0 0 360 330" role="img" aria-label="Тригонометрическая окружность"></svg>
+              <svg id="circle" viewBox="0 0 360 330" role="img" aria-label="Тригонометрическая окружность с положительными и отрицательными углами"></svg>
               <div id="circle-controls" class="circle-controls">
                 <button id="turn-back" type="button" aria-label="На один оборот назад">−2π</button>
                 <button id="step-back" type="button" aria-label="Уменьшить угол на шаг">−</button>

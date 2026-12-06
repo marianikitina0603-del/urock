@@ -302,6 +302,9 @@ function renderVisual() {
     marks: [...marks, ...lessonMarks].map(mark => ({...mark, a: tFromX(mark.a)})), anchor: task.anchor,
     projections, fn: task.fn, trace: task.module === 0, guide});
   $('angle-readout').textContent = (task.transform ? 't' : 'x') + ' = ' + formatAngle(t);
+  const phase = onCircle(t);
+  const companion = compareAngles(t, angle(0)) < 0 ? phase : shiftAngle(phase, q(-2));
+  $('angle-companion').textContent = 'Та же точка при ' + formatAngle(companion);
   const turns = fullTurns(t);
   const start = angle(2 * band(t)), end = angle(2 * (band(t) + 1));
   const order = coefficient(t) < 0 ? 'по часовой стрелке' : coefficient(t) > 0 ? 'против часовой стрелки' : 'в начальной точке';

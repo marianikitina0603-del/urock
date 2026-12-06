@@ -53,6 +53,16 @@ def run(browser, url):
     expect(page.locator("#line-x-value")).to_have_text("x = 13π/6")
     page.locator("#range-x").press("Home")
     expect(page.locator("#angle-readout")).to_have_text("x = −π")
+    expect(page.locator("#angle-companion")).to_have_text("Та же точка при π")
+    expect(page.locator("#circle .angle-negative")).to_have_text(["−2π", "−3π/2", "−π", "−π/2"])
+    page.locator("#range-x").evaluate("""el => {
+        el.value = 20; el.dispatchEvent(new Event('input', {bubbles:true}));
+    }""")
+    expect(page.locator("#angle-readout")).to_have_text("x = 5π/3")
+    expect(page.locator("#angle-companion")).to_have_text("Та же точка при −π/3")
+    page.locator("#turn-back").click()
+    expect(page.locator("#angle-readout")).to_have_text("x = −π/3")
+    expect(page.locator("#angle-companion")).to_have_text("Та же точка при 5π/3")
     print("PASS 1 — Угол, числовая прямая, оборот, отметка и отмена")
 
     page.locator("#range-x").evaluate("""el => {
@@ -210,6 +220,7 @@ def run(browser, url):
     mobile.locator("#step-forward").tap()
     mobile.locator("#step-forward").tap()
     expect(mobile.locator("#angle-readout")).to_have_text("x = π/6")
+    expect(mobile.locator("#angle-companion")).to_have_text("Та же точка при −11π/6")
     assert not console_errors, console_errors
     print("PASS 11 — Компьютер, планшет и телефон, включая касание")
 

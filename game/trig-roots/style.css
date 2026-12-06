@@ -53,7 +53,10 @@ p + p { margin-top: .55rem; }
 #learn li + li { margin-top: .3rem; }
 .work-grid { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
 .visual { min-width: 0; }
-#angle-readout { font: 1.3rem "Cambria Math", Georgia, serif; color: var(--blue); }
+.angle-display { text-align: right; }
+#angle-readout { display: block; font: 1.3rem "Cambria Math", Georgia, serif; color: var(--blue); }
+#angle-companion { color: var(--muted); font-size: .88rem; line-height: 1.35; margin-top: .18rem; }
+#circle .angle-negative { fill: var(--blue); }
 .board { position: relative; }
 #circle { width: min(100%, 400px); display: block; margin: .15rem auto 0; touch-action: none; user-select: none; cursor: crosshair; }
 .circle-controls { justify-content: center; }
