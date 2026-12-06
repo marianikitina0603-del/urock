@@ -312,7 +312,7 @@ function renderVisual() {
   const bands = splitBands((task.transform ? arcT : arcX) || interval(angle(0), angle(0)));
   const legends = [];
   if (task.module >= 3 || teaching) legends.push('● ○ границы');
-  if (bands.length) legends.push('↺ дуга' + (bands.length > 1 ? ' · ' + bands.length + ' дорожки по порядку от внутренней' : ''));
+  if (bands.length) legends.push('↺ дуга' + (bands.length > 1 ? ' · дорожек: ' + bands.length : ''));
   if (marks.length) legends.push('◆ отмечено', '■ верно', '× ошибка');
   if (guide !== undefined) legends.push('Оранжевый пунктир · условие уравнения');
   if (task.anchor && task.lessonKind === 'locate') legends.push('▲ заданная точка');
@@ -326,9 +326,9 @@ function renderVisual() {
         (ratio === undefined ? ' · не определён' : ' ≈ ' + show(ratio)));
     }
   }
-  if (bands.length > 1) legends.push(bands.map((segment, index) => (index + 1) + ' · ' +
-    formatAngle(angle(2 * segment.k)) + '…' + formatAngle(angle(2 * segment.k + 2))).join('   '));
-  $('legend').textContent = legends.join('   ');
+  if (bands.length > 1) legends.push('Дорожки от внутренней: ' + bands.map((segment, index) => (index + 1) + ') ' +
+    formatAngle(angle(2 * segment.k)) + '…' + formatAngle(angle(2 * segment.k + 2))).join(', '));
+  $('legend').textContent = legends.join(' · ');
   renderAxes('x', x, arcX, rangeX, marks, precision, [task.span?.left, task.span?.right]);
   if (task.transform) {
     renderAxes('t', t, arcT, rangeT, marks.map(mark => ({...mark, a: tFromX(mark.a)})), precision,

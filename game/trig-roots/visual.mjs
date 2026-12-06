@@ -107,10 +107,11 @@ export function renderCircle(svg, model) {
     text({x: 330, y: center.y - 8}, projections ? 'cos' : '+', 'font-size="12"'),
     text({x: center.x + 14, y: 20}, projections ? 'sin' : '+', 'font-size="12"'),
   ];
-  const axes = [['0', 0], ['π/2', .5], ['π', 1], ['3π/2', 1.5]];
-  for (const [label, value] of axes) {
-    const outside = point(radius + 15, value);
-    items.push(circle(point(radius, value), 2.6, color.circle), text({...outside, y: outside.y + 4}, label, 'font-size="12"'));
+  const axes = [['0', 0, -13, -7], ['π/2', .5, 15, 15], ['π', 1, 13, -7], ['3π/2', 1.5, 19, -10]];
+  for (const [label, value, dx, dy] of axes) {
+    const tick = point(radius, value);
+    items.push(circle(tick, 2.6, color.circle), text({x: tick.x + dx, y: tick.y + dy}, label,
+      'font-size="12" paint-order="stroke" stroke="#f7faff" stroke-width="2.5"'));
   }
   for (const [index, label] of ['I', 'II', 'III', 'IV'].entries()) {
     const position = point(radius * .63, index / 2 + .25);

@@ -97,7 +97,7 @@ def run(browser, url):
     page.locator("#bound-left").fill("−5π/2")
     page.locator("#bound-right").fill("9π/4")
     page.get_by_role("button", name="Построить дугу").click()
-    expect(page.locator("#legend")).to_contain_text("4 дорожки")
+    expect(page.locator("#legend")).to_contain_text("дорожек: 4")
     correct(page)
     page.locator("#bound-lc").check()
     fail(page, "скобку")
