@@ -206,5 +206,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/solids-of-revolution-v331.html",
     "label": "11 класс · ЕГЭ профиль · первая и вторая части · 2/3/4/5 занятий по 60 минут · v3.3.1 · расширенный контроль и ДЗ · оформление дробей"
+  },
+  {
+    "id": "grade7-vis-data-descriptive-statistics",
+    "title": "Представление данных. Описательная статистика",
+    "section": "grade7",
+    "category": "vis",
+    "path": "lessons/grade7/vis/data-descriptive-statistics-v331.html",
+    "label": "7 класс · вероятность и статистика · 4/5/6/7 занятий по 60 минут · v3.3.1"
   }
 ]
