@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2e9">
+  <title>Графическая мастерская. Рисуем функциями</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="./index.html" aria-label="Графическая мастерская">
+        <svg viewBox="0 0 42 42" aria-hidden="true"><path d="M10 31V11m0 20h22M13 26l7-9 5 5 6-10"/><circle cx="20" cy="17" r="2"/><circle cx="31" cy="12" r="2"/></svg>
+        <span>Графическая<br>мастерская</span>
+      </a>
+      <button id="open-teacher" class="outline">Режим преподавателя</button>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <h1>Рисуем функциями<span>.</span></h1>
+        <p>Вычисляй концы отрезков по формулам и открывай секретные рисунки.</p>
+      </div>
+      <p class="course">Линейные функции <span>·</span> 7–9 классы</p>
+    </section>
+
+    <section class="catalog" aria-label="Каталог секретных рисунков">
+      <div class="catalog-levels">
+        <h2>Уровень сложности</h2>
+        <div id="levels" class="levels" role="group" aria-label="Уровень сложности"></div>
+        <p id="level-description" class="level-description"></p>
+      </div>
+      <label class="catalog-select" for="task"><span>Секретные рисунки</span><select id="task"></select></label>
+    </section>
+
+    <section class="workshop" aria-label="Рабочее поле">
+      <section class="paper card">
+        <div class="paper-header">
+          <div>
+            <h2 id="board-title">Координатная плоскость</h2>
+            <p id="board-caption">Здесь появятся проверенные отрезки.</p>
+          </div>
+          <div class="scale-controls" role="group" aria-label="Масштаб плоскости">
+            <button type="button" id="zoom-out" title="Уменьшить" aria-label="Уменьшить масштаб">−</button>
+            <button type="button" id="zoom-in" title="Увеличить" aria-label="Увеличить масштаб">+</button>
+            <button type="button" id="zoom-reset" title="Вернуть исходный вид" aria-label="Вернуть исходный вид">↺</button>
+          </div>
+        </div>
+        <div class="board-wrap"><svg id="board" class="board" tabindex="0" role="img" aria-label="Координатная плоскость" aria-describedby="board-help"></svg></div>
+        <div class="paper-footer">
+          <label class="check"><input id="labels" type="checkbox" checked> Подписи координат</label>
+          <span id="board-help">Перетаскивай плоскость или используй стрелки клавиатуры.</span>
+        </div>
+        <section id="completion" class="completion" aria-labelledby="picture-title" hidden>
+          <h2 id="picture-title"></h2>
+          <p id="completion-stats"></p>
+          <div class="completion-options">
+            <label class="check"><input id="grid" type="checkbox" checked> Координатная сетка</label>
+            <label id="color-option" class="check"><input id="color" type="checkbox"> Цветная версия</label>
+          </div>
+          <div class="actions">
+            <button id="save-png" type="button" class="outline">Скачать PNG</button>
+            <button id="save-svg" type="button" class="outline">Скачать SVG</button>
+            <button id="next-task" type="button" class="primary">Следующее задание</button>
+          </div>
+          <p id="export-status" class="message" role="status" hidden></p>
+        </section>
+      </section>
+
+      <aside class="card side" aria-label="Построения">
+        <section class="side-section">
+          <div class="section-title"><h2>Построения</h2><strong id="counter"></strong></div>
+          <progress id="progress" value="0" max="1" aria-label="Выполненные построения"></progress>
+          <p id="progress-note"></p>
+        </section>
+
+        <section class="side-section solve">
+          <h2>Крайние точки</h2>
+          <div class="active-function">
+            <span id="active-number"></span>
+            <div><strong id="active-formula" class="math"></strong><p id="active-interval" class="math"></p></div>
+          </div>
+          <form id="answer" novalidate>
+            <div class="points">
+              <fieldset><legend>Точка 1</legend>
+                <label for="x1">x₁<input id="x1" type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
+                <label for="y1">y₁<input id="y1" type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
+              </fieldset>
+              <fieldset><legend>Точка 2</legend>
+                <label for="x2">x₂<input id="x2" type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
+                <label for="y2">y₂<input id="y2" type="text" autocomplete="off" spellcheck="false" maxlength="64"></label>
+              </fieldset>
+            </div>
+            <div class="answer-actions">
+              <button id="check-answer" class="primary" type="submit">Проверить и построить</button>
+              <button id="hint" type="button" class="outline">Подсказка</button>
+            </div>
+            <div id="feedback" class="message" role="status" hidden></div>
+            <div id="hint-text" class="message hint" role="status" hidden></div>
+          </form>
+        </section>
+
+        <section class="side-section functions">
+          <div class="section-title"><h2>Функции</h2><button id="reset-task" type="button" class="text-button">Сбросить</button></div>
+          <ol id="functions" aria-label="Выбери функцию для построения"></ol>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <dialog id="reset-dialog">
+    <form method="dialog" class="dialog-body compact">
+      <h2>Сбросить текущее задание?</h2>
+      <p>Отрезки, введённые координаты и статистика этого задания будут удалены.</p>
+      <div class="actions"><button value="cancel" class="outline" autofocus>Отмена</button><button value="reset" class="primary">Сбросить задание</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="teacher" aria-labelledby="teacher-title">
+    <div class="dialog-body">
+      <div class="section-title dialog-title"><h2 id="teacher-title">Режим преподавателя</h2><button id="close-teacher" class="outline" type="button" aria-label="Закрыть режим преподавателя">Закрыть</button></div>
+      <nav class="tabs" aria-label="Разделы режима преподавателя">
+        <button id="teacher-catalog-tab" class="tab" type="button" aria-pressed="true" aria-controls="teacher-catalog">Задания</button>
+        <button id="constructor-tab" class="tab" type="button" aria-pressed="false" aria-controls="constructor">Конструктор рисунков</button>
+      </nav>
+      <section id="teacher-catalog">
+        <label class="stack" for="teacher-task">Рисунок<select id="teacher-task"></select></label>
+        <div class="actions">
+          <button id="teacher-play" class="primary">Открыть для ученика</button>
+          <button id="teacher-reveal" class="outline" aria-expanded="false" aria-controls="teacher-answer">Показать готовый ответ</button>
+          <button id="share" class="outline">Ссылка на задание</button>
+        </div>
+        <div id="share-output" hidden><label class="stack" for="share-link">Ссылка на задание<input id="share-link" type="text" readonly></label><p id="share-status" class="message" role="status"></p></div>
+        <div class="actions">
+          <button id="print-student" class="outline">Печать для ученика</button>
+          <button id="print-teacher" class="outline">Печать с ответами</button>
+        </div>
+        <section id="teacher-answer" hidden></section>
+      </section>
+      <section id="constructor" hidden>
+        <form id="segment-form">
+          <div class="builder-meta">
+            <label class="stack" for="custom-title">Название рисунка<input id="custom-title" type="text" maxlength="100" placeholder="Например, Мой маяк"></label>
+            <label class="stack" for="constructor-mode">Как задать отрезок<select id="constructor-mode">
+              <option value="formula">Формула и границы</option><option value="points">Координаты концов</option>
+            </select></label>
+          </div>
+          <div class="builder-fields">
+            <label class="stack" for="custom-1"><span id="custom-label-1">k</span><input id="custom-1" type="text" maxlength="64" required></label>
+            <label class="stack" for="custom-2"><span id="custom-label-2">b</span><input id="custom-2" type="text" maxlength="64" required></label>
+            <label class="stack" for="custom-3"><span id="custom-label-3">a</span><input id="custom-3" type="text" maxlength="64" required></label>
+            <label class="stack" for="custom-4"><span id="custom-label-4">c</span><input id="custom-4" type="text" maxlength="64" required></label>
+            <label class="stack builder-color" for="custom-color">Цвет<input id="custom-color" type="color" value="#176b66"></label>
+          </div>
+          <div class="actions">
+            <button id="segment-submit" class="primary" type="submit">Добавить отрезок</button>
+            <button id="cancel-edit" class="outline" type="button" hidden>Отменить редактирование</button>
+            <button id="undo" class="outline" type="button" disabled>Отменить действие</button>
+          </div>
+        </form>
+        <p id="builder-status" class="message" role="status" hidden></p>
+        <div class="builder-content">
+          <svg id="builder-graph" class="board builder-board" tabindex="0" role="img" aria-label="Предпросмотр рисунка"></svg>
+          <div id="builder-list"></div>
+        </div>
+        <div class="actions">
+          <button id="save-custom" class="primary">Сохранить задание</button>
+          <button id="export-custom" class="outline">Экспорт JSON</button>
+          <button id="import-custom" class="outline">Импорт JSON</button>
+          <input id="json-file" type="file" accept=".json,application/json" hidden>
+          <button id="new-custom" class="text-button">Новый рисунок</button>
+        </div>
+        <label class="stack load-custom" for="custom-list">Мои сохранённые задания<select id="custom-list"></select></label>
+        <button id="load-custom" class="outline">Загрузить в конструктор</button>
+      </section>
+    </div>
+  </dialog>
+  <section id="print-sheet" aria-hidden="true"></section>
+  <noscript>Для работы тренажёра включи JavaScript.</noscript>
+</body>
+</html>
