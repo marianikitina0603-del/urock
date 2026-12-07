@@ -232,5 +232,13 @@
     "category": "vis",
     "path": "lessons/grade7/vis/data-descriptive-statistics-v331.html",
     "label": "7 класс · вероятность и статистика · 4/5/6/7 занятий по 60 минут · 3 практикума · КР №1 (12 баллов, ручная проверка) · v3.3.1"
+  },
+  {
+    "id": "grade7-algebra-functions-chapter2-v331-20261207",
+    "title": "Функции: от формулы к графику. Глава II",
+    "section": "grade7",
+    "category": "algebra",
+    "path": "lessons/grade7/algebra/functions-chapter2-v331.html",
+    "label": "7 класс · алгебра · Макарычев · 3/4/5 занятий по 60 минут · v3.3.1"
   }
 ]
