@@ -1,7 +1,8 @@
-import { endpoints, numeric } from './math.mjs';
+import { decimal, endpoints, lt, mul, numeric, rational, sub } from './math.mjs';
 
 const NS = 'http://www.w3.org/2000/svg';
-const INK = '#176b66';
+const ZERO = rational(0n);
+export const MONOCHROME_INK = '#176b66';
 
 export function svgNode(name, attrs = {}, contents) {
   const node = document.createElementNS(NS, name);
@@ -10,43 +11,67 @@ export function svgNode(name, attrs = {}, contents) {
   return node;
 }
 
-const geometry = line => endpoints(line).map(p => p.map(numeric));
-
-function bounds(lines, includeOrigin) {
-  const points = lines.flatMap(geometry);
-  if (includeOrigin || !points.length) points.push([0, 0]);
-  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+function bounds(points) {
+  const [[x, y]] = points;
+  const low = [x, y], high = [x, y];
+  for (const point of points) {
+    point.forEach((value, axis) => {
+      if (lt(value, low[axis])) low[axis] = value;
+      if (lt(high[axis], value)) high[axis] = value;
+    });
+  }
+  return { low, high };
 }
 
 function fitted(lines, width, height, includeOrigin, margin = 55) {
-  const [left, bottom, right, top] = bounds(lines, includeOrigin);
-  const x = (left + right) / 2, y = (bottom + top) / 2;
-  const scale = Math.min((width - 2 * margin) / Math.max(right - left, 1),
-    (height - 2 * margin) / Math.max(top - bottom, 1));
-  return { x, y, scale };
+  const points = lines.flatMap(endpoints);
+  if (!points.length) points.push([rational(-2n), rational(-2n)], [rational(2n), rational(2n)]);
+  const frame = ({ low, high }) => {
+    const [dx, dy] = high.map((value, axis) => numeric(sub(value, low[axis])));
+    return { anchor: low, x: dx / 2, y: dy / 2,
+      scale: Math.min((width - 2 * margin) / dx, (height - 2 * margin) / dy) };
+  };
+  const drawing = frame(bounds(points));
+  if (!includeOrigin) return drawing;
+  const withOrigin = frame(bounds([...points, [ZERO, ZERO]]));
+  return withOrigin.scale >= drawing.scale / 2 ? withOrigin : drawing;
 }
 
 function niceStep(target) {
-  const power = 10 ** Math.floor(Math.log10(target));
-  return [1, 2, 2.5, 5, 10].map(n => n * power).find(n => n >= target);
+  const exponent = Math.floor(Math.log10(target)) - 1;
+  const base = 10 ** exponent;
+  const factor = BigInt([10, 20, 25, 50, 100].find(value => value * base >= target) ?? 100);
+  return exponent >= 0 ? rational(factor * 10n ** BigInt(exponent))
+    : rational(factor, 10n ** BigInt(-exponent));
 }
 
 function tickStep(target, preferred) {
   if (!preferred) return niceStep(target);
-  return preferred * 2 ** Math.max(0, Math.ceil(Math.log2(target / preferred)));
+  const numberOfSteps = target / numeric(preferred);
+  // When the exact lattice is much finer than the viewport, keep the guide lines readable.
+  if (preferred.d > 100n && numberOfSteps > 8) return niceStep(target);
+  const factor = 2n ** BigInt(Math.max(0, Math.ceil(Math.log2(numberOfSteps))));
+  return mul(rational(factor), preferred);
 }
 
 function preferredStep(lines) {
-  const denominators = lines.flatMap(line => endpoints(line).flat().map(value => value.d));
-  const common = [1n, 2n, 4n, 5n, 10n, 20n, 25n, 50n, 100n]
-    .find(size => denominators.every(denominator => size % denominator === 0n));
-  return common ? 1 / Number(common) : null;
+  let denominator = 1n;
+  for (const value of lines.flatMap(line => endpoints(line).flat())) {
+    denominator = rational(denominator, value.d).n * value.d;
+    if (denominator > 1000000000n) return null;
+  }
+  return rational(1n, denominator);
 }
 
-function axisText(n, step) {
-  const precision = Math.min(8, Math.max(0, Math.ceil(-Math.log10(step)) + 1));
-  return Number(n.toFixed(precision)).toLocaleString('ru-RU', { useGrouping: false, maximumFractionDigits: 8 }).replace('-', '−');
+function* ticksBetween(min, max, anchor, step) {
+  const n = anchor.n * step.d, d = anchor.d * step.n;
+  const preceding = n / d - (n % d < 0n ? 1n : 0n);
+  const offset = numeric(sub(mul(step, rational(preceding)), anchor));
+  const spacing = numeric(step);
+  const last = Math.floor((max - offset) / spacing);
+  for (let i = Math.ceil((min - offset) / spacing); i <= last; i++) {
+    yield [offset + i * spacing, preceding + BigInt(i)];
+  }
 }
 
 export function drawGraph(svg, lines, visible, options = {}) {
@@ -62,7 +87,8 @@ export function drawGraph(svg, lines, visible, options = {}) {
     const minY = camera.y - height / (2 * camera.scale), maxY = camera.y + height / (2 * camera.scale);
     const step = tickStep(10 / camera.scale, preferred);
     const major = tickStep(40 / camera.scale, step);
-    const zeroX = px(0), zeroY = py(0);
+    const [anchorX, anchorY] = camera.anchor;
+    const zeroX = px(-numeric(anchorX)), zeroY = py(-numeric(anchorY));
     const inX = zeroX >= 0 && zeroX <= width;
     const inY = zeroY >= 0 && zeroY <= height;
     const font = { fill: '#4d6170', 'font-size': 12, 'font-family': 'system-ui, sans-serif',
@@ -71,12 +97,12 @@ export function drawGraph(svg, lines, visible, options = {}) {
     const ticks = svgNode('g');
     const xLabelY = !inY ? height - 11 : zeroY > height - 23 ? zeroY - 11 : Math.max(18, zeroY + 17);
     const yLabelX = !inX ? 9 : zeroX < 42 ? zeroX + 8 : zeroX - 8;
-    for (let i = Math.ceil(minX / step); i <= Math.floor(maxX / step); i++) {
-      const x = px(i * step);
+    for (const [position] of ticksBetween(minX, maxX, anchorX, step)) {
+      const x = px(position);
       gridGroup.append(rule(x, 0, x, height, '#dce6e6', 1));
     }
-    for (let i = Math.ceil(minY / step); i <= Math.floor(maxY / step); i++) {
-      const y = py(i * step);
+    for (const [position] of ticksBetween(minY, maxY, anchorY, step)) {
+      const y = py(position);
       gridGroup.append(rule(0, y, width, y, '#dce6e6', 1));
     }
     children.push(gridGroup);
@@ -93,18 +119,18 @@ export function drawGraph(svg, lines, visible, options = {}) {
       children.push(svgNode('text', { ...font, x: width - 17, y: zeroY < 20 ? zeroY + 16 : zeroY - 7 }, 'x'));
     }
     if (labels) {
-      for (let i = Math.ceil(minX / major); i <= Math.floor(maxX / major); i++) {
-        const x = px(i * major);
-        if (x < 19 || x > width - 24 || (!i && inY)) continue;
+      for (const [position, index] of ticksBetween(minX, maxX, anchorX, major)) {
+        const x = px(position);
+        if (x < 19 || x > width - 24 || (index === 0n && inY)) continue;
         if (inY) ticks.append(rule(x, zeroY - 3, x, zeroY + 3, '#586c7a', 1));
-        ticks.append(svgNode('text', { ...font, x, y: xLabelY, 'text-anchor': 'middle' }, axisText(i * major, major)));
+        ticks.append(svgNode('text', { ...font, x, y: xLabelY, 'text-anchor': 'middle' }, decimal(mul(major, rational(index)))));
       }
-      for (let i = Math.ceil(minY / major); i <= Math.floor(maxY / major); i++) {
-        const y = py(i * major);
-        if (y < 27 || y > height - 23 || (!i && inX) || (!inY && y > height - 25)) continue;
+      for (const [position, index] of ticksBetween(minY, maxY, anchorY, major)) {
+        const y = py(position);
+        if (y < 27 || y > height - 23 || (index === 0n && inX) || (!inY && y > height - 25)) continue;
         if (inX) ticks.append(rule(zeroX - 3, y, zeroX + 3, y, '#586c7a', 1));
         ticks.append(svgNode('text', { ...font, x: yLabelX, y: y + 4,
-          'text-anchor': inX && zeroX >= 42 ? 'end' : 'start' }, axisText(i * major, major)));
+          'text-anchor': inX && zeroX >= 42 ? 'end' : 'start' }, decimal(mul(major, rational(index)))));
       }
       if (inX && inY) ticks.append(svgNode('text', { ...font, x: yLabelX, y: xLabelY,
         'text-anchor': zeroX >= 42 ? 'end' : 'start' }, '0'));
@@ -114,8 +140,9 @@ export function drawGraph(svg, lines, visible, options = {}) {
   const drawing = svgNode('g', { class: 'drawing' });
   for (const index of visible) {
     const line = lines[index];
-    const [[ax, ay], [bx, by]] = geometry(line);
-    drawing.append(rule(px(ax), py(ay), px(bx), py(by), colored ? line.color : INK, stroke, {
+    const [[ax, ay], [bx, by]] = endpoints(line).map(point =>
+      point.map((value, axis) => numeric(sub(value, camera.anchor[axis]))));
+    drawing.append(rule(px(ax), py(ay), px(bx), py(by), colored ? line.color : MONOCHROME_INK, stroke, {
       'stroke-linecap': 'round', 'data-segment': index,
     }));
   }
@@ -124,7 +151,7 @@ export function drawGraph(svg, lines, visible, options = {}) {
 }
 
 export function createBoard(svg) {
-  let assignment = null, camera, start;
+  let assignment = null, camera, initialScale, start;
   let visible = [], grid = true, labels = true, colored = false;
   let width = 720, height = 500, preferred;
   const redraw = () => {
@@ -134,6 +161,7 @@ export function createBoard(svg) {
   function fit() {
     if (!assignment) return;
     camera = fitted(assignment.lines, width, height, true, width < 440 ? 38 : 55);
+    initialScale = camera.scale;
     redraw();
   }
   new ResizeObserver(([entry]) => {
@@ -147,10 +175,10 @@ export function createBoard(svg) {
   const zoom = (factor, x = width / 2, y = height / 2) => {
     if (!camera) return;
     const next = camera.scale * factor;
-    if (next < 0.002 || next > 10000) return;
+    if (next < initialScale / 250 || next > initialScale * 250) return;
     const anchorX = camera.x + (x - width / 2) / camera.scale;
     const anchorY = camera.y - (y - height / 2) / camera.scale;
-    camera = { scale: next, x: anchorX - (x - width / 2) / next, y: anchorY + (y - height / 2) / next };
+    camera = { ...camera, scale: next, x: anchorX - (x - width / 2) / next, y: anchorY + (y - height / 2) / next };
     redraw();
   };
   svg.addEventListener('pointerdown', event => {

@@ -47,10 +47,17 @@ export function parseAssignment(data) {
 }
 
 export function assignmentHash(assignment) {
-  if (assignment.level) return `#task=${encodeURIComponent(assignment.id)}`;
+  if (assignment.level) return `#task=${assignment.code}`;
   const encoded = Array.from(new TextEncoder().encode(JSON.stringify(assignmentData(assignment))),
     byte => String.fromCharCode(byte)).join('');
   return '#custom=' + btoa(encoded).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export function studentUrl(assignment) {
+  const url = new URL(location.href);
+  url.searchParams.delete('mode');
+  url.hash = assignmentHash(assignment);
+  return url.href;
 }
 
 export function decodeAssignment(hash) {

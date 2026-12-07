@@ -1,4 +1,7 @@
 const PREFIX = 'urock.linear-art.v1.';
+const transientProgress = new Map();
+const taskKey = assignment => `task.${assignment.id}`;
+export const progressStorageKey = assignment => PREFIX + taskKey(assignment);
 
 export function read(key, fallback) {
   try {
@@ -18,10 +21,17 @@ export function write(key, value) {
   }
 }
 
+export function emptyProgress(assignment, reset = 0) {
+  return { active: 0, reset, entries: assignment.lines.map(() =>
+    ({ state: null, hints: 0, errors: 0, draft: ['', '', '', ''] })) };
+}
+
 export function readProgress(assignment) {
-  const saved = read(`task.${assignment.id}`, {});
+  const saved = transientProgress.get(assignment.id) ?? read(taskKey(assignment), null);
+  if (!saved) return emptyProgress(assignment);
   const states = ['independent', 'hinted', 'shown'];
   return {
+    reset: Number.isSafeInteger(saved?.reset) && saved.reset >= 0 ? saved.reset : 0,
     active: Number.isInteger(saved?.active) && saved.active >= 0 && saved.active < assignment.lines.length ? saved.active : 0,
     entries: assignment.lines.map((_, index) => {
       const row = saved?.entries?.[index];
@@ -33,6 +43,20 @@ export function readProgress(assignment) {
       };
     }),
   };
+}
+
+export function updateProgress(assignment, change) {
+  const transaction = () => {
+    const progress = readProgress(assignment);
+    if (change(progress) === false) return { applied: false, saved: null };
+    const saved = write(taskKey(assignment), progress);
+    if (saved) transientProgress.delete(assignment.id);
+    else transientProgress.set(assignment.id, progress);
+    return { applied: true, saved };
+  };
+  // Serialize the read, change and write across tabs that share this assignment.
+  if (globalThis.navigator?.locks) return navigator.locks.request(progressStorageKey(assignment), transaction);
+  return Promise.resolve(transaction());
 }
 
 export function tally(progress) {

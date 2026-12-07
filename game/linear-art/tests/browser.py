@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import tempfile
 from threading import Thread
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -19,7 +20,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def visit_teacher(page):
-    page.locator("#open-teacher").click()
+    current = urlsplit(page.url)
+    page.goto(current._replace(query="mode=teacher").geturl())
     expect(page.locator("#teacher")).to_be_visible()
 
 
@@ -126,8 +128,8 @@ def test_student(page, origin, output):
     expect(page.locator("#task")).to_contain_text("Ромб")
     expect(page.locator("#counter")).to_have_text("4 / 4")
     page.locator("#next-task").click()
-    expect(page.locator("#task")).to_have_value("kite")
-    page.locator("#task").select_option("rhombus")
+    expect(page.locator("#task")).to_have_value("r02")
+    page.locator("#task").select_option("r01")
     page.locator("#reset-task").click()
     page.locator('#reset-dialog button[value=cancel]').click()
     expect(page.locator("#counter")).to_have_text("4 / 4")
@@ -162,7 +164,7 @@ def test_teacher(page, origin, output):
     assert page.evaluate("window.printCalls") == before + 1
     page.pdf(path=output / "teacher-print.pdf", print_background=True, prefer_css_page_size=True)
     page.locator("#share").click()
-    assert page.locator("#share-link").input_value().endswith("#task=rhombus")
+    assert page.locator("#share-link").input_value().endswith("#task=r01")
 
     teacher_choice.select_option("train")
     page.locator("#print-student").click()
@@ -261,8 +263,9 @@ def test_constructor(page, origin, output):
     expect(page.locator("#teacher-task")).to_have_value(re.compile(r"^custom-"))
     page.locator("#share").click()
     link = page.locator("#share-link").input_value()
-    assert "#custom=" in link
+    assert "#custom=" in link and "mode=teacher" not in link
     page.locator("#teacher-play").click()
+    expect(page.locator("#counter")).to_have_text("0 / 2")
     expect(page.locator("#task")).not_to_contain_text("Мой маяк")
 
     fresh = page.context.browser.new_page()
@@ -290,10 +293,140 @@ def test_constructor(page, origin, output):
     expect(page.locator("#custom-title")).to_have_value("Мой маяк")
 
 
+def test_routes_and_progress(page, origin, output):
+    page.goto(origin)
+    expect(page.locator("#open-teacher")).to_be_hidden()
+    page.locator("#levels button").filter(has_text="Художник").click()
+    page.locator("#task").select_option("r09")
+    assert page.url.endswith("#task=r09")
+    expect(page.locator("#task")).not_to_contain_text("Ракета")
+    expect(page.locator("#teacher-answer")).to_be_empty()
+    page.goto(origin + "#task=rocket")
+    expect(page).to_have_url(origin + "#task=r09")
+    expect(page.locator("#task")).to_have_value("r09")
+    visit_teacher(page)
+    page.locator("#teacher-reveal").click()
+    expect(page.locator("#teacher-answer h2")).to_have_text("Ракета")
+    page.locator("#share").click()
+    assert page.locator("#share-link").input_value() == origin + "#task=r09"
+    page.locator("#teacher-play").click()
+    expect(page.locator("#open-teacher")).to_be_hidden()
+    expect(page.locator("#task")).to_have_value("r09")
+
+    key = "urock.linear-art.v1.task.rhombus"
+    page.evaluate("""key => localStorage.setItem(key, JSON.stringify({
+        active: 0, entries: [{state:"independent", hints:0, errors:0, draft:["-3","0","0","3"]}]
+    }))""", key)
+    page.goto(origin + "#task=r01")
+    expect(page.locator("#counter")).to_have_text("1 / 4")
+
+    stale = page.context.new_page()
+    stale.add_init_script("window.addEventListener('storage', event => event.stopImmediatePropagation())")
+    stale.goto(origin + "#task=r01")
+    expect(stale.locator("#counter")).to_have_text("1 / 4")
+
+    page.locator("#functions li").nth(1).get_by_role("button").click()
+    put(page, FIELDS, ["0", "3", "3", "0"])
+    page.locator("#check-answer").click()
+    expect(page.locator("#counter")).to_have_text("2 / 4")
+
+    stale.locator("#functions li").nth(2).get_by_role("button").click()
+    stale.locator("#x1").fill("0")
+    stale.wait_for_function("key => JSON.parse(localStorage.getItem(key)).entries[2].draft[0] === '0'", arg=key)
+    page.reload()
+    expect(page.locator("#counter")).to_have_text("2 / 4")
+    expect(page.locator("#x1")).to_have_value("0")
+    stale.close()
+
+    peer = page.context.new_page()
+    peer.goto(origin + "#task=r01")
+    page.locator("#functions li").nth(2).get_by_role("button").click()
+    peer.locator("#functions li").nth(3).get_by_role("button").click()
+    put(page, FIELDS, ["0", "-3", "3", "0"])
+    put(peer, FIELDS, ["-3", "0", "0", "-3"])
+    page.evaluate("""key => { navigator.locks.request(key,
+        () => new Promise(resolve => {window.releaseProgressLock = resolve;})); }""", key)
+    page.wait_for_function("typeof window.releaseProgressLock === 'function'")
+    page.locator("#answer").evaluate("form => form.requestSubmit()")
+    peer.locator("#answer").evaluate("form => form.requestSubmit()")
+    page.evaluate("window.releaseProgressLock()")
+    for tab in [page, peer]:
+        expect(tab.locator("#counter")).to_have_text("4 / 4")
+        expect(tab.locator("#board .drawing line")).to_have_count(4)
+        expect(tab.locator("#completion-stats")).to_contain_text("Самостоятельно — 4.")
+    peer.reload()
+    expect(peer.locator("#counter")).to_have_text("4 / 4")
+    page.locator("#reset-task").click()
+    page.locator('#reset-dialog button[value=reset]').click()
+    expect(peer.locator("#counter")).to_have_text("0 / 4")
+    expect(peer.locator("#x1")).to_have_value("")
+    peer.close()
+
+
+def test_custom_geometry(page, origin, output):
+    page.goto(origin)
+    fields = [f"custom-{i}" for i in range(1, 5)]
+
+    def solve(label, parameters, answer):
+        visit_teacher(page)
+        page.locator("#constructor-tab").click()
+        page.locator("#new-custom").click()
+        page.locator("#custom-title").fill(label)
+        put(page, fields, parameters)
+        page.locator("#custom-color").fill("#cc0000")
+        page.locator("#segment-submit").click()
+        expect(page.locator("#builder-graph .drawing line")).to_have_count(1)
+        page.locator("#save-custom").click()
+        page.locator("#teacher-catalog-tab").click()
+        page.locator("#teacher-play").click()
+        expect(page.locator("#counter")).to_have_text("0 / 1")
+        put(page, FIELDS, answer)
+        page.locator("#check-answer").click()
+        expect(page.locator("#picture-title")).to_have_text(label)
+        return page.locator("#board .drawing line")
+
+    def width(line):
+        return float(line.get_attribute("x2")) - float(line.get_attribute("x1"))
+
+    far = solve("Далеко от нуля", ["0", "10000", "9999", "10000"], ["9999", "10000", "10000", "10000"])
+    assert width(far) > 400
+    expect(page.locator("#color-option")).to_be_visible()
+    expect(page.locator("#color")).to_be_checked()
+    expect(far).to_have_attribute("stroke", "#cc0000")
+    with page.expect_download() as downloaded:
+        page.locator("#save-svg").click()
+    colored = output / "single-color.svg"
+    downloaded.value.save_as(colored)
+    assert 'stroke="#cc0000"' in colored.read_text()
+    page.locator("#color").uncheck()
+    expect(far).to_have_attribute("stroke", "#176b66")
+
+    thirds = solve("Трети", ["0", "1/3", "-1/3", "2/3"], ["-1/3", "1/3", "2/3", "1/3"])
+    expect(page.locator("#board")).to_contain_text("1/3")
+    for attr, other in [("x1", "x2"), ("x2", "x1"), ("y1", "y2")]:
+        coordinate = float(thirds.get_attribute(attr))
+        match = page.locator("#board").evaluate("""(svg, [attr, other, value]) => {
+          return [...svg.querySelector("g").querySelectorAll("line")].some(line => {
+            const a = Number(line.getAttribute(attr)), b = Number(line.getAttribute(other));
+            return a === b && Math.abs(a - value) < 0.01;
+          });
+        }""", [attr, other, coordinate])
+        assert match, (attr, coordinate)
+
+    a, c = "9999999989999/999999999", "9999999999999/1000000000"
+    tiny = solve("Близкие точки", ["0", "10000", a, c], [a, "10000", c, "10000"])
+    initial = width(tiny)
+    assert initial > 400
+    page.locator("#zoom-out").click()
+    assert abs(width(tiny) / initial - 0.8) < .02
+    page.locator("#zoom-reset").click()
+    assert abs(width(tiny) - initial) < .02
+
+
 def test_layout(browser, origin, output):
     for width, height in [(320, 740), (390, 844), (768, 1024), (1024, 768)]:
         page = browser.new_page(viewport={"width": width, "height": height}, has_touch=True, is_mobile=True)
-        page.goto(origin + "#task=winter-town")
+        page.goto(origin + "#task=r25")
         expect(page.locator("#counter")).to_have_text("0 / 36")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert page.locator("#board").bounding_box()["width"] <= width
@@ -326,11 +459,14 @@ def main():
             browser = api.chromium.launch(executable_path=chromium)
             errors = []
             for name, scenario in [("Ученик", test_student), ("Преподаватель и банк", test_teacher),
-                                   ("Конструктор и перенос задания", test_constructor)]:
-                page = browser.new_page(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+                                   ("Конструктор и перенос задания", test_constructor),
+                                   ("Секретные ссылки и прогресс между вкладками", test_routes_and_progress),
+                                   ("Масштаб, сетка третей и один цвет", test_custom_geometry)]:
+                context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+                page = context.new_page()
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 scenario(page, origin, output)
-                page.close()
+                context.close()
                 print(f"OK · {name}", flush=True)
             test_layout(browser, origin, output)
             print("OK · Раскладка 320, 390, 768, 1024 и 1440 px", flush=True)

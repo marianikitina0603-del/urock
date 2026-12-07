@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bank, levels } from '../bank.mjs';
-import { geometryKey, validateDrawable } from '../assignments.mjs';
+import { assignmentHash, geometryKey, validateDrawable } from '../assignments.mjs';
 import { canonical, endpoints, fromPoints, lt, magnitude, mul, rational, sub } from '../math.mjs';
 import { checkAnswer } from '../check-answer.mjs';
 
@@ -16,6 +16,8 @@ function interiorCrossing(segments) {
 test('В каталоге 30 рисунков с уникальными идентификаторами и названиями', () => {
   assert.equal(bank.length, 30);
   assert.equal(new Set(bank.map(task => task.id)).size, 30);
+  assert.equal(new Set(bank.map(assignmentHash)).size, 30);
+  assert.ok(bank.every(task => /^#task=r[0-9]{2}$/.test(assignmentHash(task))));
   assert.equal(new Set(bank.map(task => task.title)).size, 30);
   for (const level of levels) assert.equal(bank.filter(task => task.level === level.id).length, 6);
 });

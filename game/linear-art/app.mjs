@@ -1,10 +1,9 @@
 import { bank, levels } from './bank.mjs';
 import { assignmentData, assignmentHash, decodeAssignment, parseAssignment } from './assignments.mjs';
 import { checkAnswer, feedback } from './check-answer.mjs';
-import { createBoard, exportDrawing } from './graph.mjs';
+import { createBoard, exportDrawing, MONOCHROME_INK } from './graph.mjs';
 import { display, endpoints, evaluate, formula, interval, mul, pointLabel } from './math.mjs';
-import { read, readProgress, tally, write } from './storage.mjs';
-import { setupTeacher } from './teacher.mjs';
+import { emptyProgress, progressStorageKey, read, readProgress, tally, updateProgress, write } from './storage.mjs';
 
 const $ = id => document.getElementById(id);
 const make = (tag, content, className) => {
@@ -37,8 +36,14 @@ let selectedLevel = 1;
 let storageAvailable = true;
 let linkError = '';
 
-function persist() {
-  storageAvailable = write(`task.${current.id}`, progress);
+async function persist(change) {
+  const assignment = current;
+  const { reset } = progress;
+  const result = await updateProgress(assignment, latest => latest.reset === reset && change(latest));
+  if (assignment !== current) return null;
+  progress = { ...readProgress(assignment), active: progress.active };
+  if (result.saved !== null) storageAvailable = result.saved;
+  return result;
 }
 
 function saveCustom(task) {
@@ -100,13 +105,13 @@ function renderCatalog() {
       const completed = readProgress(task).entries.every(entry => entry.state);
       const generic = custom ? `Свой рисунок ${tasks.indexOf(task) + 1}` : taskNumber(task, tasks);
       const label = completed ? `✓ ${generic} · ${task.title}` : `${generic} · ${task.lines.length} отр.`;
-      group.append(new Option(label, task.id));
+      group.append(new Option(label, task.code ?? task.id));
     }
     catalog.append(group);
   };
   addGroup(levelTasks, levels[selectedLevel - 1].title);
   if (savedTasks.size) addGroup(customTasks(), 'Пользовательские', true);
-  catalog.value = current.id;
+  catalog.value = current.code ?? current.id;
 }
 
 function showHint() {
@@ -139,7 +144,7 @@ function renderFunctions(rebuild) {
         make('span', interval(line), 'math row-interval'));
       button.addEventListener('click', () => {
         progress.active = index;
-        persist();
+        void persist(latest => { latest.active = index; });
         showFeedback();
         renderSelection();
         renderProgress();
@@ -196,7 +201,6 @@ function renderProgress() {
   $('completion-stats').textContent = complete
     ? `Самостоятельно — ${totals.independent}. С подсказками — ${totals.hinted}. После разбора координат — ${totals.shown}. Ошибки — ${totals.errors}. Подсказки — ${totals.hints}.`
     : '';
-  $('color-option').hidden = new Set(current.lines.map(line => line.color)).size < 2;
   const indices = progress.entries.flatMap((entry, index) => entry.state ? [index] : []);
   board.set(current, indices);
   board.style({
@@ -217,7 +221,9 @@ function openTask(task, updateUrl = true) {
   current = task;
   progress = readProgress(task);
   $('grid').checked = true;
-  $('color').checked = false;
+  const hasColor = task.lines.some(line => line.color.toLowerCase() !== MONOCHROME_INK);
+  $('color-option').hidden = !hasColor;
+  $('color').checked = hasColor;
   functionList.scrollTop = 0;
   board.fit();
   showFeedback();
@@ -239,8 +245,13 @@ function taskFromLink() {
   try {
     if (location.hash.startsWith('#custom=')) return decodeAssignment(location.hash);
     if (location.hash.startsWith('#task=')) {
-      const found = bank.find(task => task.id === decodeURIComponent(location.hash.slice(6)));
-      if (found) return found;
+      const key = decodeURIComponent(location.hash.slice(6));
+      const found = bank.find(task => task.code === key || task.id === key);
+      if (found) {
+        const canonical = assignmentHash(found);
+        if (location.hash !== canonical) history.replaceState(null, '', canonical);
+        return found;
+      }
       throw new Error('Рисунок отсутствует в каталоге.');
     }
   } catch {
@@ -249,47 +260,81 @@ function taskFromLink() {
   return null;
 }
 
+window.addEventListener('storage', event => {
+  if (!current || event.key !== progressStorageKey(current)) return;
+  const { active, reset } = progress;
+  const previous = progress.entries[active];
+  progress = { ...readProgress(current), active };
+  const entry = progress.entries[active];
+  if (progress.reset !== reset || entry.state !== previous.state) {
+    showFeedback();
+    renderSelection();
+  } else {
+    showHint();
+  }
+  renderProgress();
+  if (progress.reset !== reset || progress.entries.every(line => line.state)) renderCatalog();
+});
+
 fields.forEach((input, index) => {
   input.addEventListener('input', () => {
-    progress.entries[progress.active].draft[index] = input.value;
-    persist();
+    const { active } = progress;
+    const value = input.value;
+    progress.entries[active].draft[index] = value;
+    void persist(latest => {
+      const entry = latest.entries[active];
+      if (entry.state) return false;
+      entry.draft[index] = value;
+    });
     input.removeAttribute('aria-invalid');
     input.removeAttribute('aria-describedby');
   });
 });
 
-$('answer').addEventListener('submit', event => {
+$('answer').addEventListener('submit', async event => {
   event.preventDefault();
-  const entry = progress.entries[progress.active];
-  if (entry.state) return;
-  entry.draft = fields.map(field => field.value);
-  const result = checkAnswer(current.lines[progress.active], entry.draft);
-  if (result.code !== 'correct') {
-    if (result.code !== 'missing') entry.errors++;
-    persist();
-    showFeedback(feedback[result.code], true, result.fields);
-    fields[result.fields[0]]?.focus({ preventScroll: true });
-    renderProgress();
-    return;
-  }
-  entry.state = entry.hints === 4 ? 'shown' : entry.hints ? 'hinted' : 'independent';
-  persist();
+  const { active } = progress;
+  if (progress.entries[active].state) return;
+  const draft = fields.map(field => field.value);
+  const result = checkAnswer(current.lines[active], draft);
+  const saved = await persist(latest => {
+    const entry = latest.entries[active];
+    if (entry.state) return false;
+    entry.draft = draft;
+    if (result.code === 'correct') {
+      entry.state = entry.hints === 4 ? 'shown' : entry.hints ? 'hinted' : 'independent';
+    } else if (result.code !== 'missing') entry.errors++;
+  });
+  if (!saved) return;
+
   const complete = progress.entries.every(line => line.state);
-  showFeedback(complete ? `Рисунок готов. ${current.title}.` : 'Верно. Отрезок появился на плоскости.');
-  renderSelection();
+  if (progress.active === active) {
+    if (!saved.applied) {
+      showFeedback();
+      renderSelection();
+    } else if (result.code === 'correct') {
+      showFeedback(complete ? `Рисунок готов. ${current.title}.` : 'Верно. Отрезок появился на плоскости.');
+      renderSelection();
+    } else {
+      showFeedback(feedback[result.code], true, result.fields);
+      fields[result.fields[0]]?.focus({ preventScroll: true });
+    }
+  }
   renderProgress();
   if (complete) renderCatalog();
 });
 
-$('hint').addEventListener('click', () => {
-  const entry = progress.entries[progress.active];
-  if (entry.state || entry.hints >= 4) return;
-  entry.hints++;
-  persist();
-  showHint();
+$('hint').addEventListener('click', async () => {
+  const { active } = progress;
+  const saved = await persist(latest => {
+    const entry = latest.entries[active];
+    if (entry.state || entry.hints >= 4) return false;
+    entry.hints++;
+  });
+  if (saved && progress.active === active) showHint();
 });
 catalog.addEventListener('change', () => {
-  const task = bank.find(task => task.id === catalog.value) ?? savedTasks.get(catalog.value);
+  const task = bank.find(task => task.code === catalog.value) ?? savedTasks.get(catalog.value);
   if (task) openTask(task);
 });
 $('next-task').addEventListener('click', () => {
@@ -309,12 +354,14 @@ $('reset-task').addEventListener('click', () => {
   $('reset-dialog').returnValue = '';
   $('reset-dialog').showModal();
 });
-$('reset-dialog').addEventListener('close', event => {
+$('reset-dialog').addEventListener('close', async event => {
   if (event.target.returnValue !== 'reset') return;
-  progress = { active: 0, entries: current.lines.map(() => ({ state: null, hints: 0, errors: 0, draft: ['', '', '', ''] })) };
-  persist();
+  const assignment = current;
+  const saved = await persist(latest => Object.assign(latest, emptyProgress(assignment, latest.reset + 1)));
+  if (!saved) return;
+  progress.active = 0;
   $('grid').checked = true;
-  $('color').checked = false;
+  $('color').checked = !$('color-option').hidden;
   board.fit();
   showFeedback('Текущее задание сброшено.');
   renderSelection();
@@ -344,8 +391,6 @@ for (const format of ['png', 'svg']) {
   });
 }
 
-setupTeacher({ customTasks, saveCustom, getCurrent: () => current, openTask });
-
 window.addEventListener('hashchange', () => {
   linkError = '';
   const task = taskFromLink();
@@ -354,3 +399,11 @@ window.addEventListener('hashchange', () => {
 });
 const lastTask = read('current', null);
 openTask(taskFromLink() ?? bank.find(task => task.id === lastTask) ?? savedTasks.get(lastTask) ?? bank[0], false);
+
+if (new URLSearchParams(location.search).get('mode') === 'teacher') {
+  const { setupTeacher } = await import('./teacher.mjs');
+  setupTeacher({ customTasks, saveCustom, getCurrent: () => current });
+  const button = $('open-teacher');
+  button.hidden = false;
+  button.click();
+}

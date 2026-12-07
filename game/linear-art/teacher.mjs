@@ -1,5 +1,5 @@
 import { bank, levels } from './bank.mjs';
-import { assignmentData, assignmentHash, geometryKey, MAX_LINES, parseAssignment, validateDrawable } from './assignments.mjs';
+import { assignmentData, geometryKey, MAX_LINES, parseAssignment, studentUrl, validateDrawable } from './assignments.mjs';
 import { canonical, endpoints, formula, fromFormula, fromPoints, interval, pointLabel } from './math.mjs';
 import { answerSvg, createBoard, download } from './graph.mjs';
 
@@ -50,7 +50,7 @@ function preparePrint(assignment, teacher) {
   sheet.replaceChildren(heading, info, instructions, picture, answerTable(assignment, teacher));
 }
 
-export function setupTeacher({ customTasks, saveCustom, getCurrent, openTask }) {
+export function setupTeacher({ customTasks, saveCustom, getCurrent }) {
   const dialog = $('teacher');
   const teacherSelect = $('teacher-task');
   const showTask = () => [...bank, ...customTasks()].find(task => task.id === teacherSelect.value) ?? bank[0];
@@ -199,8 +199,7 @@ export function setupTeacher({ customTasks, saveCustom, getCurrent, openTask }) 
   teacherSelect.addEventListener('change', hideAnswer);
 
   $('teacher-play').addEventListener('click', () => {
-    openTask(showTask());
-    dialog.close();
+    location.assign(studentUrl(showTask()));
   });
   $('teacher-reveal').addEventListener('click', () => {
     if (!teacherAnswer.hidden) return hideAnswer();
@@ -216,12 +215,11 @@ export function setupTeacher({ customTasks, saveCustom, getCurrent, openTask }) 
   });
 
   $('share').addEventListener('click', async () => {
-    const link = new URL(location.href);
-    link.hash = assignmentHash(showTask());
-    $('share-link').value = link.href;
+    const link = studentUrl(showTask());
+    $('share-link').value = link;
     $('share-output').hidden = false;
     try {
-      await navigator.clipboard.writeText(link.href);
+      await navigator.clipboard.writeText(link);
       $('share-status').textContent = 'Ссылка скопирована.';
     } catch {
       $('share-link').focus();
