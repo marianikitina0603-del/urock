@@ -309,12 +309,72 @@ let persistTimer=null, storageWarning=false;
 function status(message,warning=false){const el=document.getElementById('saveStatus');if(!el)return;el.textContent=message;el.classList.toggle('warning',warning);}
 function progressSnapshot(){return {format:'universal-math-module-progress',version:PROGRESS_VERSION,module:meta.title,moduleId:meta.id,savedAt:new Date().toISOString(),location:{count:state.count,lesson:state.lesson,page:state.page,slide:state.slide,home:state.home},attempts:state.attempts,answers:state.answers,checks:state.checks,hints:state.hints,notes:state.notes,drawings:state.drawings,history:state.history,layouts:layouts,theme:themeSelect.value,config:JSON.parse(JSON.stringify(config))};}
 function captureCurrent(){const el=document.getElementById('notesText');if(el&&el.dataset.noteKey&&!el.disabled)state.notes[el.dataset.noteKey]=el.value;document.querySelectorAll('[data-answer-id]').forEach(input=>state.answers[input.dataset.answerId]=input.value);}
-function persistNow(){clearTimeout(persistTimer);captureCurrent();try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(progressSnapshot()));storageWarning=false;status('✓ Сохранено · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));return true;}catch(err){storageWarning=true;status('⚠ Локальное сохранение недоступно. Скачайте резервную копию',true);return false;}}
-function saveSoon(){clearTimeout(persistTimer);status('Сохраняется…');persistTimer=setTimeout(persistNow,450);}
+const PROGRESS_DB='urock-progress-v1',PROGRESS_STORE='modules';
+let progressDBPromise=null,saveGeneration=0,lastSavedAt=0,progressReady=false;
+function openProgressDB(){
+ if(progressDBPromise)return progressDBPromise;
+ progressDBPromise=new Promise((resolve,reject)=>{
+  let request,finished=false;
+  const timer=setTimeout(()=>fail(new Error('IndexedDB timeout')),2500);
+  function fail(error){if(finished)return;finished=true;clearTimeout(timer);reject(error);}
+  try{request=globalThis.indexedDB.open(PROGRESS_DB,1);}catch(e){fail(e);return;}
+  request.onupgradeneeded=()=>{try{if(!request.result.objectStoreNames.contains(PROGRESS_STORE))request.result.createObjectStore(PROGRESS_STORE);}catch(e){fail(e);}};
+  request.onblocked=()=>fail(new Error('IndexedDB blocked'));
+  request.onerror=()=>fail(request.error||new Error('IndexedDB unavailable'));
+  request.onsuccess=()=>{const db=request.result;if(finished){db.close();return;}finished=true;clearTimeout(timer);db.onversionchange=()=>{db.close();progressDBPromise=null;};resolve(db);};
+ }).catch(e=>{progressDBPromise=null;throw e;});
+ return progressDBPromise;
+}
+async function readIndexedProgress(){
+ const db=await openProgressDB();
+ return new Promise((resolve,reject)=>{let tx,req,result;try{tx=db.transaction(PROGRESS_STORE,'readonly');req=tx.objectStore(PROGRESS_STORE).get(PROGRESS_KEY);}catch(e){progressDBPromise=null;reject(e);return;}
+ const timer=setTimeout(()=>{try{tx.abort();}catch(e){}reject(new Error('Read timeout'));},2500);
+ req.onsuccess=()=>{result=req.result;};tx.oncomplete=()=>{clearTimeout(timer);resolve(result);};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error||new Error('Read failed'));};
+ });
+}
+async function writeIndexedProgress(raw){
+ const db=await openProgressDB();
+ return new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(PROGRESS_STORE,'readwrite');tx.objectStore(PROGRESS_STORE).put(raw,PROGRESS_KEY);}catch(e){progressDBPromise=null;reject(e);return;}
+ const timer=setTimeout(()=>{try{tx.abort();}catch(e){}reject(new Error('Write timeout'));},8000);
+ tx.oncomplete=()=>{clearTimeout(timer);resolve(true);};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error||new Error('Write failed'));};
+ });
+}
+function parseStoredProgress(raw){return raw?validateProgress(typeof raw==='string'?JSON.parse(raw):raw):null;}
+function snapshotTime(p){return Number.isFinite(Date.parse(p?.savedAt))?Date.parse(p.savedAt):0;}
+function saveLocal(raw){try{localStorage.setItem(PROGRESS_KEY,raw);return true;}catch(e){return false;}}
+function finishSave(generation,ok,backend){
+ if(generation!==saveGeneration)return ok;
+ storageWarning=!ok;
+ if(ok)status('✓ Сохранено'+(backend==='indexed'?' в хранилище браузера':'')+' · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+ else status('⚠ Браузер не разрешил сохранение. Скачайте резервную копию перед закрытием страницы.',true);
+ return ok;
+}
+async function persistNow(){
+ clearTimeout(persistTimer);persistTimer=null;if(!progressReady)return false;
+ const generation=++saveGeneration;let raw;
+ try{captureCurrent();const p=progressSnapshot();lastSavedAt=Math.max(Date.now(),lastSavedAt+1);p.savedAt=new Date(lastSavedAt).toISOString();raw=JSON.stringify(p);}
+ catch(e){return finishSave(generation,false);}
+ // Small snapshots can still be saved synchronously. Large snapshots or
+ // exhausted localStorage use IndexedDB. Previous copies remain intact.
+ const small=raw.length<=1500000;
+ if(small&&saveLocal(raw))return finishSave(generation,true,'local');
+ try{await writeIndexedProgress(raw);return finishSave(generation,true,'indexed');}
+ catch(e){if(!small&&generation===saveGeneration&&saveLocal(raw))return finishSave(generation,true,'local');return finishSave(generation,false);}
+}
+function saveSoon(){if(!progressReady)return;clearTimeout(persistTimer);++saveGeneration;status('Сохраняется…');persistTimer=setTimeout(()=>persistNow(),450);}
+async function restoreSavedProgress(){
+ let local=null,indexed=null,localError=false,indexedError=false;
+ try{local=parseStoredProgress(localStorage.getItem(PROGRESS_KEY));}catch(e){localError=true;}
+ try{indexed=parseStoredProgress(await readIndexedProgress());}catch(e){indexedError=true;}
+ const p=indexed&&(!local||snapshotTime(indexed)>=snapshotTime(local))?indexed:local;
+ if(p){try{lastSavedAt=snapshotTime(p);restoreProgress(p);status('✓ Предыдущее занятие восстановлено');return true;}catch(e){status('⚠ Не удалось восстановить прогресс — используйте резервную копию',true);return false;}}
+ if(localError&&indexedError)status('⚠ Хранилище браузера недоступно. Используйте резервную копию.',true);
+ return false;
+}
 function validateProgress(p){if(!p||p.format!=='universal-math-module-progress'||p.version!==PROGRESS_VERSION||p.module!==meta.title||(p.moduleId&&p.moduleId!==meta.id)||!p.location||!Number.isInteger(Number(p.location.count))||Number(p.location.count)<1||Number(p.location.count)>12||(meta.allowedCounts&&!meta.allowedCounts.includes(Number(p.location.count))))throw Error('Неподдерживаемый файл состояния');for(const k of ['attempts','answers','checks','hints','notes','drawings','layouts'])if(p[k]===null||typeof p[k]!=='object'||Array.isArray(p[k]))throw Error('Некорректное поле '+k);return p;}
 function restoreProgress(p){validateProgress(p);if(p.config){const c=p.config; if([30,45,60,75,90,120].includes(c.duration))config.duration=c.duration;if(Array.isArray(c.enabled)&&c.enabled.some(x=>x!=="homework"&&Object.hasOwn(stageNames,x)))config.enabled=c.enabled.filter(x=>Object.hasOwn(stageNames,x));for(const k of ["skipped","extra","reserveAssignments","marks","comments","support","models","homeworkPlans","errorLabels","bookmarks","notebookTasks"])if(c[k]&&typeof c[k]==="object"&&!Array.isArray(c[k]))config[k]=c[k];config.hiddenHints=!!c.hiddenHints;config.adaptive=c.adaptive!==false;}for(const k of ['attempts','answers','checks','hints','notes','drawings'])state[k]={...p[k]};state.history=Array.isArray(p.history)?p.history.filter(e=>e&&typeof e==='object').slice(-3000):[];Object.keys(layouts).forEach(k=>delete layouts[k]);Object.assign(layouts,p.layouts);const pos=p.location;state.count=Number(pos.count);state.lesson=Math.min(state.count-1,Math.max(0,Math.trunc(Number(pos.lesson)||0)));state.page=Math.min(4,Math.max(0,Math.trunc(Number(pos.page)||0)));state.slide=Math.min(slideBank.length-1,Math.max(0,Math.trunc(Number(pos.slide)||0)));state.home=Boolean(pos.home);$('count').value=String(state.count);if(validThemes.includes(p.theme))applyWorksheetTheme(p.theme);history.replaceState(null,'',state.home?'#presentation':`#lesson-${state.lesson+1}-page-${state.page+1}`);render();}
-function downloadBackup(){captureCurrent();const data=JSON.stringify(progressSnapshot(),null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='math-module-progress-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status('✓ Резервная копия скачана');}
-function restoreSavedProgress(){try{const raw=localStorage.getItem(PROGRESS_KEY);if(raw){restoreProgress(JSON.parse(raw));status('✓ Предыдущее занятие восстановлено');return true;}}catch(err){status('⚠ Автовосстановление не удалось — используйте резервную копию',true);}return false;}
+function downloadBackup(){captureCurrent();const data=JSON.stringify(progressSnapshot(),null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='math-module-progress-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Резервная копия подготовлена к скачиванию');}
+// Both storage backends are checked at startup; v1 backup format remains unchanged.
 
 const $=id=>document.getElementById(id),key=()=>`${state.count}-${state.lesson}`,qkey=id=>`${key()}-${state.page}-${id}`;
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -619,8 +679,8 @@ $('stage').addEventListener('click',e=>{const a=e.target.closest('a[data-lesson]
 $('showAnalytics').onclick=()=>{const box=$('analytics');box.classList.toggle('hide');renderAnalytics();if(!box.classList.contains('hide'))box.scrollIntoView({behavior:'smooth',block:'start'});};$('saveProgress').onclick=()=>persistNow();
 $('downloadProgress').onclick=downloadBackup;
 $('uploadProgress').onclick=()=>$('progressFile').click();
-$('progressFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>12*1024*1024)throw Error('Файл слишком большой (максимум 12 МБ)');const data=validateProgress(JSON.parse(await file.text()));if(!confirm('Заменить текущие ответы, черновики и прогресс данными из файла?'))return;restoreProgress(data);persistNow();status('✓ Прогресс восстановлен из файла');}catch(err){alert('Не удалось загрузить прогресс: '+err.message);}finally{e.target.value='';}});
-window.addEventListener('pagehide',()=>{persistNow();});$('reset').onclick=()=>{if(confirm('Очистить ответы, заметки и черновики в текущем модуле?')){state.attempts={};state.notes={};state.drawings={};state.answers={};state.checks={};state.hints={};state.history=[];config.skipped={};config.extra={};config.reserveAssignments={};config.marks={};config.comments={};config.support={};config.models={};config.homeworkPlans={};config.errorLabels={};config.bookmarks={};config.notebookTasks={};state.lesson=0;state.page=0;Object.keys(layouts).forEach(k=>delete layouts[k]);try{localStorage.removeItem(PROGRESS_KEY);}catch(e){}state.home=true;state.slide=0;history.replaceState(null,'','#presentation');render();persistNow();}};
+$('progressFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>100*1024*1024)throw Error('Файл слишком большой (максимум 100 МБ)');const data=validateProgress(JSON.parse(await file.text()));if(!confirm('Заменить текущие ответы, черновики и прогресс данными из файла?'))return;restoreProgress(data);const saved=await persistNow();if(saved)status('✓ Прогресс восстановлен из файла и сохранён');else status('⚠ Прогресс восстановлен в памяти, но браузер не сохранил его. Сохраните резервную копию.',true);}catch(err){alert('Не удалось загрузить прогресс: '+err.message);}finally{e.target.value='';}});
+window.addEventListener('pagehide',()=>{if(progressReady&&persistTimer!==null)persistNow();});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&progressReady&&persistTimer!==null)persistNow();});$('reset').onclick=()=>{if(confirm('Очистить ответы, заметки и черновики в текущем модуле?')){state.attempts={};state.notes={};state.drawings={};state.answers={};state.checks={};state.hints={};state.history=[];config.skipped={};config.extra={};config.reserveAssignments={};config.marks={};config.comments={};config.support={};config.models={};config.homeworkPlans={};config.errorLabels={};config.bookmarks={};config.notebookTasks={};state.lesson=0;state.page=0;Object.keys(layouts).forEach(k=>delete layouts[k]);state.home=true;state.slide=0;history.replaceState(null,'','#presentation');render();persistNow();}};
 
 // Print sheets are generated independently from current interactive cards.
 const printDialog=$('printDialog');
@@ -753,7 +813,7 @@ async function notebookImages(root){await Promise.all([...root.querySelectorAll(
 let nbRun=0;async function refreshNotebook(){const run=++nbRun;$('nbStatus').textContent='Сбор записей…';const l=$('nbLesson').value,indices=l==='all'?Array.from({length:state.count},(_,i)=>i):[+l];try{const html=await notebookHTML(indices,notebookOptions());if(run!==nbRun)return;$('nbBody').innerHTML=html;typesetMath($('nbBody'));$('nbStatus').textContent='Готово';}catch(e){if(run===nbRun)$('nbStatus').textContent='Не удалось собрать записи: '+e.message;}}
 $('openNotebook').onclick=()=>{captureCurrent();$('nbLesson').innerHTML='<option value="all">Все занятия</option>'+plans[state.count].map((p,i)=>`<option value="${i}">${i+1}. ${esc(p[0])}</option>`).join('');$('notebookDialog').showModal();refreshNotebook();};$('nbClose').onclick=()=>$('notebookDialog').close();$('notebookDialog').addEventListener('change',refreshNotebook);$('nbSearch').addEventListener('input',refreshNotebook);$('nbPrint').onclick=async()=>{try{const l=$('nbLesson').value,indices=l==='all'?Array.from({length:state.count},(_,i)=>i):[+l];const out=$('printOutput');out.innerHTML='<h1>Тетрадь ученика · '+esc(meta.title)+'</h1>'+await notebookHTML(indices,notebookOptions());out.style.fontSize=$('printFont26').value+'pt';typesetMath(out);await notebookImages(out);$('notebookDialog').close();requestAnimationFrame(()=>window.print());}catch(e){$('nbStatus').textContent=e.message;}};
 
-if(!restoreSavedProgress()){readLocation();render();}window.addEventListener('hashchange',()=>{const h=location.hash;const m=h.match(/^#lesson-(\d+)(?:-page-(\d+))?$/);if((state.home&&!m)||(!state.home&&m&&Number(m[1])===state.lesson+1&&Number(m[2]||1)===state.page+1))return;captureCurrent();readLocation();render();saveSoon();});window.addEventListener('load',()=>typesetMath(document.body));
+(async()=>{document.body.inert=true;try{if(!await restoreSavedProgress()){readLocation();render();}}finally{progressReady=true;document.body.inert=false;}})();window.addEventListener('hashchange',()=>{if(!progressReady)return;const h=location.hash;const m=h.match(/^#lesson-(\d+)(?:-page-(\d+))?$/);if((state.home&&!m)||(!state.home&&m&&Number(m[1])===state.lesson+1&&Number(m[2]||1)===state.page+1))return;captureCurrent();readLocation();render();saveSoon();});window.addEventListener('load',()=>typesetMath(document.body));
 })();
 
 </script></body></html>
