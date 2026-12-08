@@ -5,10 +5,10 @@ const title = "Патч в 23:59";
 const goal = "Проверить сборку и разрешить новогодний релиз";
 const order = "Саша, выкрути Новый год на максимум";
 const rooms = [
-  { id: "bug-tracker", title: "Баг-трекер", art: "bg-bugs", next: "Открыть редактор", pin: [38.4, 42.6] },
-  { id: "effects-editor", title: "Редактор эффектов", art: "bg-effects", next: "Открыть стенд", pin: [68.2, 42.6] },
-  { id: "load-bench", title: "Стенд нагрузки", art: "bg-load", next: "Открыть пульт", pin: [72.3, 75.0] },
-  { id: "release-console", title: "Пульт релиза", art: "bg-release", next: "Выпустить обновление", pin: [38.4, 87.3] },
+  { id: "bug-tracker", title: "Баг-трекер", art: "bg-bugs", pin: [38.4, 42.6] },
+  { id: "effects-editor", title: "Редактор эффектов", art: "bg-effects", pin: [68.2, 42.6] },
+  { id: "load-bench", title: "Стенд нагрузки", art: "bg-load", pin: [72.3, 75.0] },
+  { id: "release-console", title: "Пульт релиза", art: "bg-release", pin: [38.4, 87.3] },
 ];
 const routeLegs = [
   [rooms[0].pin, [53.5, 42.6], [55.6, 45.7], [65.3, 45.7], [66.8, 42.6], rooms[1].pin],
@@ -27,9 +27,15 @@ const finale = [
   ["Рита", "«Снег оседает на землю. Салют запускается после полуночи». Так годится?"],
   ["Саша", "Уже могу написать два теста."],
 ];
+const releaseDialogue = [
+  ["Рита", "Здесь ровно восемьдесят?"],
+  ["Саша", "Да, на четвёртой секунде. До неё и после — ниже."],
+  ["Рита", "Тогда выпускаем."],
+];
+const releasedStages = ["release-preview", "final-journal", "final-dialogue", "victory"];
 const stageNames = [
   "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report", "effects-report", "load-report",
-  "release-preview", "final-journal", "final-dialogue", "victory",
+  "release-report", ...releasedStages,
 ];
 const storageKey = "urock.patch2359.foundation.v1";
 const app = document.getElementById("quest");
@@ -41,7 +47,7 @@ function initialState() {
   return {
     stage: "start", line: 0, unlocked: 0, position: 0,
     bug: initialBug(), effects: window.PatchEffectsEditor.initialProgress(),
-    load: window.PatchLoadBench.initialProgress(),
+    load: window.PatchLoadBench.initialProgress(), release: window.PatchReleaseConsole.initialProgress(),
   };
 }
 
@@ -59,9 +65,10 @@ function validBug(bug) {
 function readState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
+    const lineLimit = saved?.stage === "release-report" ? releaseDialogue.length : intro.length;
     if (
       saved && stageNames.includes(saved.stage) &&
-      Number.isInteger(saved.line) && saved.line >= 0 && saved.line < intro.length &&
+      Number.isInteger(saved.line) && saved.line >= 0 && saved.line < lineLimit &&
       Number.isInteger(saved.unlocked) && saved.unlocked >= 0 && saved.unlocked < rooms.length &&
       Number.isInteger(saved.position) && saved.position >= 0 && saved.position <= saved.unlocked
     ) {
@@ -70,8 +77,10 @@ function readState() {
         ? saved.effects : window.PatchEffectsEditor.initialProgress();
       const load = window.PatchLoadBench.validProgress(saved.load)
         ? saved.load : window.PatchLoadBench.initialProgress();
-      const pastBench = saved.unlocked > 2 ||
-        ["load-report", "release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      const release = window.PatchReleaseConsole.validProgress(saved.release)
+        ? saved.release : window.PatchReleaseConsole.initialProgress();
+      const pastConsole = saved.stage === "release-report" || releasedStages.includes(saved.stage);
+      const pastBench = saved.unlocked > 2 || saved.stage === "load-report" || pastConsole;
       const pastEditor = saved.unlocked > 1 || saved.stage === "effects-report" || pastBench;
       const slippedPastTracker = saved.unlocked > 0 || saved.stage === "bug-report" || pastEditor;
       if (slippedPastTracker && (bug.completed < 2 || bug.review)) {
@@ -83,7 +92,10 @@ function readState() {
       if (pastBench && (load.completed < 2 || load.review)) {
         return { ...initialState(), stage: "room", unlocked: 2, position: 2, bug, effects, load };
       }
-      return { ...saved, bug, effects, load };
+      if (pastConsole && (release.completed < 2 || release.review)) {
+        return { ...initialState(), stage: "room", unlocked: 3, position: 3, bug, effects, load, release };
+      }
+      return { ...saved, bug, effects, load, release };
     }
   } catch {
     // The full route is also available when browser storage is disabled.
@@ -268,10 +280,9 @@ function renderMap() {
 
 function renderRoom() {
   const room = rooms[state.position];
-  const isBench = room.id === "load-bench";
   const isEffectsEditor = room.id === "effects-editor";
-  const hasActivity = room.id !== "release-console";
-  return `<section class="view room-view${hasActivity ? " has-activity" : ""}${isEffectsEditor ? " effects-room" : ""}${isBench ? " bench-room" : ""}">
+  const roomClasses = { "effects-editor": "effects-room", "load-bench": "bench-room", "release-console": "console-room" };
+  return `<section class="view room-view has-activity ${roomClasses[room.id] ?? ""}">
     ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
     <div class="room-top">
       <h1 tabindex="-1">${room.title}</h1>
@@ -280,7 +291,6 @@ function renderRoom() {
     <div class="room-controls">
       <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
       ${isEffectsEditor ? `<figure class="effects-preview">${effectsPreview()}</figure>` : ""}
-      ${hasActivity ? "" : button(room.next, "release-preview", { icon: "next" })}
     </div>
   </section>`;
 }
@@ -355,6 +365,26 @@ function renderLoadReport() {
   </section>`;
 }
 
+function renderReleaseReport() {
+  const [speaker, line] = releaseDialogue[state.line];
+  const isRita = speaker === "Рита";
+  const ready = state.line === releaseDialogue.length - 1;
+  return `<section class="view dialogue-view release-report">
+    <h1 class="sr-only" tabindex="-1">Контрольные прогоны пройдены</h1>
+    ${sceneFrame(sceneImage(art + "backgrounds/bg-release.webp"), "Пульт релиза в игровой студии")}
+    ${clock("23:59")}
+    ${clueJournal("report-journal", true)}
+    <div class="dialogue-box ${isRita ? "rita" : "sasha"}">
+      <div class="dialogue-copy">
+        <img class="console-portrait" src="${art}characters/${isRita ? "rita-relief" : "sasha-relief"}.png" alt="">
+        <p class="speaker">${speaker}</p>
+        <p class="line" id="dialogue-line">${line}</p>
+      </div>
+      ${button(ready ? "Выпустить обновление" : "Далее", ready ? "release-preview" : "advance-release", { icon: ready ? "check" : "next" })}
+    </div>
+  </section>`;
+}
+
 function renderJournal() {
   return `<section class="view journal-view">
     ${sceneStory(true)}
@@ -369,12 +399,31 @@ function renderJournal() {
 }
 
 function renderVictory() {
+  const locations = [state.bug, state.effects, state.load, state.release];
+  const completed = locations.reduce((count, location) => count + location.completed, 0);
+  const attempts = locations.flatMap(location => location.attempts);
   return `<section class="view victory-view">
-    ${square(true)}
-    ${clock("00:00")}
-    <div class="victory-copy">
-      <h1 tabindex="-1">Релиз выпущен</h1>
-      ${button("Начать заново", "restart", { icon: "retry", secondary: true })}
+    <div class="victory-layout">
+      <div class="victory-hero">
+        <header class="victory-header">
+          <h1 tabindex="-1">Релиз выпущен</h1>
+          <p>Выполнено ${completed} из ${attempts.length}</p>
+        </header>
+        <div class="victory-scene">${square(true)}${clock("00:00")}</div>
+        ${button("Начать заново", "restart", { icon: "retry", secondary: true })}
+      </div>
+      <aside class="victory-results" aria-labelledby="victory-attempts">
+        <h2 id="victory-attempts">Попытки по заданиям</h2>
+        <table aria-labelledby="victory-attempts">
+          <thead><tr><th scope="col">Задание</th><th scope="col">Попытки</th></tr></thead>
+          <tbody>${attempts.map((count, index) => `<tr><th scope="row">№ ${index + 1}</th><td>${count}</td></tr>`).join("")}</tbody>
+        </table>
+        <h2>Вопросы для разбора</h2>
+        <ol>
+          <li>Почему в задании № 7 проверка концов отрезка пропускает перегрузку у сборки Б?</li>
+          <li>Почему в задании № 8 одного локального максимума сборки Г недостаточно, чтобы проверить ограничение на всём отрезке?</li>
+        </ol>
+      </aside>
     </div>
   </section>`;
 }
@@ -388,6 +437,7 @@ const views = {
   "bug-report": renderBugReport,
   "effects-report": renderEffectsReport,
   "load-report": renderLoadReport,
+  "release-report": renderReleaseReport,
   "release-preview": () => renderPreview(true),
   "final-journal": renderJournal,
   "final-dialogue": () => renderDialogue(true),
@@ -409,6 +459,7 @@ function prepareNextScene() {
     "bug-report": ["backgrounds/bg-effects.webp"],
     "effects-report": ["backgrounds/bg-load.webp"],
     "load-report": ["backgrounds/bg-release.webp"],
+    "release-report": ["characters/rita-relief.png", "characters/sasha-relief.png"],
     "release-preview": ["story/story-finale.webp"],
   };
   for (const path of upcoming[state.stage] ?? []) {
@@ -448,6 +499,13 @@ function render() {
       onReport: () => setStage("load-report"),
       onNext: openReleaseConsole,
       reportSeen: state.unlocked >= 3,
+    });
+  }
+  if (state.stage === "room" && state.position === 3) {
+    window.PatchReleaseConsole.mount(document.getElementById("mini-game-slot"), {
+      progress: state.release,
+      onSave: saveState,
+      onReport: () => setStage("release-report"),
     });
   }
   const dialogueButton = app.querySelector('.dialogue-box .button');
@@ -579,8 +637,16 @@ app.addEventListener("click", event => {
     case "map":
       setStage("map");
       break;
+    case "advance-release":
+      if (state.stage === "release-report" && state.line < releaseDialogue.length - 1) {
+        setStage("release-report", { line: state.line + 1 });
+      }
+      break;
     case "release-preview":
-      if (state.stage === "room" && state.position === rooms.length - 1) setStage("release-preview");
+      if (state.stage === "release-report" && state.line === releaseDialogue.length - 1 &&
+        state.release.completed === 2 && !state.release.review) {
+        setStage("release-preview");
+      }
       break;
     case "open-editor":
       openEditor();
