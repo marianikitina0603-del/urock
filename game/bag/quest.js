@@ -28,7 +28,7 @@ const finale = [
   ["Саша", "Уже могу написать два теста."],
 ];
 const stageNames = [
-  "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report",
+  "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report", "effects-report",
   "release-preview", "final-journal", "final-dialogue", "victory",
 ];
 const storageKey = "urock.patch2359.foundation.v1";
@@ -38,7 +38,10 @@ const preparedImages = new Map();
 let isWalking = false;
 
 function initialState() {
-  return { stage: "start", line: 0, unlocked: 0, position: 0, bug: initialBug() };
+  return {
+    stage: "start", line: 0, unlocked: 0, position: 0,
+    bug: initialBug(), effects: window.PatchEffectsEditor.initialProgress(),
+  };
 }
 
 function initialBug() {
@@ -62,12 +65,18 @@ function readState() {
       Number.isInteger(saved.position) && saved.position >= 0 && saved.position <= saved.unlocked
     ) {
       const bug = validBug(saved.bug) ? saved.bug : initialBug();
-      const slippedPastTracker = saved.unlocked > 0 || saved.stage === "bug-report" ||
-        ["release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      const effects = window.PatchEffectsEditor.validProgress(saved.effects)
+        ? saved.effects : window.PatchEffectsEditor.initialProgress();
+      const pastEditor = saved.unlocked > 1 ||
+        ["effects-report", "release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      const slippedPastTracker = saved.unlocked > 0 || saved.stage === "bug-report" || pastEditor;
       if (slippedPastTracker && (bug.completed < 2 || bug.review)) {
         return { ...initialState(), stage: "room", bug };
       }
-      return { ...saved, bug };
+      if (pastEditor && (effects.completed < 2 || effects.review)) {
+        return { ...initialState(), stage: "room", unlocked: 1, position: 1, bug, effects };
+      }
+      return { ...saved, bug, effects };
     }
   } catch {
     // The full route is also available when browser storage is disabled.
@@ -110,19 +119,50 @@ function square(finished, mode = "") {
   const effects = finished
     ? ["fx-snow-calm", "fx-garland-on", "fx-fireworks"]
     : ["fx-snow-bug"];
+  return squareFrame(
+    effects, finished,
+    finished
+      ? "На заснеженной площади горит гирлянда, над крышами салют. Заяц тянется за снежинкой."
+      : "Снежный выброс возле киоска подбрасывает зайца на крышу.",
+    finished && mode === "release-preview"
+  );
+}
+
+function squareFrame(effects, grounded, description, animateFlake = false) {
   const layers = effects.map(file =>
     `<img class="scene-image effect" src="${art}effects/${file}.png" alt="" decoding="sync" draggable="false">`
   ).join("");
-  const hare = finished ? "avatar-catch" : "avatar-hare";
-  const movingFlake = finished && mode === "release-preview"
+  const hare = grounded ? "avatar-catch" : "avatar-hare";
+  const movingFlake = animateFlake
     ? `<img class="caught-flake" src="${art}ui/icons/icon-snow.png" alt="">` : "";
   return sceneFrame(
     sceneImage(art + "backgrounds/square-base.webp") + layers +
-    `<img class="square-hare ${finished ? "hare-ground" : "hare-launch"}" src="${art}characters/${hare}.png" alt="">` + movingFlake,
-    finished
-      ? "На заснеженной площади горит гирлянда, над крышами салют. Заяц тянется за снежинкой."
-      : "Снежный выброс возле киоска подбрасывает зайца на крышу."
+    `<img class="square-hare ${grounded ? "hare-ground" : "hare-launch"}" src="${art}characters/${hare}.png" alt="">` + movingFlake,
+    description
   );
+}
+
+function effectsSquare(overload = false) {
+  const snowFixed = state.effects.completed >= 1;
+  const garlandFixed = state.effects.completed >= 2;
+  const description = (snowFixed ? "Снег спокойно оседает." : "У киоска снежный выброс.") +
+    (garlandFixed ? " Огни гирлянды горят." : " Гирлянда погашена.");
+  const effects = [snowFixed ? "fx-snow-calm" : "fx-snow-bug"];
+  if (garlandFixed) effects.push("fx-garland-on");
+  if (overload) effects.push("fx-fireworks");
+  return squareFrame(effects, snowFixed, description + (overload ? " Салют застыл в небе." : ""));
+}
+
+function effectsPreview() {
+  const status = [
+    "У киоска снежный выброс. Гирлянда погашена.",
+    "Снег спокойно оседает. Гирлянда погашена.",
+    "Снег спокойно оседает. Огни гирлянды горят.",
+  ][state.effects.completed];
+  return `<div class="effects-monitor">${effectsSquare()}</div>
+    <figcaption class="effects-preview-caption"><strong>Предпросмотр площади</strong>
+      <span role="status">${status}</span>
+    </figcaption>`;
 }
 
 function clock(value) {
@@ -205,7 +245,8 @@ function renderMap() {
 function renderRoom() {
   const room = rooms[state.position];
   const isBugTracker = room.id === "bug-tracker";
-  return `<section class="view room-view${isBugTracker ? " has-activity" : ""}">
+  const isEffectsEditor = room.id === "effects-editor";
+  return `<section class="view room-view${isBugTracker || isEffectsEditor ? " has-activity" : ""}${isEffectsEditor ? " effects-room" : ""}">
     ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
     <div class="room-top">
       <h1 tabindex="-1">${room.title}</h1>
@@ -213,7 +254,8 @@ function renderRoom() {
     </div>
     <div class="room-controls">
       <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
-      ${isBugTracker ? "" : button(room.next, "next-room", { icon: "next" })}
+      ${isEffectsEditor ? `<figure class="effects-preview">${effectsPreview()}</figure>` : ""}
+      ${isBugTracker || isEffectsEditor ? "" : button(room.next, "next-room", { icon: "next" })}
     </div>
   </section>`;
 }
@@ -222,6 +264,7 @@ function clueJournal(className, open = false) {
   return `<details class="bug-journal ${className}"${open ? " open" : ""}>
     <summary>Журнал</summary>
     <blockquote>«Выкрути…»</blockquote>
+    ${state.stage === "effects-report" || state.unlocked >= 2 ? "<blockquote>«…Новый год…»</blockquote>" : ""}
   </details>`;
 }
 
@@ -242,6 +285,29 @@ function renderBugReport() {
         <p class="line" id="dialogue-line">Снег и гирлянда получили настройки из одного профиля. Я думал, он только для гирлянд.</p>
       </div>
       ${button("Открыть редактор", "open-editor", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
+function renderEffectsReport() {
+  return `<section class="view effects-report">
+    <h1 class="sr-only" tabindex="-1">Общий прогон</h1>
+    ${effectsSquare(true)}
+    <header class="effects-report-bar">
+      ${clueJournal("report-journal", true)}
+      ${clock("23:59")}
+    </header>
+    <div class="effects-warning" role="status">
+      <img src="${art}ui/icons/icon-warning.png" alt="">
+      <span>Перегрузка · предпросмотр остановлен</span>
+    </div>
+    <div class="dialogue-box rita">
+      <div class="dialogue-copy">
+        <p class="speaker">Рита</p>
+        <p class="line" id="dialogue-line">Картинка замерла раньше, чем я успела сказать «сохрани».</p>
+        <p class="effects-report-note">Стенд нагрузки записал замеры общего прогона.</p>
+      </div>
+      ${button("Открыть стенд", "open-load-bench", { icon: "next" })}
     </div>
   </section>`;
 }
@@ -277,6 +343,7 @@ const views = {
   map: renderMap,
   room: renderRoom,
   "bug-report": renderBugReport,
+  "effects-report": renderEffectsReport,
   "release-preview": () => renderPreview(true),
   "final-journal": renderJournal,
   "final-dialogue": () => renderDialogue(true),
@@ -292,8 +359,11 @@ function prepareNextScene() {
     room: state.position === rooms.length - 1
       ? ["backgrounds/square-base.webp", "effects/fx-snow-calm.png", "effects/fx-garland-on.png",
         "effects/fx-fireworks.png", "characters/avatar-catch.png"]
-      : [],
+      : state.position === 1
+        ? ["effects/fx-snow-calm.png", "effects/fx-garland-on.png", "effects/fx-fireworks.png", "characters/avatar-catch.png"]
+        : [],
     "bug-report": ["backgrounds/bg-effects.webp"],
+    "effects-report": ["backgrounds/bg-load.webp"],
     "release-preview": ["story/story-finale.webp"],
   };
   for (const path of upcoming[state.stage] ?? []) {
@@ -314,6 +384,16 @@ function render() {
       onReport: () => setStage("bug-report"),
       onNext: openEditor,
       reportSeen: state.unlocked > 0,
+    });
+  }
+  if (state.stage === "room" && state.position === 1) {
+    window.PatchEffectsEditor.mount(document.getElementById("mini-game-slot"), {
+      progress: state.effects,
+      onSave: saveState,
+      onPreviewChange: () => { app.querySelector(".effects-preview").innerHTML = effectsPreview(); },
+      onReport: () => setStage("effects-report"),
+      onNext: openLoadBench,
+      reportSeen: state.unlocked >= 2,
     });
   }
   const dialogueButton = app.querySelector('.dialogue-box .button');
@@ -414,6 +494,12 @@ function openEditor() {
   }
 }
 
+function openLoadBench() {
+  if (state.effects.completed === 2 && !state.effects.review) {
+    setStage("map", { unlocked: Math.max(state.unlocked, 2) });
+  }
+}
+
 app.addEventListener("click", event => {
   const control = event.target.closest("button");
   if (!control || control.disabled || control.getAttribute("aria-disabled") === "true") return;
@@ -446,6 +532,9 @@ app.addEventListener("click", event => {
       break;
     case "open-editor":
       openEditor();
+      break;
+    case "open-load-bench":
+      openLoadBench();
       break;
     case "open-journal":
       setStage("final-journal");
