@@ -28,7 +28,7 @@ const finale = [
   ["Саша", "Уже могу написать два теста."],
 ];
 const stageNames = [
-  "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report", "effects-report",
+  "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report", "effects-report", "load-report",
   "release-preview", "final-journal", "final-dialogue", "victory",
 ];
 const storageKey = "urock.patch2359.foundation.v1";
@@ -41,6 +41,7 @@ function initialState() {
   return {
     stage: "start", line: 0, unlocked: 0, position: 0,
     bug: initialBug(), effects: window.PatchEffectsEditor.initialProgress(),
+    load: window.PatchLoadBench.initialProgress(),
   };
 }
 
@@ -67,8 +68,11 @@ function readState() {
       const bug = validBug(saved.bug) ? saved.bug : initialBug();
       const effects = window.PatchEffectsEditor.validProgress(saved.effects)
         ? saved.effects : window.PatchEffectsEditor.initialProgress();
-      const pastEditor = saved.unlocked > 1 ||
-        ["effects-report", "release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      const load = window.PatchLoadBench.validProgress(saved.load)
+        ? saved.load : window.PatchLoadBench.initialProgress();
+      const pastBench = saved.unlocked > 2 ||
+        ["load-report", "release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      const pastEditor = saved.unlocked > 1 || saved.stage === "effects-report" || pastBench;
       const slippedPastTracker = saved.unlocked > 0 || saved.stage === "bug-report" || pastEditor;
       if (slippedPastTracker && (bug.completed < 2 || bug.review)) {
         return { ...initialState(), stage: "room", bug };
@@ -76,7 +80,10 @@ function readState() {
       if (pastEditor && (effects.completed < 2 || effects.review)) {
         return { ...initialState(), stage: "room", unlocked: 1, position: 1, bug, effects };
       }
-      return { ...saved, bug, effects };
+      if (pastBench && (load.completed < 2 || load.review)) {
+        return { ...initialState(), stage: "room", unlocked: 2, position: 2, bug, effects, load };
+      }
+      return { ...saved, bug, effects, load };
     }
   } catch {
     // The full route is also available when browser storage is disabled.
@@ -261,9 +268,10 @@ function renderMap() {
 
 function renderRoom() {
   const room = rooms[state.position];
-  const isBugTracker = room.id === "bug-tracker";
+  const isBench = room.id === "load-bench";
   const isEffectsEditor = room.id === "effects-editor";
-  return `<section class="view room-view${isBugTracker || isEffectsEditor ? " has-activity" : ""}${isEffectsEditor ? " effects-room" : ""}">
+  const hasActivity = room.id !== "release-console";
+  return `<section class="view room-view${hasActivity ? " has-activity" : ""}${isEffectsEditor ? " effects-room" : ""}${isBench ? " bench-room" : ""}">
     ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
     <div class="room-top">
       <h1 tabindex="-1">${room.title}</h1>
@@ -272,7 +280,7 @@ function renderRoom() {
     <div class="room-controls">
       <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
       ${isEffectsEditor ? `<figure class="effects-preview">${effectsPreview()}</figure>` : ""}
-      ${isBugTracker || isEffectsEditor ? "" : button(room.next, "next-room", { icon: "next" })}
+      ${hasActivity ? "" : button(room.next, "release-preview", { icon: "next" })}
     </div>
   </section>`;
 }
@@ -282,6 +290,7 @@ function clueJournal(className, open = false) {
     <summary>Журнал</summary>
     <blockquote>«Выкрути…»</blockquote>
     ${state.stage === "effects-report" || state.unlocked >= 2 ? "<blockquote>«…Новый год…»</blockquote>" : ""}
+    ${state.stage === "load-report" || state.unlocked >= 3 ? "<blockquote>«…на максимум»</blockquote>" : ""}
   </details>`;
 }
 
@@ -329,6 +338,23 @@ function renderEffectsReport() {
   </section>`;
 }
 
+function renderLoadReport() {
+  return `<section class="view dialogue-view load-report">
+    <h1 class="sr-only" tabindex="-1">Выводы стенда нагрузки</h1>
+    ${sceneFrame(sceneImage(art + "backgrounds/bg-load.webp"), "Стенд нагрузки в игровой студии")}
+    ${clock("23:59")}
+    ${clueJournal("report-journal", true)}
+    <div class="dialogue-box sasha">
+      <div class="dialogue-copy">
+        <img class="bench-portrait" src="${art}characters/sasha-focus.png" alt="">
+        <p class="speaker">Саша</p>
+        <p class="line" id="dialogue-line">Загрузка достигает пика в самом начале, отрисовка — в конце. Часть загрузки вынесу до запуска, а финальные эффекты распределю по времени.</p>
+      </div>
+      ${button("Открыть пульт", "open-console", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
 function renderJournal() {
   return `<section class="view journal-view">
     ${sceneStory(true)}
@@ -361,6 +387,7 @@ const views = {
   room: renderRoom,
   "bug-report": renderBugReport,
   "effects-report": renderEffectsReport,
+  "load-report": renderLoadReport,
   "release-preview": () => renderPreview(true),
   "final-journal": renderJournal,
   "final-dialogue": () => renderDialogue(true),
@@ -381,6 +408,7 @@ function prepareNextScene() {
         : [],
     "bug-report": ["backgrounds/bg-effects.webp"],
     "effects-report": ["backgrounds/bg-load.webp"],
+    "load-report": ["backgrounds/bg-release.webp"],
     "release-preview": ["story/story-finale.webp"],
   };
   for (const path of upcoming[state.stage] ?? []) {
@@ -411,6 +439,15 @@ function render() {
       onReport: () => setStage("effects-report"),
       onNext: openLoadBench,
       reportSeen: state.unlocked >= 2,
+    });
+  }
+  if (state.stage === "room" && state.position === 2) {
+    window.PatchLoadBench.mount(document.getElementById("mini-game-slot"), {
+      progress: state.load,
+      onSave: saveState,
+      onReport: () => setStage("load-report"),
+      onNext: openReleaseConsole,
+      reportSeen: state.unlocked >= 3,
     });
   }
   const dialogueButton = app.querySelector('.dialogue-box .button');
@@ -497,14 +534,6 @@ function walkTo(destination) {
   requestAnimationFrame(animate);
 }
 
-function nextRoom() {
-  if (state.position === rooms.length - 1) {
-    setStage("release-preview");
-    return;
-  }
-  setStage("map", { unlocked: Math.max(state.unlocked, state.position + 1) });
-}
-
 function openEditor() {
   if (state.bug.completed === 2 && !state.bug.review) {
     setStage("map", { unlocked: Math.max(state.unlocked, 1) });
@@ -514,6 +543,12 @@ function openEditor() {
 function openLoadBench() {
   if (state.effects.completed === 2 && !state.effects.review) {
     setStage("map", { unlocked: Math.max(state.unlocked, 2) });
+  }
+}
+
+function openReleaseConsole() {
+  if (state.load.completed === 2 && !state.load.review) {
+    setStage("map", { unlocked: Math.max(state.unlocked, 3) });
   }
 }
 
@@ -544,14 +579,17 @@ app.addEventListener("click", event => {
     case "map":
       setStage("map");
       break;
-    case "next-room":
-      nextRoom();
+    case "release-preview":
+      if (state.stage === "room" && state.position === rooms.length - 1) setStage("release-preview");
       break;
     case "open-editor":
       openEditor();
       break;
     case "open-load-bench":
       openLoadBench();
+      break;
+    case "open-console":
+      openReleaseConsole();
       break;
     case "open-journal":
       setStage("final-journal");
