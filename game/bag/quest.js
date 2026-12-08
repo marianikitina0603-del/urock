@@ -124,19 +124,34 @@ function square(finished, mode = "") {
     finished
       ? "На заснеженной площади горит гирлянда, над крышами салют. Заяц тянется за снежинкой."
       : "Снежный выброс возле киоска подбрасывает зайца на крышу.",
-    finished && mode === "release-preview"
+    { animateSnow: finished, animateCaughtFlake: finished && mode === "release-preview" }
   );
 }
 
-function squareFrame(effects, grounded, description, animateFlake = false) {
+function snowfall() {
+  const elapsed = performance.now() / 1000;
+  const flakes = Array.from({ length: 38 }, (_, index) => {
+    const near = index % 4 === 0;
+    const left = (index * 37 + 13) % 100;
+    const duration = (near ? 7.5 : 10) + (index * 13 % 34) / 8;
+    const offset = (index * 1.71 + elapsed) % duration;
+    const size = (near ? 0.53 : 0.27) + (index % 7) * 0.025;
+    const drift = (index * 11 % 31) - 13;
+    return `<span style="--flake-x:${left}%;--flake-size:${size.toFixed(2)}%;--flake-drift:${drift}px;--flake-opacity:${near ? 0.88 : 0.62};--flake-time:${duration}s;--flake-offset:-${offset.toFixed(3)}s"></span>`;
+  }).join("");
+  return `<div class="snowfall" aria-hidden="true">${flakes}</div>`;
+}
+
+function squareFrame(effects, grounded, description, { animateSnow = false, animateCaughtFlake = false } = {}) {
   const layers = effects.map(file =>
-    `<img class="scene-image effect" src="${art}effects/${file}.png" alt="" decoding="sync" draggable="false">`
+    `<img class="scene-image effect${file === "fx-snow-calm" ? " snow-calm-layer" : ""}" src="${art}effects/${file}.png" alt="" decoding="sync" draggable="false">`
   ).join("");
   const hare = grounded ? "avatar-catch" : "avatar-hare";
-  const movingFlake = animateFlake
+  const movingFlake = animateCaughtFlake
     ? `<img class="caught-flake" src="${art}ui/icons/icon-snow.png" alt="">` : "";
   return sceneFrame(
     sceneImage(art + "backgrounds/square-base.webp") + layers +
+    (animateSnow ? snowfall() : "") +
     `<img class="square-hare ${grounded ? "hare-ground" : "hare-launch"}" src="${art}characters/${hare}.png" alt="">` + movingFlake,
     description
   );
@@ -150,7 +165,9 @@ function effectsSquare(overload = false) {
   const effects = [snowFixed ? "fx-snow-calm" : "fx-snow-bug"];
   if (garlandFixed) effects.push("fx-garland-on");
   if (overload) effects.push("fx-fireworks");
-  return squareFrame(effects, snowFixed, description + (overload ? " Салют застыл в небе." : ""));
+  return squareFrame(effects, snowFixed, description + (overload ? " Салют застыл в небе." : ""), {
+    animateSnow: snowFixed && !overload,
+  });
 }
 
 function effectsPreview() {

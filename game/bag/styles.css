@@ -137,6 +137,35 @@ button:focus-visible { outline: 3px solid #fff3ad; outline-offset: 3px; }
 }
 
 .square-view .scene-image, .victory-view .scene-image { object-fit: fill; }
+.snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.art-frame:has(> .snowfall) > .snow-calm-layer { visibility: hidden; }
+.snowfall > span {
+  position: absolute;
+  inset: 0 auto 0 var(--flake-x);
+  width: clamp(1.7px, var(--flake-size), 6px);
+  animation: snowfall-fall var(--flake-time) linear var(--flake-offset) infinite;
+}
+.snowfall > span::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf6 28%, #f5f8fe 55%, #f5f8fe00 73%);
+}
+@keyframes snowfall-fall {
+  0% { transform: translate3d(0, -104%, 0); opacity: 0; }
+  12% { opacity: var(--flake-opacity); }
+  53% { transform: translate3d(calc(var(--flake-drift) * -.5), -49%, 0); }
+  87% { opacity: var(--flake-opacity); }
+  100% { transform: translate3d(var(--flake-drift), 4%, 0); opacity: 0; }
+}
 .square-hare {
   position: absolute;
   width: 12%;
@@ -400,6 +429,8 @@ button:focus-visible { outline: 3px solid #fff3ad; outline-offset: 3px; }
   .map-frame { width: min(100%, calc((100svh - 86px) * 1.7778)); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .snowfall { display: none; }
+  .art-frame:has(> .snowfall) > .snow-calm-layer { visibility: visible; }
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-delay: 0ms !important;
