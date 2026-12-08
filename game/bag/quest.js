@@ -1,0 +1,389 @@
+"use strict";
+
+const art = "assets/";
+const title = "Патч в 23:59";
+const goal = "Проверить сборку и разрешить новогодний релиз";
+const order = "Саша, выкрути Новый год на максимум";
+const rooms = [
+  { id: "bug-tracker", title: "Баг-трекер", art: "bg-bugs", next: "Открыть редактор", pin: [38.4, 42.6] },
+  { id: "effects-editor", title: "Редактор эффектов", art: "bg-effects", next: "Открыть стенд", pin: [68.2, 42.6] },
+  { id: "load-bench", title: "Стенд нагрузки", art: "bg-load", next: "Открыть пульт", pin: [72.3, 75.0] },
+  { id: "release-console", title: "Пульт релиза", art: "bg-release", next: "Выпустить обновление", pin: [38.4, 87.3] },
+];
+const routeLegs = [
+  [rooms[0].pin, [53.5, 42.6], [55.6, 45.7], [65.3, 45.7], [66.8, 42.6], rooms[1].pin],
+  [rooms[1].pin, [70.6, 42.6], [72.3, 46.3], rooms[2].pin],
+  [rooms[2].pin, [72.3, 84.9], [70.5, 87.3], rooms[3].pin],
+];
+const intro = [
+  ["Рита", "На крыше кто?"],
+  ["Саша", "Тестовый игрок. Он нажал «Поймать снежинку»."],
+  ["Рита", "Публикацию держу закрытой. Открой баг-трекер. Сначала найдём, в какой момент снег начал вести себя как салют."],
+  ["Саша", "Я сохранил оба прогона. У каждого бага есть формула и метки времени."],
+];
+const finale = [
+  ["Рита", "Я про впечатление."],
+  ["Саша", "А я добавил ползунок «Новый год». Он двигал сразу всё."],
+  ["Рита", "«Снег оседает на землю. Салют запускается после полуночи». Так годится?"],
+  ["Саша", "Уже могу написать два теста."],
+];
+const stageNames = [
+  "start", "intro-preview", "intro-dialogue", "map", "room",
+  "release-preview", "final-journal", "final-dialogue", "victory",
+];
+const storageKey = "urock.patch2359.foundation.v1";
+const app = document.getElementById("quest");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const preparedImages = new Map();
+let isWalking = false;
+
+function initialState() {
+  return { stage: "start", line: 0, unlocked: 0, position: 0 };
+}
+
+function readState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (
+      saved && stageNames.includes(saved.stage) &&
+      Number.isInteger(saved.line) && saved.line >= 0 && saved.line < intro.length &&
+      Number.isInteger(saved.unlocked) && saved.unlocked >= 0 && saved.unlocked < rooms.length &&
+      Number.isInteger(saved.position) && saved.position >= 0 && saved.position <= saved.unlocked
+    ) return saved;
+  } catch {
+    // The full route is also available when browser storage is disabled.
+  }
+  return initialState();
+}
+
+let state = readState();
+
+function setStage(stage, changes = {}) {
+  Object.assign(state, { stage, line: 0 }, changes);
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Keep progressing in the active tab.
+  }
+  render();
+}
+
+function button(label, action, options = {}) {
+  const icon = options.icon
+    ? `<img class="button-icon" src="${art}ui/buttons/button-${options.icon}.png" alt="">`
+    : "";
+  return `<button type="button" class="button ${options.secondary ? "button-secondary" : "button-primary"}" data-action="${action}">${icon}<span>${label}</span></button>`;
+}
+
+function sceneFrame(contents, alt) {
+  return `<div class="art-frame" role="img" aria-label="${alt}">${contents}</div>`;
+}
+
+function sceneImage(src) {
+  return `<img class="scene-image" src="${src}" alt="" decoding="sync" draggable="false">`;
+}
+
+function square(finished, mode = "") {
+  const effects = finished
+    ? ["fx-snow-calm", "fx-garland-on", "fx-fireworks"]
+    : ["fx-snow-bug"];
+  const layers = effects.map(file =>
+    `<img class="scene-image effect" src="${art}effects/${file}.png" alt="" decoding="sync" draggable="false">`
+  ).join("");
+  const hare = finished ? "avatar-catch" : "avatar-hare";
+  const movingFlake = finished && mode === "release-preview"
+    ? `<img class="caught-flake" src="${art}ui/icons/icon-snow.png" alt="">` : "";
+  return sceneFrame(
+    sceneImage(art + "backgrounds/square-base.webp") + layers +
+    `<img class="square-hare ${finished ? "hare-ground" : "hare-launch"}" src="${art}characters/${hare}.png" alt="">` + movingFlake,
+    finished
+      ? "На заснеженной площади горит гирлянда, над крышами салют. Заяц тянется за снежинкой."
+      : "Снежный выброс возле киоска подбрасывает зайца на крышу."
+  );
+}
+
+function clock(value) {
+  return `<time class="clock" datetime="${value}">${value}</time>`;
+}
+
+function renderStart() {
+  return `<section class="view cover">
+    ${sceneFrame(sceneImage(art + "story/cover.webp"), "Заснеженная ночью мастерская, украшенная к Новому году")}
+    <div class="cover-shade"></div>
+    <div class="cover-copy">
+      <h1 tabindex="-1">${title}</h1>
+      ${button("Начать", "start", { icon: "start" })}
+    </div>
+  </section>`;
+}
+
+function renderPreview(finished) {
+  return `<section class="view square-view">
+    <h1 class="sr-only" tabindex="-1">${title}</h1>
+    ${square(finished, state.stage)}
+    ${clock(finished ? "00:00" : "23:59")}
+    <div class="scene-controls">${button("Далее", finished ? "open-journal" : "intro", { icon: "next" })}</div>
+  </section>`;
+}
+
+function sceneStory(finished) {
+  const artName = finished ? "story-finale" : "story-intro";
+  return sceneFrame(sceneImage(art + "story/" + artName + ".webp"),
+    finished ? "Рита и Саша стоят возле рабочего стола в студии после релиза."
+      : "Рита стоит у рабочего стола, Саша сидит у монитора и поворачивается к ней.");
+}
+
+function renderDialogue(finished) {
+  const sequence = finished ? finale : intro;
+  const [speaker, line] = sequence[state.line];
+  const canAdvance = state.line < sequence.length - 1;
+  const nextLabel = !finished && !canAdvance ? "Открыть баг-трекер" : "Далее";
+  const inSliderBeat = finished && state.line > 0 && state.line < finale.length - 1;
+  return `<section class="view dialogue-view">
+    <h1 class="sr-only" tabindex="-1">${title}</h1>
+    ${sceneStory(finished)}
+    ${clock(finished ? "00:00" : "23:59")}
+    ${inSliderBeat ? `<div class="slider-echo"><span>Новый год</span><meter min="0" max="1" value="1" aria-label="Новый год"></meter></div>` : ""}
+    <div class="dialogue-box ${speaker === "Рита" ? "rita" : "sasha"}">
+      <div class="dialogue-copy">
+        <p class="speaker">${speaker}</p>
+        <p class="line" id="dialogue-line">${line}</p>
+      </div>
+      ${button(nextLabel, "advance-line", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
+function renderMap() {
+  const pins = rooms.map((room, index) => {
+    const isLocked = index > state.unlocked;
+    const isNext = index === state.unlocked;
+    return `<button type="button" class="pin ${isNext ? "pin-current" : ""}" data-room="${index}" style="--x:${room.pin[0]}%;--y:${room.pin[1]}%"
+      ${isLocked ? "disabled" : ""} ${isNext ? 'aria-current="step"' : ""}>
+      <img src="${art}ui/icons/icon-${isLocked || isNext ? "marker" : "pass"}.png" alt="">
+      <span>${room.title}</span>
+    </button>`;
+  }).join("");
+  const pin = rooms[state.position].pin;
+  return `<section class="map-view">
+    <header class="map-header">
+      <h1 tabindex="-1">Карта</h1>
+      <p>${goal}</p>
+    </header>
+    <div class="map-frame">
+      <img class="map-image" src="${art}backgrounds/map-walkable.webp" alt="Четыре комнаты студии, соединённые маршрутом" draggable="false">
+      <div class="map-hare" aria-hidden="true" style="--x:${pin[0]}%;--y:${pin[1]}%"></div>
+      ${pins}
+    </div>
+  </section>`;
+}
+
+function renderRoom() {
+  const room = rooms[state.position];
+  return `<section class="view room-view">
+    ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
+    <div class="room-top">
+      <h1 tabindex="-1">${room.title}</h1>
+      ${button("Карта", "map", { secondary: true })}
+    </div>
+    <div class="room-controls">
+      <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
+      ${button(room.next, "next-room", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
+function renderJournal() {
+  return `<section class="view journal-view">
+    ${sceneStory(true)}
+    ${clock("00:00")}
+    <div class="journal-panel">
+      <h1 tabindex="-1">Журнал</h1>
+      <blockquote>«${order}»</blockquote>
+      <p class="signature">Рита</p>
+      ${button("Далее", "final-dialogue", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
+function renderVictory() {
+  return `<section class="view victory-view">
+    ${square(true)}
+    ${clock("00:00")}
+    <div class="victory-copy">
+      <h1 tabindex="-1">Релиз выпущен</h1>
+      ${button("Начать заново", "restart", { icon: "retry", secondary: true })}
+    </div>
+  </section>`;
+}
+
+const views = {
+  start: renderStart,
+  "intro-preview": () => renderPreview(false),
+  "intro-dialogue": () => renderDialogue(false),
+  map: renderMap,
+  room: renderRoom,
+  "release-preview": () => renderPreview(true),
+  "final-journal": renderJournal,
+  "final-dialogue": () => renderDialogue(true),
+  victory: renderVictory,
+};
+
+function prepareNextScene() {
+  const upcoming = {
+    start: ["backgrounds/square-base.webp", "effects/fx-snow-bug.png", "characters/avatar-hare.png"],
+    "intro-preview": ["story/story-intro.webp"],
+    "intro-dialogue": ["backgrounds/map-walkable.webp", "characters/avatar-map-walk.png"],
+    map: [`backgrounds/${rooms[state.unlocked].art}.webp`],
+    room: state.position === rooms.length - 1
+      ? ["backgrounds/square-base.webp", "effects/fx-snow-calm.png", "effects/fx-garland-on.png",
+        "effects/fx-fireworks.png", "characters/avatar-catch.png"]
+      : [],
+    "release-preview": ["story/story-finale.webp"],
+  };
+  for (const path of upcoming[state.stage] ?? []) {
+    if (preparedImages.has(path)) continue;
+    const image = new Image();
+    image.src = art + path;
+    preparedImages.set(path, image);
+  }
+}
+
+function render() {
+  app.dataset.stage = state.stage;
+  app.innerHTML = views[state.stage]();
+  const dialogueButton = app.querySelector('[data-action="advance-line"]');
+  if (dialogueButton) {
+    dialogueButton.setAttribute("aria-describedby", "dialogue-line");
+    dialogueButton.focus({ preventScroll: true });
+  } else {
+    app.querySelector("h1")?.focus({ preventScroll: true });
+  }
+  prepareNextScene();
+}
+
+function waypointsBetween(from, destination) {
+  const path = [rooms[from].pin];
+  const step = Math.sign(destination - from);
+  for (let i = from; i !== destination; i += step) {
+    const segment = step > 0 ? routeLegs[i] : [...routeLegs[i - 1]].reverse();
+    path.push(...segment.slice(1));
+  }
+  return path;
+}
+
+function walkTo(destination) {
+  if (
+    isWalking || state.stage !== "map" ||
+    destination < 0 || destination > state.unlocked
+  ) return;
+  if (state.position === destination || reducedMotion.matches) {
+    setStage("room", { position: destination });
+    return;
+  }
+
+  const hare = app.querySelector(".map-hare");
+  const frame = app.querySelector(".map-frame");
+  const box = frame.getBoundingClientRect();
+  const path = waypointsBetween(state.position, destination);
+  const legs = path.slice(1).map(([x, y], i) => {
+    const [startX, startY] = path[i];
+    const px = (x - startX) * box.width / 100;
+    const py = (y - startY) * box.height / 100;
+    const direction = Math.abs(px) >= Math.abs(py) ? (px > 0 ? 0 : 1) : (py > 0 ? 2 : 3);
+    return { startX, startY, x, y, direction, length: Math.hypot(px, py) };
+  });
+  const total = legs.reduce((length, leg) => length + leg.length, 0);
+  const speed = 0.21;
+  const start = performance.now();
+
+  frame.setAttribute("aria-busy", "true");
+  frame.querySelectorAll("button").forEach(control => {
+    if (!control.disabled) control.setAttribute("aria-disabled", "true");
+  });
+
+  function arrive() {
+    isWalking = false;
+    setStage("room", { position: destination });
+  }
+
+  function animate(now) {
+    let walked = (now - start) * speed;
+    if (reducedMotion.matches || walked >= total) {
+      arrive();
+      return;
+    }
+    const leg = legs.find(segment => {
+      if (walked < segment.length) return true;
+      walked -= segment.length;
+      return false;
+    });
+    if (!leg) {
+      arrive();
+      return;
+    }
+    const blend = walked / leg.length;
+    const x = leg.startX + (leg.x - leg.startX) * blend;
+    const y = leg.startY + (leg.y - leg.startY) * blend;
+    const gait = Math.floor((now - start) / 110) % 4;
+    hare.style.setProperty("--x", `${x}%`);
+    hare.style.setProperty("--y", `${y}%`);
+    hare.style.backgroundPosition = `${gait * 100 / 3}% ${leg.direction * 100 / 3}%`;
+    requestAnimationFrame(animate);
+  }
+
+  isWalking = true;
+  requestAnimationFrame(animate);
+}
+
+function nextRoom() {
+  if (state.position === rooms.length - 1) {
+    setStage("release-preview");
+    return;
+  }
+  setStage("map", { unlocked: Math.max(state.unlocked, state.position + 1) });
+}
+
+app.addEventListener("click", event => {
+  const control = event.target.closest("button");
+  if (!control || control.disabled || control.getAttribute("aria-disabled") === "true") return;
+  if (control.dataset.room !== undefined) {
+    walkTo(Number(control.dataset.room));
+    return;
+  }
+  switch (control.dataset.action) {
+    case "start":
+      setStage("intro-preview");
+      break;
+    case "intro":
+      setStage("intro-dialogue");
+      break;
+    case "advance-line": {
+      const isIntro = state.stage === "intro-dialogue";
+      const sequence = isIntro ? intro : finale;
+      if (state.line + 1 < sequence.length) {
+        setStage(state.stage, { line: state.line + 1 });
+      } else {
+        setStage(isIntro ? "map" : "victory");
+      }
+      break;
+    }
+    case "map":
+      setStage("map");
+      break;
+    case "next-room":
+      nextRoom();
+      break;
+    case "open-journal":
+      setStage("final-journal");
+      break;
+    case "final-dialogue":
+      setStage("final-dialogue");
+      break;
+    case "restart":
+      if (window.confirm("Начать заново?")) setStage("start", initialState());
+      break;
+  }
+});
+
+render();
