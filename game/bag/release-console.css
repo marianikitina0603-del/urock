@@ -43,6 +43,7 @@ label.console-build {
   width: 18px;
   height: 18px;
   margin: 3px 0 0;
+  color-scheme: light;
   accent-color: #37594a;
 }
 .console-build:has(input:checked) { border-color: #37594a; background: #e6eddb; }
@@ -98,7 +99,10 @@ label.console-build {
   margin: max(23px, env(safe-area-inset-top)) auto max(23px, var(--safe-bottom));
 }
 .victory-hero { display: grid; gap: clamp(12px, 2vw, 23px); justify-items: start; }
-.victory-view .victory-header h1 { font-size: clamp(35px, 6vw, 82px); }
+.victory-view .victory-header h1 {
+  font: 700 clamp(35px, 6vw, 82px)/1 Georgia, "Times New Roman", serif;
+  text-wrap: balance;
+}
 .victory-header p { margin-top: .5rem; font-size: clamp(17px, 2vw, 22px); font-weight: 700; }
 .victory-scene {
   position: relative;
@@ -132,10 +136,12 @@ label.console-build {
 }
 @media (max-width: 650px) {
   .console-builds { grid-template-columns: minmax(0, 1fr); }
+  .console-formula-line { font-size: 16px; }
 }
 @media (max-width: 360px) {
   .room-view.console-room .room-controls { width: calc(100% - 24px); }
   .room-view.console-room #mini-game-slot { padding: 12px; }
   .console-build { padding-inline: .5rem; }
+  .console-formula-line { font-size: 14px; }
   .victory-view .victory-layout { width: calc(100% - 24px); }
 }
