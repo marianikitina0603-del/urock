@@ -139,38 +139,40 @@ button:focus-visible { outline: 3px solid #fff3ad; outline-offset: 3px; }
 .square-view .scene-image, .victory-view .scene-image { object-fit: fill; }
 .square-hare {
   position: absolute;
-  width: 7.2%;
+  width: 12%;
   aspect-ratio: 1;
   left: var(--hare-x, 80%);
   top: var(--hare-y, 75%);
-  transform: translate(-50%, -80%);
+  transform: translate(-50%, -86.5%);
+  transform-origin: 50% 86.5%;
   filter: drop-shadow(0 3px 3px #35333180);
   pointer-events: none;
 }
-.hare-ground { --hare-x: 77%; --hare-y: 81%; }
+.hare-ground { --hare-x: 77%; --hare-y: 81.8%; }
 .hare-launch {
   --hare-x: 88%;
-  --hare-y: 43.5%;
+  --hare-y: 44.3%;
   animation: jump .95s .2s ease-out backwards;
 }
 @keyframes jump {
-  0% { left: 72.5%; top: 80%; rotate: -10deg; }
+  0% { left: 72.5%; top: 80.8%; rotate: -10deg; }
   52% { left: 80%; top: 30%; rotate: 12deg; }
-  100% { left: 88%; top: 43.5%; rotate: 0deg; }
+  100% { left: var(--hare-x); top: var(--hare-y); rotate: 0deg; }
 }
 .caught-flake {
   position: absolute;
   width: 1.1%;
-  left: 75.4%;
-  top: 75%;
+  left: 74.3%;
+  top: 73.1%;
+  translate: -50% -50%;
   opacity: 0;
   animation: melt 2s .35s ease-out;
 }
 @keyframes melt {
-  0% { top: 65%; opacity: 0; }
+  0% { top: 63.2%; opacity: 0; }
   15% { opacity: 1; }
-  78% { top: 74.5%; opacity: 1; scale: 1; }
-  100% { top: 75%; opacity: 0; scale: .35; }
+  78% { top: 72.7%; opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: .35; }
 }
 .scene-controls {
   position: absolute;
