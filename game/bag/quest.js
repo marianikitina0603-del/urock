@@ -28,7 +28,7 @@ const finale = [
   ["Саша", "Уже могу написать два теста."],
 ];
 const stageNames = [
-  "start", "intro-preview", "intro-dialogue", "map", "room",
+  "start", "intro-preview", "intro-dialogue", "map", "room", "bug-report",
   "release-preview", "final-journal", "final-dialogue", "victory",
 ];
 const storageKey = "urock.patch2359.foundation.v1";
@@ -38,7 +38,18 @@ const preparedImages = new Map();
 let isWalking = false;
 
 function initialState() {
-  return { stage: "start", line: 0, unlocked: 0, position: 0 };
+  return { stage: "start", line: 0, unlocked: 0, position: 0, bug: initialBug() };
+}
+
+function initialBug() {
+  return { completed: 0, review: false, attempts: [0, 0] };
+}
+
+function validBug(bug) {
+  return bug && [0, 1, 2].includes(bug.completed) &&
+    typeof bug.review === "boolean" && (bug.completed > 0 || !bug.review) &&
+    Array.isArray(bug.attempts) && bug.attempts.length === 2 &&
+    bug.attempts.every((count, index) => Number.isInteger(count) && count >= Number(index < bug.completed));
 }
 
 function readState() {
@@ -49,7 +60,15 @@ function readState() {
       Number.isInteger(saved.line) && saved.line >= 0 && saved.line < intro.length &&
       Number.isInteger(saved.unlocked) && saved.unlocked >= 0 && saved.unlocked < rooms.length &&
       Number.isInteger(saved.position) && saved.position >= 0 && saved.position <= saved.unlocked
-    ) return saved;
+    ) {
+      const bug = validBug(saved.bug) ? saved.bug : initialBug();
+      const slippedPastTracker = saved.unlocked > 0 || saved.stage === "bug-report" ||
+        ["release-preview", "final-journal", "final-dialogue", "victory"].includes(saved.stage);
+      if (slippedPastTracker && (bug.completed < 2 || bug.review)) {
+        return { ...initialState(), stage: "room", bug };
+      }
+      return { ...saved, bug };
+    }
   } catch {
     // The full route is also available when browser storage is disabled.
   }
@@ -60,12 +79,16 @@ let state = readState();
 
 function setStage(stage, changes = {}) {
   Object.assign(state, { stage, line: 0 }, changes);
+  saveState();
+  render();
+}
+
+function saveState() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
     // Keep progressing in the active tab.
   }
-  render();
 }
 
 function button(label, action, options = {}) {
@@ -169,6 +192,7 @@ function renderMap() {
     <header class="map-header">
       <h1 tabindex="-1">Карта</h1>
       <p>${goal}</p>
+      ${state.bug.completed === 2 && !state.bug.review ? clueJournal("map-journal") : ""}
     </header>
     <div class="map-frame">
       <img class="map-image" src="${art}backgrounds/map-walkable.webp" alt="Четыре комнаты студии, соединённые маршрутом" draggable="false">
@@ -180,7 +204,8 @@ function renderMap() {
 
 function renderRoom() {
   const room = rooms[state.position];
-  return `<section class="view room-view">
+  const isBugTracker = room.id === "bug-tracker";
+  return `<section class="view room-view${isBugTracker ? " has-activity" : ""}">
     ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
     <div class="room-top">
       <h1 tabindex="-1">${room.title}</h1>
@@ -188,7 +213,35 @@ function renderRoom() {
     </div>
     <div class="room-controls">
       <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
-      ${button(room.next, "next-room", { icon: "next" })}
+      ${isBugTracker ? "" : button(room.next, "next-room", { icon: "next" })}
+    </div>
+  </section>`;
+}
+
+function clueJournal(className, open = false) {
+  return `<details class="bug-journal ${className}"${open ? " open" : ""}>
+    <summary>Журнал</summary>
+    <blockquote>«Выкрути…»</blockquote>
+  </details>`;
+}
+
+function renderBugReport() {
+  return `<section class="view dialogue-view">
+    <h1 class="sr-only" tabindex="-1">Баг-трекер</h1>
+    ${sceneStory(false)}
+    ${clock("23:59")}
+    ${clueJournal("report-journal", true)}
+    <div class="bug-profile">
+      <img src="${art}ui/icons/icon-snow.png" alt="">
+      <img src="${art}ui/icons/icon-garland.png" alt="">
+      <span>Общий профиль</span>
+    </div>
+    <div class="dialogue-box sasha">
+      <div class="dialogue-copy">
+        <p class="speaker">Саша</p>
+        <p class="line" id="dialogue-line">Снег и гирлянда получили настройки из одного профиля. Я думал, он только для гирлянд.</p>
+      </div>
+      ${button("Открыть редактор", "open-editor", { icon: "next" })}
     </div>
   </section>`;
 }
@@ -223,6 +276,7 @@ const views = {
   "intro-dialogue": () => renderDialogue(false),
   map: renderMap,
   room: renderRoom,
+  "bug-report": renderBugReport,
   "release-preview": () => renderPreview(true),
   "final-journal": renderJournal,
   "final-dialogue": () => renderDialogue(true),
@@ -239,6 +293,7 @@ function prepareNextScene() {
       ? ["backgrounds/square-base.webp", "effects/fx-snow-calm.png", "effects/fx-garland-on.png",
         "effects/fx-fireworks.png", "characters/avatar-catch.png"]
       : [],
+    "bug-report": ["backgrounds/bg-effects.webp"],
     "release-preview": ["story/story-finale.webp"],
   };
   for (const path of upcoming[state.stage] ?? []) {
@@ -252,7 +307,16 @@ function prepareNextScene() {
 function render() {
   app.dataset.stage = state.stage;
   app.innerHTML = views[state.stage]();
-  const dialogueButton = app.querySelector('[data-action="advance-line"]');
+  if (state.stage === "room" && state.position === 0) {
+    window.PatchBugTracker.mount(document.getElementById("mini-game-slot"), {
+      progress: state.bug,
+      onSave: saveState,
+      onReport: () => setStage("bug-report"),
+      onNext: openEditor,
+      reportSeen: state.unlocked > 0,
+    });
+  }
+  const dialogueButton = app.querySelector('.dialogue-box .button');
   if (dialogueButton) {
     dialogueButton.setAttribute("aria-describedby", "dialogue-line");
     dialogueButton.focus({ preventScroll: true });
@@ -344,6 +408,12 @@ function nextRoom() {
   setStage("map", { unlocked: Math.max(state.unlocked, state.position + 1) });
 }
 
+function openEditor() {
+  if (state.bug.completed === 2 && !state.bug.review) {
+    setStage("map", { unlocked: Math.max(state.unlocked, 1) });
+  }
+}
+
 app.addEventListener("click", event => {
   const control = event.target.closest("button");
   if (!control || control.disabled || control.getAttribute("aria-disabled") === "true") return;
@@ -373,6 +443,9 @@ app.addEventListener("click", event => {
       break;
     case "next-room":
       nextRoom();
+      break;
+    case "open-editor":
+      openEditor();
       break;
     case "open-journal":
       setStage("final-journal");

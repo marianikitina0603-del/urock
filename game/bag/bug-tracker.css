@@ -1,0 +1,132 @@
+.room-view.has-activity {
+  grid-template-rows: auto 1fr;
+  overflow: visible;
+}
+.room-view.has-activity .art-frame { position: fixed; }
+.room-view.has-activity .room-controls {
+  align-self: center;
+  margin-top: 8px;
+  margin-bottom: max(24px, var(--safe-bottom));
+}
+.room-view.has-activity #mini-game-slot {
+  padding: clamp(16px, 3vw, 35px);
+  margin: 0;
+  box-shadow: 0 7px 26px #14211e83;
+  color: #23332d;
+}
+.bug-card { display: grid; gap: .85rem; }
+.bug-heading { display: flex; align-items: center; gap: .75rem; }
+.bug-heading img { flex: 0 0 auto; width: clamp(36px, 6vw, 58px); height: auto; }
+.bug-heading h2, .bug-card > h2 {
+  margin: 0;
+  font: 700 clamp(23px, 3.8vw, 44px)/1.07 Georgia, "Times New Roman", serif;
+}
+.bug-count { color: #39514a; font-size: .85rem; font-weight: 720; }
+.bug-prompt { font-size: clamp(16px, 2vw, 22px); line-height: 1.36; }
+.bug-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 16px;
+  padding: 8px 4px;
+  border-block: 1px solid #94866870;
+  font-size: clamp(15px, 2.8vw, 28px);
+  min-height: 52px;
+}
+.bug-interval { white-space: nowrap; }
+.bug-form { display: grid; gap: .65rem; }
+.bug-scale { min-inline-size: 0; margin: 0; padding: 0 20px; border: 0; }
+.bug-scale legend { padding: 0; margin: 0 auto 4px; font-size: .94rem; font-weight: 720; }
+.bug-track { position: relative; height: 48px; }
+.bug-track::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #577366;
+}
+.bug-tick {
+  position: absolute;
+  inset: 0 auto auto var(--tick);
+  width: 44px;
+  height: 44px;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.bug-tick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.bug-tick span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #547060;
+  border-radius: 50%;
+  background: #fff3da;
+  font-size: 1.12rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bug-tick input:checked + span {
+  background: #37594a;
+  border-color: #37594a;
+  color: #fff9ec;
+}
+.bug-tick input:focus-visible + span { outline: 3px solid #8a4218; outline-offset: 3px; }
+.bug-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem .85rem;
+}
+.bug-selection { font-weight: 650; }
+.bug-form .button:disabled { opacity: .63; cursor: default; filter: none; }
+.bug-feedback { color: #7e341c; font-weight: 670; }
+.bug-feedback:empty { display: none; }
+.bug-answer { display: grid; gap: .4rem; }
+.bug-answer math, .bug-history-copy math { font-size: clamp(17px, 2.2vw, 23px); }
+.bug-success { color: #244b3b; font-weight: 800; }
+.bug-continue { justify-self: end; }
+.bug-history { display: grid; gap: 4px; }
+.bug-history details {
+  border-top: 1px solid #94866870;
+  padding-top: 5px;
+}
+.bug-history summary { font-weight: 650; cursor: pointer; }
+.bug-history-copy { display: grid; gap: .35rem; padding: 6px 0; }
+.bug-journal {
+  color: #24352e;
+  border-radius: 8px;
+  border: 1px solid #9a7a50;
+  background: #f5e8d1;
+  box-shadow: 0 4px 13px #131c185f;
+  min-width: 105px;
+}
+.bug-journal summary { cursor: pointer; padding: 6px 10px; font-weight: 750; }
+.bug-journal summary:focus-visible { outline: 3px solid #8a4218; outline-offset: 3px; }
+.bug-journal blockquote { padding: 0 12px 9px; font-family: Georgia, serif; }
+.map-journal { margin-top: 9px; display: inline-block; text-align: left; }
+.report-journal { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; }
+.bug-profile {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: absolute;
+  top: max(59px, calc(env(safe-area-inset-top) + 43px));
+  right: max(16px, env(safe-area-inset-right));
+  border: 1px solid #9a7a50;
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: #23332d;
+  background: #fae7bd;
+  font-size: .85rem;
+  font-weight: 720;
+}
+.bug-profile img { width: 23px; height: 23px; }
+@media (max-width: 440px) {
+  .bug-formula { column-gap: 9px; }
+  .bug-actions .button { margin-left: auto; }
+}
