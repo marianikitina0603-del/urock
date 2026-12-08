@@ -273,7 +273,15 @@ button:focus-visible { outline: 3px solid #fff3ad; outline-offset: 3px; }
   padding: 16px 12px var(--safe-bottom);
   background: radial-gradient(ellipse at center, #4a5b53, #253330 73%);
 }
-.map-header { width: min(100%, 1170px); text-align: center; }
+.map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  width: min(100%, 1170px);
+}
+.map-actions, .room-top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.map-actions .map-journal { margin-top: 0; align-self: center; }
 .map-header h1 { font: 700 clamp(27px, 4vw, 48px)/1.07 Georgia, serif; }
 .map-header p { margin-top: 5px; font-size: clamp(13px, 1.7vw, 18px); }
 .map-frame {
@@ -405,6 +413,13 @@ button:focus-visible { outline: 3px solid #fff3ad; outline-offset: 3px; }
   .dialogue-box .button { justify-self: end; }
   .button { min-height: 48px; }
   .map-frame { width: min(100%, calc((100svh - 95px) * 1.7778)); }
+}
+@media (max-width: 550px) {
+  .map-header, .room-top { flex-direction: column; align-items: stretch; }
+  .map-header { text-align: center; }
+  .map-actions { justify-content: center; }
+  .room-top-actions { justify-content: flex-end; }
+  .map-actions .button, .room-top-actions .button { min-width: 0; padding-inline: 12px; }
 }
 @media (max-width: 650px) and (orientation: portrait) {
   .dialogue-view, .journal-view { --portrait-scene-top: clamp(72px, 23svh, 225px); }

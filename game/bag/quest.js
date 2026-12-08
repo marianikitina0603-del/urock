@@ -41,7 +41,7 @@ const storageKey = "urock.patch2359.foundation.v1";
 const app = document.getElementById("quest");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const preparedImages = new Map();
-let isWalking = false;
+let walkFrame = null;
 
 function initialState() {
   return {
@@ -266,9 +266,14 @@ function renderMap() {
   const pin = rooms[state.position].pin;
   return `<section class="map-view">
     <header class="map-header">
-      <h1 tabindex="-1">Карта</h1>
-      <p>${goal}</p>
-      ${state.bug.completed === 2 && !state.bug.review ? clueJournal("map-journal") : ""}
+      <div>
+        <h1 tabindex="-1">Карта</h1>
+        <p>${goal}</p>
+      </div>
+      <div class="map-actions">
+        ${state.bug.completed === 2 && !state.bug.review ? clueJournal("map-journal") : ""}
+        ${button("Сбросить прогресс", "restart", { secondary: true })}
+      </div>
     </header>
     <div class="map-frame">
       <img class="map-image" src="${art}backgrounds/map-walkable.webp" alt="Четыре комнаты студии, соединённые маршрутом" draggable="false">
@@ -286,7 +291,10 @@ function renderRoom() {
     ${sceneFrame(sceneImage(art + "backgrounds/" + room.art + ".webp"), room.title)}
     <div class="room-top">
       <h1 tabindex="-1">${room.title}</h1>
-      ${button("Карта", "map", { secondary: true })}
+      <div class="room-top-actions">
+        ${button("Карта", "map", { secondary: true })}
+        ${button("Сбросить прогресс", "restart", { secondary: true })}
+      </div>
     </div>
     <div class="room-controls">
       <div id="mini-game-slot" data-mini-game="${room.id}" hidden></div>
@@ -530,7 +538,7 @@ function waypointsBetween(from, destination) {
 
 function walkTo(destination) {
   if (
-    isWalking || state.stage !== "map" ||
+    walkFrame !== null || state.stage !== "map" ||
     destination < 0 || destination > state.unlocked
   ) return;
   if (state.position === destination || reducedMotion.matches) {
@@ -559,7 +567,7 @@ function walkTo(destination) {
   });
 
   function arrive() {
-    isWalking = false;
+    walkFrame = null;
     setStage("room", { position: destination });
   }
 
@@ -585,11 +593,19 @@ function walkTo(destination) {
     hare.style.setProperty("--x", `${x}%`);
     hare.style.setProperty("--y", `${y}%`);
     hare.style.backgroundPosition = `${gait * 100 / 3}% ${leg.direction * 100 / 3}%`;
-    requestAnimationFrame(animate);
+    walkFrame = requestAnimationFrame(animate);
   }
 
-  isWalking = true;
-  requestAnimationFrame(animate);
+  walkFrame = requestAnimationFrame(animate);
+}
+
+function restartGame() {
+  if (!window.confirm("Сбросить прогресс и начать игру заново? Ответы, попытки и открытые локации будут сброшены.")) return;
+  if (walkFrame !== null) {
+    cancelAnimationFrame(walkFrame);
+    walkFrame = null;
+  }
+  setStage("start", initialState());
 }
 
 function openEditor() {
@@ -664,7 +680,7 @@ app.addEventListener("click", event => {
       setStage("final-dialogue");
       break;
     case "restart":
-      if (window.confirm("Начать заново?")) setStage("start", initialState());
+      restartGame();
       break;
   }
 });
