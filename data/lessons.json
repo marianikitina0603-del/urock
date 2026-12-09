@@ -240,13 +240,5 @@
     "category": "algebra",
     "path": "lessons/grade7/algebra/functions-chapter2-v331.html",
     "label": "7 класс · алгебра · Макарычев · 3/4/5 занятий по 60 минут · v3.3.1 · исправленная версия · ревизия 3"
-  },
-  {
-    "id": "oge-geometry-court",
-    "title": "Суд над геометрией",
-    "section": "oge",
-    "category": "lessons",
-    "label": "9 класс · ОГЭ №15–19 · сюжетный урок · 60 минут (ориентир)",
-    "path": "lessons/oge/lessons/geometry-court.html"
   }
 ]
