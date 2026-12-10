@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c111d">
+  <meta name="description" content="Интерактивная игра для 10 класса. Постройте второй треугольник, выведите формулу медианы и решите задачи в стиле профильного ЕГЭ.">
+  <title>По ту сторону медианы — UROCK</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html"><span aria-hidden="true">◈</span> UROCK <span class="brand-divider">/</span> Игры</a>
+      <nav id="nav" aria-label="Навигация по игре" hidden>
+        <button type="button" class="quiet" data-action="map">Станция</button>
+        <button type="button" class="quiet" data-action="reference">Справочник</button>
+        <button type="button" class="quiet" data-action="results">Итоги</button>
+      </nav>
+    </div>
+  </header>
+  <div class="shell"><p id="storage-warning" class="storage-warning" role="status" hidden></p></div>
+  <main id="app" class="shell"></main>
+  <noscript><p class="shell">Для построений и проверки ответов включите JavaScript в браузере.</p></noscript>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div id="dialog-body"></div>
+  </dialog>
+</body>
+</html>
