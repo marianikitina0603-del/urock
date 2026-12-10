@@ -806,16 +806,14 @@ function onAction(control) {
   }
 }
 
-function captureInput(event) {
-  if (state.screen !== 'task') return;
-  const { name, value, checked, dataset } = event.target;
+function captureInput({ name, value, checked, set }) {
   const entry = entryNow();
   if (!name) return;
   const index = Number(name.split('-')[1]);
   if (['base', 'radius-a', 'radius-d'].includes(name)) entry.drawingInputs[name] = value;
   else if (name === 'written') entry.written = checked;
   else if (complete.includes(entry.status)) return;
-  else if (dataset.set !== undefined) {
+  else if (set !== undefined) {
     const values = entry.answers[index] ?? [];
     entry.answers[index] = checked ? [...new Set([...values, value])] : values.filter(item => item !== value);
   } else if (name.startsWith('answer-')) entry.answers[index] = value;
@@ -852,9 +850,20 @@ document.addEventListener('click', event => {
     });
   }
 });
-app.addEventListener('input', event => {
+app.addEventListener('input', ({ target }) => {
+  if (state.screen !== 'task' || !target.name) return;
+  const entry = entryNow();
+  const { name, value, checked, dataset: { set } } = target;
   withProgress(() => {
-    if (event.target.isConnected) captureInput(event);
+    if (state.screen !== 'task' || (!target.isConnected && entryNow() !== entry)) return;
+    const control = target.isConnected ? target : app.querySelector(`[name="${CSS.escape(name)}"]`);
+    if (!control || control.disabled || control.readOnly) return;
+    captureInput({ name, value, checked, set });
+    if (control !== target) {
+      // Keep input sent while this task's drawing was being redrawn.
+      if (control.type === 'checkbox') control.checked = checked;
+      else control.value = value;
+    }
   });
 });
 app.addEventListener('keydown', event => {
