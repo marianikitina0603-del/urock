@@ -175,7 +175,7 @@ function normalDraw(p, task, options, prime) {
     if (label === 'M') {
       const normal = unit(sub(C, B));
       delta = scale([-normal[1], normal[0]], 19);
-      if (H && H[0] > M[0] && delta[1] < 0) delta = scale(delta, -1);
+      if (task.id === 'M04' || H && H[0] > M[0] && delta[1] < 0) delta = scale(delta, -1);
     }
     if (label === 'H') delta = [8, 16];
     markup += `<circle class="vertex ${label === 'M' ? 'portal-node' : label === 'D' ? 'second-node' : ''}" cx="${point[0]}" cy="${point[1]}" r="${label === 'M' ? 5 : 3.5}"/>`;
@@ -217,8 +217,9 @@ function reverseDraw(p, task, options) {
       text(add(B, [0, B[1] < A[1] ? -12 : 14]), 'B');
   }
   if (build >= 3) {
+    const labelOffset = [0, B[1] < A[1] ? -17 : 17];
     result += equalTicks(A, M, 2) + equalTicks(M, D, 2) +
-      `<circle class="vertex portal-node" cx="${M[0]}" cy="${M[1]}" r="5"/>` + text(add(M, [0, 17]), 'M');
+      `<circle class="vertex portal-node" cx="${M[0]}" cy="${M[1]}" r="5"/>` + text(add(M, labelOffset), 'M');
     if (options.target === 'C') result += line(M, add(M, scale(sub(C, M), 1.13)), 'guide');
   }
   if (build >= 4) {
@@ -268,7 +269,7 @@ export function diagram(task, options) {
       const values = Object.values(shape).map(point => point[axis]);
       return Math.max(...values) - Math.min(...values);
     };
-    const shared = Math.min(...[points, mirror].map(shape => Math.min(166 / span(shape, 0), 206 / span(shape, 1))));
+    const shared = Math.min(...[points, mirror].map(shape => Math.min(162 / span(shape, 0), 194 / span(shape, 1))));
     const left = projection(Object.values(points), 210, 250, 22, shared);
     const right = projection(Object.values(mirror), 210, 250, 22, shared);
     const project = (shape, fn) => Object.fromEntries(Object.entries(shape).map(([key, point]) => [key, fn(point)]));

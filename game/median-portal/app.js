@@ -1,8 +1,9 @@
 import { plan, sectors, tasks, tasksById, tutorial } from './tasks.js';
-import { diagram } from './geometry.js';
+import { diagram } from './geometry.js?v=2';
 import { matches } from './math.js';
 
 const key = 'median-portal:v1';
+const locationKey = `${key}:location`;
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const warning = document.querySelector('#storage-warning');
@@ -32,11 +33,14 @@ const fresh = () => ({ status: 'not_started', answers: {}, proof: [], choices: {
   solutionSeen: false, written: false, build: 0, view: 0, side: 1, target: '', tool: '', auxiliary: '',
   radii: false, drawingInputs: {}, route: '', routeChoices: {}, scan: false, rangeFeedback: false, errors: [] });
 const blank = () => ({ screen: 'intro', tutorial: 0, started: false, lessonSeen: false,
-  current: 'M01', entries: {}, repetitions: {}, teacherReserve: false });
+  current: 'M01', entries: {}, repetitions: {}, teacherReserve: false, resetId: '' });
 const maxBuild = task => task.interactionType === 'reverse' ? 5 : 3;
 let storageReady = true;
+let observedSave;
 let state;
 let feedback = null;
+let dialogOpener;
+let dialogDirty = false;
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -98,33 +102,39 @@ function sanitizeEntry(source, task) {
   return entry;
 }
 
-function restore() {
-  let raw;
+function readSave() {
   try {
-    raw = localStorage.getItem(key);
+    return localStorage.getItem(key);
   } catch {
     storageReady = false;
     showWarning('Хранилище недоступно. Игра продолжится, а после закрытия страницы прогресс сбросится.');
-    return blank();
+    return null;
   }
+}
+
+function applyLocation(destination, source) {
+  if (Number.isInteger(source?.tutorial)) destination.tutorial = Math.max(0, Math.min(tutorial.length - 1, source.tutorial));
+  if (Object.hasOwn(tasksById, source?.current)) destination.current = source.current;
+  if (['intro', 'tutorial', 'map', 'task', 'reserve', 'results'].includes(source?.screen)) destination.screen = source.screen;
+}
+
+function restore(raw) {
   if (raw === null) return blank();
   try {
     const source = JSON.parse(raw);
     if (!isRecord(source) || !isRecord(source.entries)) throw new TypeError('invalid save');
     const result = blank();
+    result.resetId = typeof source.resetId === 'string' ? source.resetId : '';
     result.started = source.started === true;
     result.lessonSeen = source.lessonSeen === true;
     result.teacherReserve = source.teacherReserve === true;
-    if (Number.isInteger(source.tutorial)) result.tutorial = Math.max(0, Math.min(tutorial.length - 1, source.tutorial));
-    if (Object.hasOwn(tasksById, source.current)) result.current = source.current;
-    if (['intro', 'tutorial', 'map', 'task', 'reserve', 'results'].includes(source.screen)) result.screen = source.screen;
+    applyLocation(result, source);
     for (const [id, task] of Object.entries(tasksById)) {
       if (Object.hasOwn(source.entries, id)) result.entries[id] = sanitizeEntry(source.entries[id], task);
       if (isRecord(source.repetitions) && Object.hasOwn(source.repetitions, id) && complete.includes(result.entries[id]?.status)) {
         result.repetitions[id] = sanitizeEntry(source.repetitions[id], task);
       }
     }
-    if (result.screen === 'task' && !canOpen(tasksById[result.current], result)) result.screen = 'map';
     return result;
   } catch {
     showWarning('Сохранение повреждено. Можно начать игру заново.');
@@ -132,14 +142,82 @@ function restore() {
   }
 }
 
+function restoreLocation() {
+  if (state.started) {
+    try {
+      const location = JSON.parse(sessionStorage.getItem(locationKey));
+      if (location?.resetId === state.resetId) applyLocation(state, location);
+    } catch {
+      // The shared save still includes the last screen.
+    }
+  }
+  if (state.screen === 'task' && (!entryNow() || !canOpen(taskNow()))) state.screen = 'map';
+}
+
 function save() {
   if (!storageReady) return;
+  const raw = JSON.stringify(state);
   try {
-    localStorage.setItem(key, JSON.stringify(state));
+    localStorage.setItem(key, raw);
+    observedSave = raw;
   } catch {
     storageReady = false;
     showWarning('Сохранить прогресс в этом браузере сейчас нельзя. Игра продолжится в открытой вкладке.');
+    return;
   }
+  try {
+    const { screen, tutorial, current, resetId } = state;
+    sessionStorage.setItem(locationKey, JSON.stringify({ screen, tutorial, current, resetId }));
+  } catch {
+    // The shared progress has already been saved.
+  }
+}
+
+const sharedFields = ['started', 'lessonSeen', 'teacherReserve', 'entries', 'repetitions'];
+
+function refreshProgress() {
+  if (!storageReady) return;
+  const raw = readSave();
+  if (!storageReady || raw === observedSave) return;
+  observedSave = raw;
+  const latest = restore(raw);
+  if (raw === null || latest.resetId !== state.resetId) {
+    state = latest;
+    feedback = null;
+    dialogDirty = false;
+    if (dialog.open) dialog.close();
+    render(true);
+    return;
+  }
+
+  const sharedChanged = sharedFields.some(name => JSON.stringify(state[name]) !== JSON.stringify(latest[name]));
+  if (!sharedChanged) return;
+  const onTask = state.screen === 'task';
+  const previousEntry = onTask ? JSON.stringify(entryNow()) : null;
+  for (const name of sharedFields) state[name] = latest[name];
+
+  if (onTask && (!entryNow() || !canOpen(taskNow()))) {
+    state.screen = 'map';
+    feedback = null;
+    if (dialog.open) dialog.close();
+    render(true);
+  } else if (onTask && JSON.stringify(entryNow()) !== previousEntry) {
+    feedback = { message: 'Эта задача обновилась в другой вкладке.', kind: 'notice' };
+    if (dialog.open) dialog.close();
+    render();
+  } else if (!onTask) {
+    if (dialog.open) dialogDirty = true;
+    else render();
+  }
+}
+
+function withProgress(action) {
+  const update = () => {
+    refreshProgress();
+    action();
+  };
+  if (storageReady && navigator.locks) navigator.locks.request(key, update);
+  else update();
 }
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -331,12 +409,15 @@ function constructionControls(task, entry) {
   return markup;
 }
 
-function renderField(field, index, entry, locked) {
+function renderField(field, index, entry, locked, useNumberLine) {
   const value = entry.answers[index];
   if (field.type === 'choice') return `<label class="field">${escape(field.label)}${select(`answer-${index}`, field.options, value, locked)}</label>`;
   if (field.type === 'set') {
-    return `<fieldset class="field options"><legend>${escape(field.label)}</legend><div class="pill-grid">
-      ${field.options.map((option, j) => `<label class="pill"><input type="checkbox" name="answer-${index}-${j}" value="${escape(option)}" data-set="${index}"
+    const layout = useNumberLine ? 'number-line' : 'pill-grid';
+    const mark = useNumberLine ? 'number-line-mark' : 'pill';
+    return `<fieldset class="field options"><legend>${escape(field.label)}</legend>
+      <div class="${layout}" ${useNumberLine ? `style="--mark-count: ${field.options.length}"` : ''}>
+      ${field.options.map((option, j) => `<label class="${mark}"><input type="checkbox" name="answer-${index}-${j}" value="${escape(option)}" data-set="${index}"
       ${Array.isArray(value) && value.includes(option) ? 'checked' : ''} ${locked ? 'disabled' : ''}><span>${escape(option)}</span></label>`).join('')}
       </div></fieldset>`;
   }
@@ -403,13 +484,13 @@ function taskScreen() {
         <section class="panel statement"><h2>Задание</h2>${task.statement.map(line => `<p>${escape(line)}</p>`).join('')}</section>
         <section class="instrument"><div class="instrument-head"><h2>${task.diagramSpec.kind === 'scale' ? 'Детектор аномалий' : 'Чертёж'}</h2><span aria-hidden="true">⌖</span></div>
         ${task.diagramSpec.kind === 'scale' ? '' : legend(options.build >= (task.interactionType === 'reverse' ? 5 : 2))}${figure.html}
-        <div class="tools">${constructionControls(task, entry)}${feedback?.inDrawing ? feedbackMarkup(entry) : ''}</div></section>
+        <div class="tools">${feedback?.inDrawing ? feedbackMarkup(entry) : ''}${constructionControls(task, entry)}</div></section>
       </div>
       <section class="panel terminal">
         <h2>${task.id === 'M07' ? 'Вывод формулы' : 'Терминал проверки'}</h2>
         ${scanner(task, entry, locked)}
         ${proofPanel(task, entry, locked, blocked)}
-        ${task.fields.length ? `<div class="field-grid answer-fields">${task.fields.map((field, i) => renderField(field, i, entry, locked)).join('')}</div>` : ''}
+        ${task.fields.length ? `<div class="field-grid answer-fields">${task.fields.map((field, i) => renderField(field, i, entry, locked, task.id === 'M05')).join('')}</div>` : ''}
         ${task.written ? `<label class="written"><input type="checkbox" name="written" ${entry.written ? 'checked' : ''}>
           <span>${task.id === 'M07' ? 'Вывод записан в тетради' : 'Доказательство записано в тетради'}<small>Тетрадь проверяет преподаватель</small></span></label>` : ''}
         ${feedback?.inDrawing ? '' : feedbackMarkup(entry)}
@@ -438,7 +519,11 @@ const skills = [
 function resultsScreen() {
   const groups = complete.map(value => main.filter(task => original(task) === value).length);
   const written = tasks.filter(task => state.entries[task.id]?.written || state.repetitions[task.id]?.written);
-  const logical = tasks.filter(task => task.proofSteps.length && task.proofSteps.length === state.entries[task.id]?.proof.length);
+  const logical = tasks.filter(task => [state.entries[task.id], state.repetitions[task.id]].some(entry => {
+    if (!entry) return false;
+    if (task.id === 'M02') return complete.slice(0, 2).includes(entry.status) && routeCorrect(entry);
+    return task.proofSteps.length > 0 && task.proofSteps.length === entry.proof.length;
+  }));
   const trouble = [...main].reverse().find(task => state.entries[task.id]?.errors.length);
   return `${backMap()}${sectionHead('Журнал станции', 'Итоги маршрута')}
     <div class="stats-grid">${[[`${mainCount()}/10`, 'Основные завершены'], [groups[0], 'Самостоятельно'],
@@ -469,10 +554,17 @@ function resultRows(list) {
     </div>`).join('');
 }
 
+function findAction(dataset) {
+  return [...document.querySelectorAll('[data-action]')].find(item => !item.disabled && !item.closest('[hidden]') &&
+    Object.entries(dataset).every(([key, value]) => item.dataset[key] === value));
+}
+
 function render(focusHeading = false, focusFeedback = false) {
   const focused = document.activeElement;
   const name = focused?.name;
   const active = focused?.dataset?.action && app.contains(focused) ? { ...focused.dataset } : null;
+  const wasInTools = focused?.closest('.tools');
+  const wasInTerminal = focused?.closest('.terminal');
   const keyboardOpen = app.querySelector('.alternatives details')?.open;
   nav.hidden = !state.started || state.screen === 'intro';
   const screens = { intro, tutorial: tutorialScreen, map: mapScreen, task: taskScreen, reserve: reserveScreen, results: resultsScreen };
@@ -486,11 +578,16 @@ function render(focusHeading = false, focusFeedback = false) {
     app.querySelector('h1')?.focus({ preventScroll: true });
   } else if (focusFeedback) {
     app.querySelector('#feedback')?.focus({ preventScroll: true });
-  } else if (active) {
-    [...app.querySelectorAll('[data-action]')].find(item => !item.disabled &&
-      Object.entries(active).every(([key, value]) => item.dataset[key] === value))?.focus({ preventScroll: true });
-  } else if (name) {
-    app.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+    return;
+  } else {
+    const same = active ? findAction(active) : name ? app.querySelector(`[name="${CSS.escape(name)}"]:not(:disabled)`) : null;
+    if (same) {
+      same.focus({ preventScroll: true });
+    } else if (wasInTools || wasInTerminal) {
+      const nextTool = wasInTools && app.querySelector('.tools .primary:not(:disabled), .tools select:not(:disabled)');
+      const nextAnswer = app.querySelector('.terminal input:not(:disabled):not([readonly]), .terminal select:not(:disabled), .terminal button:not(:disabled)');
+      (nextTool || nextAnswer || app.querySelector('h1'))?.focus();
+    }
   }
 }
 
@@ -586,6 +683,7 @@ function placeOnFigure(event) {
 }
 
 function openDialog(title, body) {
+  if (!dialog.open) dialogOpener = { ...document.activeElement?.dataset };
   document.querySelector('#dialog-body').innerHTML = `<h2 id="dialog-title">${title}</h2>${body}
     <div class="actions dialog-close">${button('Закрыть', 'close-dialog')}</div>`;
   if (!dialog.open) dialog.showModal();
@@ -676,7 +774,7 @@ function onAction(control) {
     case 'uncover-hint':
       if (!entryNow().hints.includes(Number(hint))) entryNow().hints.push(Number(hint));
       save();
-      render();
+      dialogDirty = true;
       return openHints();
     case 'review':
       if (complete.includes(entryNow().status)) {
@@ -702,6 +800,7 @@ function onAction(control) {
     case 'confirm-reset':
       dialog.close();
       state = blank();
+      state.resetId = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
       return go('intro');
     case 'close-dialog': return dialog.close();
   }
@@ -726,14 +825,49 @@ function captureInput(event) {
   save();
 }
 
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  const opener = dialogOpener;
+  dialogOpener = null;
+  if (dialogDirty) {
+    dialogDirty = false;
+    render();
+  }
+  const focused = document.activeElement;
+  if (opener?.action && (focused === document.body || dialog.contains(focused))) {
+    (findAction(opener) || app.querySelector('h1'))?.focus({ preventScroll: true });
+  }
+});
+
 document.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
-  if (control && !control.disabled) onAction(control);
-  else placeOnFigure(event);
+  const figure = event.target.closest('#figure.placement');
+  if (control) {
+    withProgress(() => {
+      if (control.isConnected && !control.disabled) onAction(control);
+    });
+  } else if (figure) {
+    withProgress(() => {
+      if (figure.isConnected) placeOnFigure(event);
+    });
+  }
 });
-app.addEventListener('input', captureInput);
+app.addEventListener('input', event => {
+  withProgress(() => {
+    if (event.target.isConnected) captureInput(event);
+  });
+});
 app.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && event.target.matches('input[type="text"]')) checkAnswer();
+  if (event.key === 'Enter' && event.target.matches('input[type="text"]')) {
+    withProgress(() => {
+      if (event.target.isConnected) checkAnswer();
+    });
+  }
 });
-state = restore();
+window.addEventListener('storage', event => {
+  if (event.key === key || event.key === null) refreshProgress();
+});
+observedSave = readSave();
+state = restore(observedSave);
+restoreLocation();
 render();
