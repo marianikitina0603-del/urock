@@ -240,5 +240,13 @@
     "category": "algebra",
     "path": "lessons/grade7/algebra/functions-chapter2-v331.html",
     "label": "7 класс · алгебра · Макарычев · 3/4/5 занятий по 60 минут · v3.3.1 · исправленная версия · ревизия 3"
+  },
+  {
+    "id": "grade8-algebra-reciprocal-function-merzlyak",
+    "title": "Функция y = k/x и её график — § 10 (Мерзляк)",
+    "section": "grade8",
+    "category": "algebra",
+    "path": "lessons/grade8/algebra/reciprocal-function-merzlyak-v331.html",
+    "label": "8 класс · алгебра · Мерзляк · 1/2 занятия по 60 минут · v3.3.1"
   }
 ]
