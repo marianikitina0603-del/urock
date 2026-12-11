@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const { chromium, devices } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const base = process.env.GAME_URL || 'http://localhost:8768/urock/game/find-the-unknown/';
-const ids = '6.10 7.3 8.20 9.10 10.18 11.3 12.6 13.10 14.11 15.7 16.1 18.7';
+const ids = '6.10 7.3 8.31 9.10 10.18 11.3 12.6 13.10 14.11 15.7 16.1 18.7';
 const store = 'urock.find-the-unknown.v1.';
 const progress = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), store + 'session');
 
@@ -93,16 +93,17 @@ async function visitRoom(browser, name, check) {
   assert.equal(Object.keys((await progress(page)).findings).length, 12);
   assert.equal((await progress(page)).objects[distractor.id], true);
 
-  for (const id of ['6.10','7.3','8.20','11.3','13.10','15.7','18.7','9.10']) {
+  for (const id of ['6.10','7.3','8.31','11.3','13.10','15.7','18.7','9.10']) {
     await page.locator('#open-log').click();
     await page.locator('#log-list button').filter({hasText: `· ${id} ·`}).click();
     const copy = page.locator('#task-copy');
     if (id === '6.10') assert((await copy.locator('.mfrac').count()) >= 2);
     if (id === '7.3') assert.equal(await copy.locator('svg').count(), 1);
-    if (['8.20','11.3','13.10','15.7','18.7','9.10'].includes(id)) {
+    if (['8.31','11.3','13.10','15.7','18.7','9.10'].includes(id)) {
       await copy.locator('mjx-container').first().waitFor();
       assert.equal(await copy.locator('[data-mjx-error]').count(), 0);
     }
+    if (id === '8.31') assert.equal(await copy.locator('math mtext').textContent(), 'и');
     if (['11.3','13.10','15.7','18.7'].includes(id)) {
       const figure = copy.locator('img');
       await figure.evaluate(img => img.decode());

@@ -32,6 +32,8 @@ function position(el, box, room) {
 export function createScene({root, toolPanel, location, session, onSave, onTask, onUpdate, onStatus}) {
   const background = new URL('../' + location.background, import.meta.url);
   const atlas = new URL('../' + location.sprites, import.meta.url);
+  const version = new URL(import.meta.url).search;
+  background.search = atlas.search = version;
   root.style.aspectRatio = `${location.width} / ${location.height}`;
   root.style.backgroundImage = `url("${background.href}")`;
   root.classList.toggle('no-motion', !session.config.motion);
@@ -77,9 +79,10 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     const button = node('button', 'object');
     button.dataset.id = prop.id;
     button.dataset.action = prop.action;
+    if (prop.visual) button.dataset.visual = prop.visual;
     button.setAttribute('aria-label', `${prop.label}, ${instructions[prop.action]}`);
     position(button, prop.box, location);
-    button.style.zIndex = prop.z;
+    button.style.setProperty('--object-layer', prop.z);
     button.style.setProperty('--shift-x', prop.shift[0] / prop.box[2] * 100 + '%');
     button.style.setProperty('--shift-y', prop.shift[1] / prop.box[3] * 100 + '%');
 
@@ -89,10 +92,17 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     if (prop.sprite) {
       const [x, y, w, h] = prop.box;
       const art = node('span', 'prop-art');
-      art.style.backgroundImage = `url("${atlas.href}")`;
+      art.style.backgroundImage = `url("${prop.texture === 'background' ? background.href : atlas.href}")`;
       art.style.backgroundSize = `${100 * location.width / w}% ${100 * location.height / h}%`;
       art.style.backgroundPosition = `${100 * x / (location.width - w)}% ${100 * y / (location.height - h)}%`;
-      button.append(art);
+      if (prop.clip) {
+        const surface = node('span', 'prop-surface');
+        surface.style.clipPath = prop.clip;
+        surface.append(art);
+        button.append(surface);
+      } else {
+        button.append(art);
+      }
     }
     const cache = location.caches.find(item => item.object === prop.id);
     button.addEventListener('click', event => {
@@ -129,7 +139,9 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
       onStatus(`Найдено: ${cache.carrier.toLowerCase()}. Откройте находку или продолжите поиск.`);
     } else if (session.config.empty) {
       session.findings[cache.id] = {result: 'empty'};
-      onStatus('Тайник осмотрен.');
+      const options = location.emptyNotes;
+      const note = options[(Number(cache.id.slice(-2)) - 1) % options.length];
+      onStatus(session.config.jokes && note ? note : 'Тайник осмотрен.');
     }
   }
 
@@ -151,25 +163,16 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
   }
 
   function addMarker(cache, prop, found) {
+    if (found.result === 'empty') return;
     const [x, y, w, h] = prop.box;
-    const p = [x + w * .5, y + h * .62];
-    if (found.result === 'empty') {
-      if (!session.config.jokes) return;
-      const options = location.emptyNotes;
-      const note = options[(Number(cache.id.slice(-2)) - 1) % options.length];
-      const mark = node('span', 'empty-note', note);
-      if (prop.action === 'uv') { mark.classList.add('is-uv'); mark.hidden = true; }
-      mark.style.left = 100 * p[0] / location.width + '%';
-      mark.style.top = 100 * p[1] / location.height + '%';
-      root.append(mark);
-      carriers.set(cache.id, mark);
-      return;
-    }
-    const mark = node('button', 'carrier', found.result === 'solved' ? '✓' : '≡');
+    const p = cache.anchor || [x + w * .5, y + h * .62];
+    const mark = node('button', 'carrier');
     mark.style.left = 100 * p[0] / location.width + '%';
     mark.style.top = 100 * p[1] / location.height + '%';
     mark.setAttribute('aria-label', 'Открыть находку: ' + cache.carrier.toLowerCase());
+    mark.title = cache.carrier;
     mark.dataset.cache = cache.id;
+    mark.dataset.paper = cache.paper || 'slip';
     if (prop.action === 'uv') mark.classList.add('is-uv');
     if (found.result === 'solved') mark.classList.add('solved');
     mark.addEventListener('click', () => onTask(cache.id), {signal});
@@ -191,7 +194,6 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
       if (current) {
         if (found.result === 'solved') {
           current.classList.add('solved');
-          current.textContent = '✓';
         }
       } else addMarker(cache, location.objects.find(prop => prop.id === cache.object), found);
     }
@@ -242,7 +244,9 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     if (!art) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
-    art.style.transform = `translate(${dx * .56}px,${dy * .56}px)`;
+    const distance = drag.prop.clip ? 10 : 52;
+    const preview = value => Math.max(-distance, Math.min(distance, value * .56));
+    art.style.transform = `translate(${preview(dx)}px,${preview(dy)}px)`;
   }, {signal});
   root.addEventListener('pointerdown', aim, {signal});
   root.addEventListener('pointerleave', () => {

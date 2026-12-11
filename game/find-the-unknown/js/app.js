@@ -1,7 +1,7 @@
 import { accepts, answerHint } from './answers.js';
-import { customBank, download, loadMathOGE, modes, taskMarkup, verifyFigures } from './bank.js';
+import { customBank, download, loadMathOGE, modes, taskMarkup, verifyFigures } from './bank.js?v=2';
 import { createSession, historyRows, readStore, selectTasks, updateHistory, writeStore } from './session.js';
-import { createScene } from './scene.js';
+import { createScene } from './scene.js?v=2';
 
 const $ = id => document.getElementById(id);
 const form = $('config');
@@ -10,7 +10,7 @@ const numeric = name => Number(field(name).value);
 const check = name => field(name).checked;
 const locationFiles = {study: 'study.json', kitchen: 'kitchen.json'};
 const readLocation = async id => {
-  const response = await fetch(new URL('../locations/' + locationFiles[id], import.meta.url));
+  const response = await fetch(new URL('../locations/' + locationFiles[id] + '?v=2', import.meta.url));
   if (!response.ok) throw new Error('Комната пока недоступна.');
   return response.json();
 };

@@ -20,27 +20,30 @@
       ],
       "z": 2,
       "shift": [
-        194,
-        34
+        139,
+        8
       ],
-      "sprite": true
+      "sprite": true,
+      "visual": "chair"
     },
     {
       "id": "rug",
       "label": "Угол ковра",
       "action": "fold",
       "box": [
-        251,
-        522,
-        68,
-        59
+        316,
+        542,
+        80,
+        54
       ],
       "z": 3,
       "shift": [
         -18,
         -45
       ],
-      "appearance": "rug",
+      "sprite": true,
+      "visual": "rug",
+      "texture": "background",
       "after": "chair"
     },
     {
@@ -116,10 +119,10 @@
       "label": "Картина",
       "action": "remove",
       "box": [
-        578,
-        12,
-        300,
-        187
+        571,
+        7,
+        309,
+        197
       ],
       "z": 8,
       "shift": [
@@ -133,15 +136,15 @@
       "label": "Ряд книг",
       "action": "move",
       "box": [
-        310,
-        186,
-        87,
-        66
+        321,
+        182,
+        76,
+        73
       ],
       "z": 9,
       "shift": [
-        24,
-        1
+        15,
+        0
       ],
       "sprite": true
     },
@@ -287,17 +290,19 @@
       "label": "Штора",
       "action": "move",
       "box": [
-        92,
+        87,
         0,
-        66,
-        266
+        75,
+        291
       ],
       "z": 18,
       "shift": [
         -22,
         0
       ],
-      "sprite": true
+      "sprite": true,
+      "visual": "curtain",
+      "clip": "polygon(2% 0, 92% 0, 92% 46%, 88% 56%, 70% 66%, 90% 89%, 92% 100%, 55% 97%, 48% 85%, 57% 70%, 33% 58%, 18% 44%)"
     },
     {
       "id": "pen",
@@ -355,17 +360,18 @@
       "label": "Глобус",
       "action": "rotate",
       "box": [
-        761,
-        163,
-        91,
-        111
+        764,
+        172,
+        75,
+        74
       ],
       "z": 22,
       "shift": [
         0,
         0
       ],
-      "sprite": true
+      "sprite": true,
+      "clip": "ellipse(48% 49% at 50% 50%)"
     }
   ],
   "caches": [
@@ -375,7 +381,12 @@
       "after": "chair",
       "carrier": "Сложенная записка",
       "region": "На полу перед столом",
-      "difficulty": 3
+      "difficulty": 3,
+      "anchor": [
+        349,
+        580
+      ],
+      "paper": "envelope"
     },
     {
       "id": "S02",
@@ -383,7 +394,12 @@
       "after": null,
       "carrier": "Скрытая надпись",
       "region": "На письменном столе",
-      "difficulty": 2
+      "difficulty": 2,
+      "anchor": [
+        465,
+        323
+      ],
+      "paper": "slip"
     },
     {
       "id": "S03",
@@ -391,7 +407,12 @@
       "after": null,
       "carrier": "Карточка",
       "region": "Под столешницей",
-      "difficulty": 1
+      "difficulty": 1,
+      "anchor": [
+        460,
+        395
+      ],
+      "paper": "envelope"
     },
     {
       "id": "S04",
@@ -399,7 +420,12 @@
       "after": "lower",
       "carrier": "Лист из папки",
       "region": "В правой тумбе",
-      "difficulty": 3
+      "difficulty": 3,
+      "anchor": [
+        688,
+        448
+      ],
+      "paper": "envelope"
     },
     {
       "id": "S05",
@@ -407,7 +433,12 @@
       "after": null,
       "carrier": "Записка за рамой",
       "region": "На правой стене",
-      "difficulty": 1
+      "difficulty": 1,
+      "anchor": [
+        698,
+        146
+      ],
+      "paper": "envelope"
     },
     {
       "id": "S06",
@@ -415,7 +446,12 @@
       "after": null,
       "carrier": "Лист рукописи",
       "region": "В левой части кабинета",
-      "difficulty": 2
+      "difficulty": 2,
+      "anchor": [
+        337,
+        235
+      ],
+      "paper": "page"
     },
     {
       "id": "S07",
@@ -423,7 +459,12 @@
       "after": null,
       "carrier": "Запись на основании",
       "region": "На письменном столе",
-      "difficulty": 2
+      "difficulty": 2,
+      "anchor": [
+        516,
+        281
+      ],
+      "paper": "tag"
     },
     {
       "id": "S08",
@@ -431,7 +472,12 @@
       "after": null,
       "carrier": "Круглая карточка",
       "region": "В правой части стола",
-      "difficulty": 1
+      "difficulty": 1,
+      "anchor": [
+        576,
+        305
+      ],
+      "paper": "tag"
     },
     {
       "id": "S09",
@@ -439,7 +485,12 @@
       "after": null,
       "carrier": "Прикреплённая записка",
       "region": "Под письменным столом",
-      "difficulty": 3
+      "difficulty": 3,
+      "anchor": [
+        569,
+        433
+      ],
+      "paper": "slip"
     },
     {
       "id": "S10",
@@ -447,7 +498,12 @@
       "after": null,
       "carrier": "Свёрнутый лист",
       "region": "На краю стола",
-      "difficulty": 1
+      "difficulty": 1,
+      "anchor": [
+        718,
+        326
+      ],
+      "paper": "envelope"
     },
     {
       "id": "S11",
@@ -455,7 +511,12 @@
       "after": null,
       "carrier": "Запись на обороте",
       "region": "На письменном столе",
-      "difficulty": 2
+      "difficulty": 2,
+      "anchor": [
+        632,
+        274
+      ],
+      "paper": "page"
     },
     {
       "id": "S12",
@@ -463,7 +524,12 @@
       "after": "book",
       "carrier": "Страница книги",
       "region": "В левой части стола",
-      "difficulty": 3
+      "difficulty": 3,
+      "anchor": [
+        264,
+        324
+      ],
+      "paper": "page"
     }
   ],
   "emptyNotes": [

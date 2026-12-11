@@ -104,7 +104,12 @@ function resourceURL(value, task) {
 export function taskMarkup(task) {
   const template = document.createElement('template');
   // Protect operators immediately followed by letters inside TeX.
-  template.innerHTML = task.text.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, formula => formula.replaceAll('<', '&lt;'));
+  template.innerHTML = task.text.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, formula => {
+    const spaced = task.origin === 'MathOGE'
+      ? formula.replace(/([\d}])\s+и\s+(?=[a-z]\s*=)/gi, '$1\\;\\text{и}\\;')
+      : formula;
+    return spaced.replaceAll('<', '&lt;');
+  });
   for (const node of template.content.querySelectorAll('*')) {
     if (blocked.has(node.tagName.toUpperCase())) {
       node.remove();
