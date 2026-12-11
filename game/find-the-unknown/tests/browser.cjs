@@ -66,10 +66,23 @@ async function interact(page, prop, {drag = false, touch = false} = {}) {
 }
 
 async function visitRoom(browser, name, check) {
-  const {page, errors} = await browserPage(browser);
+  const {page, errors} = await browserPage(browser, {viewport: {width: 1920, height: 900}});
   const room = JSON.parse(await fs.readFile(path.join(__dirname, '../locations', name + '.json')));
   await setup(page, {location: name, check, ids, seed: 'all-caches'});
   await start(page);
+  const layout = await page.locator('#viewport').evaluate(viewport => {
+    const scene = viewport.querySelector('#scene').getBoundingClientRect();
+    return {
+      width: scene.width,
+      height: scene.height,
+      availableWidth: viewport.clientWidth,
+      canScrollDown: viewport.scrollHeight > viewport.clientHeight,
+      canScrollSideways: viewport.scrollWidth > viewport.clientWidth
+    };
+  });
+  assert(Math.abs(layout.width - layout.availableWidth) <= 1, 'Room fills the viewport width');
+  assert(Math.abs(layout.width / layout.height - room.width / room.height) < .001, 'Room keeps its proportions');
+  assert(layout.canScrollDown && !layout.canScrollSideways, 'Wide layout scrolls vertically');
   assert.equal((await progress(page)).sourceRevision.length, 40);
   const properties = new Map(room.objects.map(prop => [prop.id, prop]));
   const state = await progress(page);

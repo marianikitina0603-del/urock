@@ -79,8 +79,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold) }
 .tool-mark { display: inline-block; width: 1.35em; color: var(--gold); font-size: 1.14em; vertical-align: middle }
 .scene-instruction { min-height: 1.35em; margin: 8px 0; font-size: .86rem; color: var(--muted) }
 .scene-viewport { max-height: min(74vh, 930px); overflow: auto; border: 1px solid #a48a56; border-radius: 10px; background: #101711; box-shadow: 0 15px 48px #070d0980; scrollbar-color: #a38c64 #242519 }
-.scene { width: 100%; max-width: min(1170px, 110vh); position: relative; margin-inline: auto; isolation: isolate; overflow: clip; background: center/100% 100% no-repeat; container-type: inline-size; user-select: none }
-.scene-viewport.zoom .scene { width: max(145%, 900px); max-width: none }
+.scene { width: 100%; position: relative; isolation: isolate; overflow: clip; background: center/100% 100% no-repeat; container-type: inline-size; user-select: none }
+.scene-viewport.zoom .scene { width: max(145%, 900px) }
 .scene .object, .scene .carrier { position: absolute; border: 0; padding: 0; background: transparent; color: inherit; appearance: none }
 .object { z-index: var(--object-layer); touch-action: none; -webkit-tap-highlight-color: transparent; min-width: 0; min-height: 0; }
 .prop-art, .interior, .reverse, .added-art { position: absolute; inset: 0; pointer-events: none; transition: transform .33s ease, opacity .25s ease; border-radius: inherit }
