@@ -47,6 +47,7 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
   let hintState = {id: null, level: 0};
   const items = new Map();
   const carriers = new Map();
+  const jokes = new Map();
   const bindings = new AbortController();
   const {signal} = bindings;
 
@@ -123,7 +124,7 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     }, {signal});
     if (animatable.has(prop.action)) {
       button.addEventListener('pointerdown', event => {
-        if (activeTool !== 'hand' || session.objects[prop.id] || event.button > 0) return;
+        if (event.pointerType === 'touch' || activeTool !== 'hand' || session.objects[prop.id] || event.button > 0) return;
         drag = {target: button, id: event.pointerId, x: event.clientX, y: event.clientY, prop, cache};
         button.setPointerCapture(event.pointerId);
       }, {signal});
@@ -138,11 +139,9 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     if (session.placements[cache.id]) {
       session.findings[cache.id] = {result: 'found', time: new Date().toISOString()};
       onStatus(`Найдено: ${cache.carrier.toLowerCase()}. Откройте находку или продолжите поиск.`);
-    } else if (session.config.empty) {
+    } else {
       session.findings[cache.id] = {result: 'empty'};
-      const options = location.emptyNotes;
-      const note = options[(Number(cache.id.slice(-2)) - 1) % options.length];
-      onStatus(session.config.jokes && note ? note : 'Тайник осмотрен.');
+      if (session.config.empty) onStatus('Тайник осмотрен.');
     }
   }
 
@@ -182,6 +181,38 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     carriers.set(cache.id, mark);
   }
 
+  function addJoke(cache, prop) {
+    if (!session.config.empty || !session.config.jokes || !location.emptyNotes?.length) return;
+    const text = location.emptyNotes[(Number(cache.id.slice(-2)) - 1) % location.emptyNotes.length];
+    if (!text) return;
+    const [x, y, w, h] = prop.box;
+    const [px, py] = cache.anchor || [x + w * .5, y + h * .62];
+    const marker = node('button', 'carrier joke-marker');
+    marker.dataset.note = cache.id;
+    marker.dataset.paper = 'slip';
+    marker.style.left = 100 * px / location.width + '%';
+    marker.style.top = 100 * py / location.height + '%';
+    marker.setAttribute('aria-label', 'Открыть шуточную записку');
+    marker.setAttribute('aria-expanded', 'false');
+    const note = node('p', 'scene-note', text);
+    note.id = 'note-' + cache.id;
+    note.hidden = true;
+    note.style.left = Math.max(25, Math.min(75, 100 * px / location.width)) + '%';
+    note.style.top = Math.max(12, Math.min(88, 100 * py / location.height - 8)) + '%';
+    marker.setAttribute('aria-controls', note.id);
+    marker.addEventListener('click', () => {
+      const show = note.hidden;
+      for (const [otherMarker, otherNote] of jokes.values()) {
+        otherMarker.setAttribute('aria-expanded', 'false');
+        otherNote.hidden = true;
+      }
+      note.hidden = !show;
+      marker.setAttribute('aria-expanded', String(show));
+    }, {signal});
+    root.append(marker, note);
+    jokes.set(cache.id, [marker, note]);
+  }
+
   function render() {
     for (const prop of location.objects) {
       const button = items.get(prop.id);
@@ -191,6 +222,10 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     for (const cache of location.caches) {
       const found = session.findings[cache.id];
       if (!found) continue;
+      if (found.result === 'empty') {
+        if (!jokes.has(cache.id)) addJoke(cache, location.objects.find(prop => prop.id === cache.object));
+        continue;
+      }
       const current = carriers.get(cache.id);
       if (current) {
         if (found.result === 'solved') {
@@ -257,6 +292,11 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     for (const marker of carriers.values()) if (marker.classList.contains('is-uv')) marker.hidden = true;
   }, {signal});
   for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, event => {
+    if (type === 'pointercancel') {
+      clearTimeout(hoverTimer);
+      lastHover = null;
+      effect.hidden = true;
+    }
     if (!drag || drag.id !== event.pointerId) return;
     const {target, x, y, prop, cache} = drag;
     drag = null;
@@ -268,8 +308,10 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     }
   }, {signal});
 
+  const nextHidden = () => location.caches.find(entry => session.placements[entry.id] && !session.findings[entry.id]);
+
   function hint() {
-    const cache = location.caches.find(entry => session.placements[entry.id] && !session.findings[entry.id]);
+    const cache = nextHidden();
     if (!cache) { onStatus('Все карточки уже найдены. Откройте журнал, чтобы вернуться к ним.'); return; }
     if (hintState.id !== cache.id) hintState = {id: cache.id, level: 0};
     const level = Math.min(3, ++hintState.level);
@@ -289,7 +331,23 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     onSave();
   }
 
+  function openNext() {
+    if (session.ended) return;
+    const cache = nextHidden();
+    if (!cache) { onStatus('Все карточки уже найдены.'); return; }
+    if (cache.after && !session.objects[cache.after]) {
+      const before = location.objects.find(item => item.id === cache.after);
+      operate(before, location.caches.find(entry => entry.object === cache.after));
+    }
+    operate(location.objects.find(item => item.id === cache.object), cache);
+    if (session.findings[cache.id]) {
+      session.teacherOpened = (session.teacherOpened || 0) + 1;
+      onSave();
+      onTask(cache.id);
+    }
+  }
+
   setTool('hand');
   render();
-  return {hint, render, destroy() { clearTimeout(hoverTimer); bindings.abort(); }};
+  return {hint, render, openNext, destroy() { clearTimeout(hoverTimer); bindings.abort(); }};
 }

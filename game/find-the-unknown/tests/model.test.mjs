@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { accepts } from '../js/answers.js';
+import { customBank } from '../js/bank.js';
 import { placeTasks, selectTasks } from '../js/session.js';
 
 const bankURL = new URL('../bank/', import.meta.url);
@@ -45,6 +46,27 @@ test('Accept exact decimals or fractions and preserve requested answer types', (
 });
 
 const config = {mode: 'mixed', numbers, levels: [4, 5], count: 8, seed: 'acceptance', search: 'medium', avoid: false};
+
+test('Automatic rounds require checked MathOGE answers unless the teacher opts in', () => {
+  const task = {...tasks.find(task => task.id === '11.5.1'), revision: source.revision};
+  task.meta = {...task.meta, status: 'inherited', level: 4};
+  assert.equal(selectTasks([task], config, []).chosen.length, 0);
+  assert.deepEqual(selectTasks([task], {...config, allowUnverified: true}, []).chosen, [task]);
+});
+
+test('A custom bank keeps metadata and matches figures when identifying duplicates', () => {
+  const base = {id: 'area-a', class: 6, subject: 'Геометрия', source: 'Сборник', solution: 'По формуле площади.',
+    text: 'Найдите площадь фигуры на рисунке.', answer: '4', answerType: 'number', difficulty: {level: 4},
+    assets: ['https://example.test/a.png']};
+  const {tasks, numbers} = customBank({tasks: [base, {...base, id: 'area-b', assets: ['https://example.test/b.png']},
+    {...base, id: 'area-a-copy'}]});
+  assert.deepEqual(numbers, [null]);
+  assert.equal(tasks[0].solution, base.solution);
+  assert.equal(tasks[0].subject, base.subject);
+  assert.equal(tasks[0].source, base.source);
+  assert.equal(tasks[0].class, base.class);
+  assert.equal(selectTasks(tasks, {...config, numbers}, []).chosen.length, 2);
+});
 
 test('Seeded rounds respect floors, mode, topic diversity and family exclusions', () => {
   const round = selectTasks(tasks, config, []).chosen;

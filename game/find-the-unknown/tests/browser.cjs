@@ -7,19 +7,15 @@ const base = process.env.GAME_URL || 'http://localhost:8768/urock/game/find-the-
 const ids = '6.10 7.3 8.31 9.10 10.18 11.3 12.6 13.10 14.11 15.7 16.1 18.7';
 const store = 'urock.find-the-unknown.v1.';
 const progress = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), store + 'session');
+const storedObject = (page, id) => page.waitForFunction(([key, object]) =>
+  JSON.parse(localStorage.getItem(key)).objects[object], [store + 'session', id]);
 
 async function browserPage(browser, device = {}) {
   const page = await browser.newPage({viewport: {width: 1350, height: 980}, ...device});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  if (process.env.MATHOGE_CHECKOUT) {
-    await page.route('https://marianikitina0603-del.github.io/mathoge/**', route => {
-      const file = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/mathoge\//, '');
-      return route.fulfill({path: path.join(process.env.MATHOGE_CHECKOUT, file)});
-    });
-  }
-  if (process.env.MATHJAX_FILE) await page.route('https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js',
-    route => route.fulfill({path: process.env.MATHJAX_FILE, contentType: 'text/javascript'}));
+  await page.route('https://marianikitina0603-del.github.io/mathoge/**', route => route.abort());
+  await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
   await page.goto(base);
   return {page, errors};
 }
@@ -123,6 +119,7 @@ async function visitRoom(browser, name, check) {
   const extras = room.objects.filter(prop => !room.caches.some(cache => [cache.object, cache.after].includes(prop.id)));
   for (const prop of extras) {
     await interact(page, prop);
+    await storedObject(page, prop.id);
     assert.equal((await progress(page)).objects[prop.id], true);
   }
   const distractor = extras[0];
@@ -144,9 +141,15 @@ async function visitRoom(browser, name, check) {
     }
     if (id === '8.31') assert.equal(await copy.locator('math mtext').textContent(), 'и');
     if (['11.3','13.10','15.7','18.7'].includes(id)) {
-      const figure = copy.locator('img');
+      const figure = copy.locator('img[src^="data:"]');
       await figure.evaluate(img => img.decode());
-      assert((await figure.getAttribute('src')).startsWith('https://marianikitina0603-del.github.io/mathoge/assets/'));
+      const src = await figure.getAttribute('src');
+      assert.match(src, /^data:image\/(svg\+xml|png);base64,/);
+      if (process.env.MATHOGE_CHECKOUT) {
+        const originalPath = await figure.getAttribute('data-mathoge-path');
+        const original = await fs.readFile(path.join(process.env.MATHOGE_CHECKOUT, originalPath));
+        assert.deepEqual(Buffer.from(src.split(',')[1], 'base64'), original);
+      }
     }
     if (id === '9.10') {
       await page.locator('#answer').fill('999');
@@ -165,6 +168,7 @@ async function visitRoom(browser, name, check) {
   }
   await page.locator('#open-report').click();
   await page.locator('#confirm-end').click();
+  await page.locator('#export-json').waitFor();
   const finished = await progress(page);
   assert(finished.ended);
   const [cacheId] = Object.entries(finished.placements).find(([,task]) => task.id === '9.10');
@@ -197,15 +201,19 @@ async function round(browser, seed, settings = {}) {
   const session = await progress(page);
   assert.equal(Object.keys(session.placements).length, 8);
   assert(Object.values(session.placements).every(task => task.meta.level >= 4));
+  assert(Object.values(session.placements).every(task => task.meta.status === 'checked'));
   assert.equal(new Set(Object.values(session.placements).map(task => task.number)).size, 8);
   for (let i=0;i<3;i++) await page.locator('#hint').click();
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).hints === 3, store + 'session');
   assert.equal((await progress(page)).hints, 3);
   await page.locator('.object.is-hinted').waitFor();
   if (settings.device) {
     await page.locator('#zoom').tap();
     assert.equal(await page.locator('#zoom').getAttribute('aria-pressed'), 'true');
+    await swipeFromObject(page);
     const before = (await progress(page)).placements;
     await interact(page, {id: 'upper', action: 'slide'}, {touch: true});
+    await storedObject(page, 'upper');
     assert.equal((await progress(page)).objects.upper, true);
     assert.deepEqual((await progress(page)).placements, before);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -214,8 +222,15 @@ async function round(browser, seed, settings = {}) {
   const empty = room.caches.find(cache => !session.placements[cache.id]);
   if (empty.after) await interact(page, room.objects.find(prop => prop.id === empty.after), {touch: Boolean(settings.device)});
   await interact(page, room.objects.find(prop => prop.id === empty.object), {touch: Boolean(settings.device)});
+  await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key)).findings[id], [store + 'session', empty.id]);
   assert.equal((await progress(page)).findings[empty.id].result, 'empty');
   assert.equal(await page.locator('#task').isVisible(), false);
+  if (!settings.device) {
+    const note = page.locator('#note-' + empty.id);
+    assert(!await note.isVisible());
+    await page.locator(`[data-note=${empty.id}]`).click();
+    assert(await note.isVisible());
+  }
   assert.deepEqual(errors, []);
   await page.close();
   return Object.fromEntries(Object.entries(session.placements).map(([k,t]) => [k,t.id]));
@@ -225,25 +240,109 @@ async function customRound(browser) {
   const {page, errors} = await browserPage(browser);
   await setup(page, {check:'teacher', seed:'custom-1'});
   await page.locator('[name=bank]').selectOption('custom');
-  await page.locator('[name=count]').fill('1');
+  await page.locator('[name=count]').fill('2');
+  await page.locator('[name=empty]').uncheck();
+  await page.route('https://example.test/figures/*.svg', route => route.fulfill({
+    contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5"/></svg>'
+  }));
+  const task = {id:'test.1',class:6,subject:'Математика',topic:'Тест',source:'Сборник преподавателя',solution:'Решение преподавателя.',
+    text:'Найдите площади фигур на рисунке.',answer:'2;3',answerType:'multiple',difficulty:{level:4},assets:['https://example.test/figures/a.svg']};
   await page.locator('#custom-bank').setInputFiles({name:'bank.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify({
-    name:'Проверка', tasks: [{id:'test.1',number:1,topic:'Тест',text:'Проверка формата',answer:'2;3',
-      answerType:'multiple',difficulty:{level:4}}]
+    name:'Проверка', tasks: [task,{...task,id:'test.2',answer:'4;6',assets:['https://example.test/figures/b.svg']}]
   }))});
   await page.waitForFunction(() => document.getElementById('bank-status').textContent.includes('Загружен'));
   await start(page);
   const s = await progress(page);
+  assert.equal(Object.keys(s.placements).length, 2);
+  assert(Object.values(s.placements).every(task => task.number === null && task.class === 6 && task.source === 'Сборник преподавателя'));
   const room = JSON.parse(await fs.readFile(path.join(__dirname,'../locations/study.json')));
-  const cache = room.caches.find(c => s.placements[c.id]);
-  if (cache.after) await interact(page, room.objects.find(prop => prop.id === cache.after));
-  await interact(page, room.objects.find(prop => prop.id === cache.object));
-  await page.locator('#open-log').click();
-  await page.locator('#log-list button').click();
+  const vacant = room.caches.find(cache => !s.placements[cache.id] && !cache.after);
+  await page.locator(`.object[data-id=${vacant.object}]`).press('Enter');
+  await page.locator('#teacher-search summary').click();
+  await page.locator('#teacher-open-cache').click();
+  await page.locator('#task').waitFor();
   await page.locator('#answer').fill('2;3');
   await page.locator('#check-answer').click();
-  await page.locator('#teacher-correct').click();
-  assert.match(await page.locator('#answer-status').innerText(), /Верно/);
+  await page.locator('[data-close=task]').last().click();
+  await page.locator('#open-report').click();
+  await page.locator('#confirm-end').click();
+  await page.getByText('Ответ ученика — 2;3').waitFor();
+  assert.match(await page.locator('#report-body').innerText(), /Тайников осмотрено: 2/);
+  assert.match(await page.locator('#report-body').innerText(), /Открыто преподавателем: 1/);
+  assert(await page.locator('#next-session').isDisabled());
+  await page.reload();
+  await page.locator('#resume').click();
+  await page.getByText('Открыть условие и ключ').click();
+  await page.getByText('Решение преподавателя.').waitFor();
+  await page.locator('#report-body').getByRole('button', {name:'Засчитать ответ'}).click();
+  await page.waitForFunction(() => document.getElementById('report-body').textContent.includes('Решено: 1'));
+  assert(await page.locator('#next-session').isEnabled());
+  const history = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), store + 'history');
+  assert(history.some(row => row.sessionId === s.id && row.result === 'solved'));
   assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function swipeFromObject(page) {
+  const point = await page.evaluate(() => {
+    const viewport = document.getElementById('viewport');
+    viewport.scrollLeft = 0;
+    const bounds = viewport.getBoundingClientRect();
+    const x = innerWidth - 45;
+    for (let y = Math.max(12, Math.ceil(bounds.top) + 12); y < Math.min(innerHeight, bounds.bottom) - 12; y += 5) {
+      if (document.elementFromPoint(x, y)?.closest('.object')) return {x, y};
+    }
+  });
+  assert(point);
+  const connection = await page.context().newCDPSession(page);
+  await connection.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[point]});
+  for (let step = 1; step <= 10; step++) {
+    await connection.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:point.x - 20 * step, y:point.y}]});
+  }
+  await connection.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  await page.waitForFunction(() => document.getElementById('viewport').scrollLeft > 50);
+  await connection.detach();
+}
+
+async function independentTabs(browser) {
+  const context = await browser.newContext();
+  try {
+    const first = await context.newPage();
+    await first.goto(base);
+    await setup(first, {seed:'old-tab', ids:'9.10'});
+    await start(first);
+    const initial = await progress(first);
+    const second = await context.newPage();
+    await second.goto(base);
+    await second.locator('#options').click();
+    await second.locator('#settings').evaluate(el => {el.open = true;});
+    await second.locator('[name=location][value=kitchen]').check();
+    await second.locator('[name=seed]').fill('new-tab');
+    await start(second);
+    const latest = await progress(second);
+    assert.notEqual(latest.id, initial.id);
+    assert.equal(latest.config.location, 'kitchen');
+    await first.locator('#hint').evaluate(button => {if (!button.hidden) button.click();});
+    await first.getByText(/Разминка обновилась в другой вкладке/).waitFor();
+    assert.equal((await progress(second)).id, latest.id);
+  } finally { await context.close(); }
+}
+
+async function resetDifficulty(browser) {
+  const {page} = await browserPage(browser);
+  await setup(page, {});
+  const difficulty = page.getByRole('combobox', {name:'Сложность 6.10', exact:true});
+  const row = page.getByRole('row').filter({has:difficulty});
+  await page.locator('#inspect-bank').click();
+  await difficulty.selectOption('1');
+  assert.equal(await row.locator('td').nth(1).innerText(), '1');
+  await page.locator('[data-close=bank-inspector]').click();
+  await page.reload();
+  await setup(page, {});
+  await page.locator('#inspect-bank').click();
+  assert.equal(await difficulty.inputValue(), '1');
+  await difficulty.selectOption('');
+  assert.equal(await row.locator('td').nth(1).innerText(), '5');
   await page.close();
 }
 
@@ -258,6 +357,8 @@ async function run() {
     assert.notDeepEqual(a, await round(browser, 'another-layout', {device: devices['Pixel 7']}));
     await round(browser, 'deficit', {deficit: true});
     await customRound(browser);
+    await independentTabs(browser);
+    await resetDifficulty(browser);
     console.log('Both rooms, 24 caches, 3 answer modes, original figures, repeatable seeds, mobile touch, reports and alternate banks passed.');
   } finally {
     await browser.close();

@@ -1,7 +1,7 @@
 import { accepts, answerHint } from './answers.js';
-import { customBank, download, loadMathOGE, modes, taskMarkup, verifyFigures } from './bank.js?v=2';
-import { createSession, historyRows, readStore, selectTasks, updateHistory, writeStore } from './session.js';
-import { createScene } from './scene.js?v=3';
+import { customBank, difficultyLevel, download, loadMathOGE, modes, prepareFigures, taskMarkup, verifyFigures } from './bank.js?v=3';
+import { createSession, historyRows, readStore, selectTasks, updateHistory, withSessionLock, writeStore } from './session.js?v=2';
+import { createScene } from './scene.js?v=4';
 
 const $ = id => document.getElementById(id);
 const form = $('config');
@@ -22,6 +22,7 @@ let scene, room, activeCache, clockAnchor;
 let lastSaved = 0;
 const reportResults = {solved: 'решено', found: 'найдено', pending: 'ожидает проверки', hidden: 'спрятано'};
 const statusNames = {classified: 'методическая оценка', inherited: 'уровень прототипа', checked: 'сверен ответ', teacher: 'оценка преподавателя'};
+const numberLabel = number => number ? '№' + number : 'Без номера';
 
 function make(tag, label, cls) {
   const element = document.createElement(tag);
@@ -54,9 +55,9 @@ function chips(container, values, previous) {
     const label = make('label');
     const input = make('input');
     input.type = 'checkbox';
-    input.value = value;
+    input.value = value ?? 0;
     input.checked = previous.includes(value);
-    label.append(input, document.createTextNode(String(value)));
+    label.append(input, document.createTextNode(value == null ? 'Без номера' : String(value)));
     return label;
   }));
 }
@@ -75,7 +76,7 @@ function getConfig() {
   const mode = field('mode').value;
   const ids = currentManual();
   const levels = selected('levels');
-  const numbers = bank === 'custom' || mode === 'numbers' ? selected('numbers') :
+  const numbers = bank === 'custom' || mode === 'numbers' ? selected('numbers').map(n => n || null) :
     mode === 'manual' ? [...new Set(ids.map(id => Number(id.split('.')[0])).filter(n => modes.mixed.includes(n)))] : modes[mode];
   const distribution = field('distribution').value;
   return {location: field('location').value, bank, mode, numbers, levels, manual: ids, search: field('search').value,
@@ -83,6 +84,7 @@ function getConfig() {
     goalMin: numeric('goalMin'), goalMax: numeric('goalMax'), minutes: numeric('minutes'),
     distribution, seed: distribution === 'fixed' ? field('seed').value.trim() : crypto.randomUUID().slice(0, 12),
     empty: check('empty'), jokes: check('jokes'), hints: check('hints'), avoid: check('avoid'), motion: check('motion'),
+    allowUnverified: bank === 'mathoge' && check('allowUnverified'),
     skills: field('skill').value ? [field('skill').value] : []};
 }
 
@@ -96,6 +98,7 @@ function showSettings() {
   field('count').disabled = mode === 'manual';
   $('seed-field').hidden = field('distribution').value !== 'fixed';
   $('upload-field').hidden = !useCustom;
+  $('unverified-field').hidden = useCustom;
   field('jokes').disabled = !check('empty');
   const levels = selected('levels').join('–') || 'не выбраны';
   const count = mode === 'manual' ? currentManual().length : numeric('count');
@@ -108,7 +111,7 @@ function applyConfig(config) {
   for (const name of ['location', 'bank', 'mode', 'count', 'goalMin', 'goalMax', 'minutes', 'search', 'check', 'distribution', 'seed']) {
     if (config[name] !== undefined) field(name).value = config[name];
   }
-  for (const name of ['empty', 'jokes', 'hints', 'avoid', 'motion']) {
+  for (const name of ['empty', 'jokes', 'hints', 'avoid', 'motion', 'allowUnverified']) {
     if (config[name] !== undefined) field(name).checked = config[name];
   }
   field('manual').value = config.manual?.join(' ') || '';
@@ -180,11 +183,14 @@ async function makeRound(config) {
   let selectedTasks;
   for (let attempt = 0; ; attempt++) {
     selectedTasks = selectTasks(pool, config, recent);
-    if (selectedTasks.conflicts.length) throw new Error('Проверьте ID, уровень и семейства аналогов: ' + selectedTasks.conflicts.join(', ') + '.');
+    const reviewNote = config.bank === 'mathoge' && !config.allowUnverified
+      ? ' В подборе участвуют задания со сверенным ответом.' : '';
+    if (selectedTasks.conflicts.length) throw new Error('Не удалось подобрать ID: ' + selectedTasks.conflicts.join(', ') +
+      '. Проверьте уровни, номера и повторяющиеся семейства.' + reviewNote);
     if (selectedTasks.chosen.length < config.count) {
       const details = rejected.length ? ' Причины исключений есть в отчёте о банке.' : '';
       writeStore('load-issues', rejected);
-      throw new Error(`Нужно ${config.count}, доступно ${selectedTasks.available} разных задач при выбранных фильтрах.` + details);
+      throw new Error(`Нужно ${config.count}, доступно ${selectedTasks.available} разных задач при выбранных фильтрах.` + reviewNote + details);
     }
     const checks = await Promise.all(selectedTasks.chosen.map(verifyFigures));
     const failed = selectedTasks.chosen.filter((_, i) => !checks[i]);
@@ -197,8 +203,7 @@ async function makeRound(config) {
       throw new Error('Рисунок не загрузился у заданий: ' + [...ids].join(', ') + '.');
     }
   }
-  writeStore('load-issues', rejected);
-  return {location, chosen: selectedTasks.chosen};
+  return {location, chosen: selectedTasks.chosen, rejected};
 }
 
 form.addEventListener('submit', async event => {
@@ -209,14 +214,27 @@ form.addEventListener('submit', async event => {
   try {
     const config = getConfig();
     setValidity(config);
-    const {location, chosen} = await makeRound(config);
-    if (session && !session.ended) {
-      finishSession();
-    }
-    session = createSession(location, chosen, config);
-    if (chosen.some(task => task.revision)) session.sourceRevision = chosen.find(task => task.revision).revision;
-    save();
+    const prior = session;
+    const {location, chosen, rejected} = await makeRound(config);
+    const savedSession = await withSessionLock(() => {
+      const saved = readStore('session', null);
+      if (saved && saved.id !== prior?.id) {
+        followSavedSession(saved);
+        throw new Error('В другой вкладке началась новая разминка. Продолжите её или повторите запуск.');
+      }
+      const previous = saved ?? prior;
+      if (pendingTeacher(previous).length) throw new Error('В текущей разминке есть ответы для преподавателя. Оцените их в итогах перед новым запуском.');
+      if (previous && !previous.ended) {
+        finishSession(previous);
+        updateHistory(previous);
+      }
+      session = createSession(location, chosen, config);
+      if (chosen.some(task => task.revision)) session.sourceRevision = chosen.find(task => task.revision).revision;
+      writeStore('load-issues', rejected);
+      return persist(session);
+    });
     enter(location);
+    if (!savedSession) onSearchStatus('Браузер не смог сохранить сессию.');
     started = true;
   } catch (error) {
     $('bank-status').textContent = error.message;
@@ -246,6 +264,7 @@ function enter(location) {
   $('open-report').hidden = false;
   $('options').hidden = false;
   $('hint').hidden = !session.config.hints;
+  $('teacher-search').open = false;
   $('room-title').textContent = location.title;
   $('viewport').classList.remove('zoom');
   $('zoom').setAttribute('aria-pressed', 'false');
@@ -268,8 +287,8 @@ $('next-session').onclick = () => {
   if (!$('game').hidden) leave();
 };
 
-function leave() {
-  writeStore('screen', 'setup');
+function leave(updateScreen = true) {
+  if (updateScreen) writeStore('screen', 'setup');
   $('setup').hidden = false;
   $('game').hidden = true;
   $('open-report').hidden = true;
@@ -287,6 +306,7 @@ $('zoom').onclick = event => {
   event.currentTarget.textContent = zoomed ? 'Общий вид' : 'Приблизить';
 };
 $('hint').onclick = () => scene?.hint();
+$('teacher-open-cache').onclick = () => scene?.openNext();
 
 function updateScore() {
   const rows = Object.entries(session.findings);
@@ -297,11 +317,40 @@ function updateScore() {
   $('log-count').textContent = found;
 }
 
-function save() {
-  if (session && !writeStore('session', session)) {
+function persist(current) {
+  const saveToken = crypto.randomUUID();
+  if (!writeStore('session', {...current, saveToken})) return false;
+  current.saveToken = saveToken;
+  return true;
+}
+
+function followSavedSession(saved) {
+  session = null;
+  activeCache = null;
+  for (const id of ['task', 'log', 'report']) if ($(id).open) $(id).close();
+  session = saved;
+  leave(false);
+  $('bank-status').textContent = 'Разминка обновилась в другой вкладке. Здесь можно продолжить сохранённую версию.';
+}
+
+function save({history = false} = {}) {
+  const current = session;
+  if (!current) return Promise.resolve(false);
+  return withSessionLock(() => {
+    if (session !== current) return false;
+    const saved = readStore('session', null);
+    if (saved && (saved.id !== current.id || saved.saveToken !== current.saveToken)) {
+      followSavedSession(saved);
+      return false;
+    }
+    if (persist(current)) {
+      if (history) updateHistory(current);
+      return true;
+    }
     if (!$('game').hidden) onSearchStatus('Браузер не смог сохранить сессию.');
     else $('bank-status').textContent = 'Браузер не смог сохранить сессию.';
-  }
+    return true;
+  });
 }
 
 function tick() {
@@ -325,19 +374,44 @@ function tick() {
   if (now - lastSaved > 2000) { save(); lastSaved = now; }
 }
 setInterval(tick, 250);
-document.addEventListener('visibilitychange', () => { clockAnchor = null; save(); });
-window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => {
+  clockAnchor = null;
+  if (document.hidden && session && !session.ended && !$('game').hidden) save();
+});
+window.addEventListener('pagehide', () => {
+  if (session && !session.ended && !$('game').hidden) save();
+});
 
 function typeset(target, markup) {
+  delete target.dataset.mathError;
   if (!/\\\(|\\\[/.test(markup)) return;
+  const unavailable = () => { target.dataset.mathError = 'true'; };
   const render = async () => {
     try {
       await window.MathJax.startup.promise;
       if (target.isConnected) await window.MathJax.typesetPromise([target]);
-    } catch { target.dataset.mathError = 'true'; }
+    } catch { unavailable(); }
   };
   if (window.MathJax?.startup?.promise) render();
-  else $('mathjax').addEventListener('load', render, {once: true});
+  else if (window.mathJaxUnavailable) unavailable();
+  else {
+    $('mathjax').addEventListener('load', render, {once: true});
+    $('mathjax').addEventListener('error', unavailable, {once: true});
+  }
+}
+
+function renderTaskCopy(copy, task) {
+  window.MathJax?.typesetClear?.([copy]);
+  copy.replaceChildren(taskMarkup(task));
+  delete copy.dataset.figureError;
+  const figures = [...copy.querySelectorAll('img')];
+  for (const img of figures) img.addEventListener('error', () => {
+    if (copy.contains(img)) copy.dataset.figureError = 'true';
+  }, {once: true});
+  prepareFigures(copy).catch(() => {
+    if (figures.some(img => copy.contains(img))) copy.dataset.figureError = 'true';
+  });
+  typeset(copy, task.text);
 }
 function openTask(cacheId) {
   if (session.ended) return;
@@ -346,19 +420,13 @@ function openTask(cacheId) {
   if (!task || !found) return;
   tick();
   activeCache = cacheId;
-  $('task-source').textContent = `${task.origin} · №${task.number} · ${task.id}`;
+  $('task-source').textContent = `${task.origin} · ${numberLabel(task.number)} · ${task.id}`;
   $('task-carrier').textContent = room.caches.find(cache => cache.id === cacheId).carrier;
   $('answer-hint').textContent = answerHint(task);
-  const copy = $('task-copy');
-  window.MathJax?.typesetClear?.([copy]);
-  copy.replaceChildren(taskMarkup(task));
-  for (const img of copy.querySelectorAll('img')) img.addEventListener('error', () => {
-    if (activeCache === cacheId) showAnswerStatus('Рисунок временно не загрузился. Повторно откройте карточку.', 'wrong');
-  }, {once: true});
+  renderTaskCopy($('task-copy'), task);
   $('answer').value = found.draft ?? session.attempts[cacheId]?.at(-1)?.input ?? '';
   updateAnswer();
   $('task').showModal();
-  typeset(copy, task.text);
 }
 
 function showAnswerStatus(text, state = '') {
@@ -385,9 +453,9 @@ $('answer').addEventListener('input', () => {
   session.findings[activeCache].draft = $('answer').value;
   save();
 });
-function grade(cache, attempt, correct) {
+function grade(cache, attempt, correct, current = session) {
   attempt.correct = correct;
-  session.findings[cache].result = correct ? 'solved' : 'found';
+  current.findings[cache].result = correct ? 'solved' : 'found';
 }
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -417,7 +485,12 @@ function teacherGrade(correct) {
 $('teacher-correct').onclick = () => teacherGrade(true);
 $('teacher-wrong').onclick = () => teacherGrade(false);
 
-$('task').addEventListener('close', () => { tick(); activeCache = null; save(); });
+$('task').addEventListener('close', () => {
+  if (!activeCache) return;
+  tick();
+  activeCache = null;
+  save();
+});
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => $(button.dataset.close).close();
 
 $('open-log').onclick = () => {
@@ -426,7 +499,7 @@ $('open-log').onclick = () => {
   for (const [cache, state] of Object.entries(session.findings)) {
     const task = session.placements[cache];
     if (!task) continue;
-    const button = make('button', `№${task.number} · ${task.id} · ${reportResults[state.result]}`, 'button secondary');
+    const button = make('button', `${numberLabel(task.number)} · ${task.id} · ${reportResults[state.result]}`, 'button secondary');
     button.onclick = () => { $('log').close(); openTask(cache); };
     list.append(button);
   }
@@ -441,18 +514,62 @@ function reportData() {
   return {
     id: session.id, start: session.started, end: session.ended, config: session.config, revision: session.sourceRevision,
     search: {found: found.length, opened: Object.keys(session.findings).length,
-      hints: session.hints, seconds: Math.round(session.searchMs / 1000)},
+      hints: session.hints, teacherOpened: session.teacherOpened || 0, seconds: Math.round(session.searchMs / 1000)},
     math: {solved: solved.length, firstTry: solved.filter(row => row.firstTry).length,
       wrong: rows.reduce((sum, row) => sum + row.wrong, 0), unsolved: found.length - solved.length, seconds: Math.round(session.mathMs / 1000)},
     tasks: rows.map(row => ({...row, answers: session.attempts[row.cache] || []}))
   };
 }
 function seconds(value) { return `${Math.floor(value / 60)} мин ${value % 60} с`; }
+
+function pendingTeacher(current) {
+  if (current?.config.check !== 'teacher') return [];
+  return Object.entries(current.attempts).filter(([cache, attempts]) =>
+    current.findings[cache]?.result === 'pending' && attempts.length);
+}
+
+function reviewAnswers() {
+  const review = make('section', '', 'teacher-review');
+  const pending = pendingTeacher(session);
+  if (!pending.length) return review;
+  review.append(make('h3', 'Ответы для преподавателя'));
+  for (const [cache, attempts] of pending) {
+    const task = session.placements[cache];
+    const attempt = attempts.at(-1);
+    const row = make('div', '', 'review-answer');
+    const details = make('details');
+    const condition = make('div', '', 'task-copy');
+    details.append(make('summary', 'Открыть условие и ключ'), condition,
+      make('p', 'Ответ банка — ' + (Array.isArray(task.answer) ? task.answer.join('; ') : task.answer)));
+    if (task.solution) details.append(make('p', task.solution));
+    details.addEventListener('toggle', () => {
+      if (details.open && !condition.hasChildNodes()) renderTaskCopy(condition, task);
+    });
+    const actions = make('div', '', 'actions');
+    for (const [correct, label] of [[true, 'Засчитать ответ'], [false, 'Отметить ошибку']]) {
+      const button = make('button', label, correct ? 'button ink' : 'button secondary');
+      button.onclick = async () => {
+        grade(cache, attempt, correct);
+        if (await save({history: Boolean(session.ended)})) {
+          updateScore();
+          scene?.render();
+          renderReport();
+        }
+      };
+      actions.append(button);
+    }
+    row.append(make('h4', `${numberLabel(task.number)} · ${task.id}`), make('p', 'Ответ ученика — ' + attempt.input), details, actions);
+    review.append(row);
+  }
+  return review;
+}
+
 function renderReport() {
   const data = reportData();
   const panels = make('div', '', 'report-grid');
   for (const [title, lines] of [
-    ['Поиск', [`Найдено ${data.search.found} из ${data.config.count}`, `Тайников осмотрено: ${data.search.opened}`, `Подсказок: ${data.search.hints}`, `Время: ${seconds(data.search.seconds)}`]],
+    ['Поиск', [`Найдено ${data.search.found} из ${data.config.count}`, `Тайников осмотрено: ${data.search.opened}`, `Подсказок: ${data.search.hints}`,
+      `Открыто преподавателем: ${data.search.teacherOpened}`, `Время: ${seconds(data.search.seconds)}`]],
     ['Математика', [`Решено: ${data.math.solved} · с первой попытки: ${data.math.firstTry}`, `Ошибочных попыток: ${data.math.wrong}`,
       `Найдено и не решено: ${data.math.unsolved}`, `Время: ${seconds(data.math.seconds)}`]]
   ]) {
@@ -462,18 +579,19 @@ function renderReport() {
   }
   const byTopic = new Map();
   for (const entry of data.tasks.filter(row => row.result !== 'hidden')) {
-    const task = session.placements[entry.cache];
-    const label = `№${entry.number} · ${task.topic}`;
+    const label = [numberLabel(entry.number), entry.topic].filter(Boolean).join(' · ');
     const count = byTopic.get(label) ?? {solved: 0, found: 0};
     count.found++;
     if (entry.result === 'solved') count.solved++;
     byTopic.set(label, count);
   }
-  $('report-body').replaceChildren(panels, make('p', `Код раскладки: ${data.config.seed}`, 'muted'),
+  const review = session.ended ? reviewAnswers() : make('div');
+  $('report-body').replaceChildren(panels, review, make('p', `Код раскладки: ${data.config.seed}`, 'muted'),
     table(['ID', 'Уровень', 'Навык', 'Тайник', 'Результат', 'Попытки'], data.tasks.map(row =>
       [row.id, row.level, row.skills.join(', '), row.cache, reportResults[row.result], row.attempts])));
   if (byTopic.size) $('report-body').append(table(['Номер и тема', 'Решено из найденных'], [...byTopic].map(([key, count]) => [key, `${count.solved} / ${count.found}`])));
   for (const id of ['export-json', 'export-text', 'next-session']) $(id).hidden = !session.ended;
+  $('next-session').disabled = Boolean(review.childElementCount);
   $('confirm-end').hidden = Boolean(session.ended);
 }
 function showReport() {
@@ -483,22 +601,25 @@ function showReport() {
   $('report').showModal();
 }
 $('open-report').onclick = showReport;
-function finishSession() {
-  if (session.config.check === 'deferred') {
-    for (const [cache, attempts] of Object.entries(session.attempts)) {
-      for (const attempt of attempts) grade(cache, attempt, accepts(session.placements[cache], attempt.input));
+function finishSession(current) {
+  if (current.config.check === 'deferred') {
+    for (const [cache, attempts] of Object.entries(current.attempts)) {
+      for (const attempt of attempts) grade(cache, attempt, accepts(current.placements[cache], attempt.input), current);
     }
   }
-  session.ended = new Date().toISOString();
-  updateHistory(session);
-  save();
+  current.ended = new Date().toISOString();
 }
-$('confirm-end').onclick = () => {
-  finishSession();
+$('confirm-end').onclick = async () => {
+  const current = session;
+  if (current.ended) return;
+  finishSession(session);
+  if (!await save({history: true})) return;
   updateScore();
   scene?.render();
   renderReport();
-  $('report').addEventListener('close', leave, {once: true});
+  $('report').addEventListener('close', () => {
+    if (session === current) leave();
+  }, {once: true});
 };
 $('export-json').onclick = () => download('find-the-unknown-result.json', JSON.stringify(reportData(), null, 2));
 $('export-text').onclick = () => {
@@ -506,9 +627,10 @@ $('export-text').onclick = () => {
   const title = data.config.location === 'study' ? 'Кабинет профессора' : 'Кухня';
   const text = [
     `Найди неизвестное — ${title}`, `Код раскладки: ${data.config.seed}`,
-    `Поиск: найдено ${data.search.found}, осмотрено ${data.search.opened}, подсказок ${data.search.hints}. Время: ${seconds(data.search.seconds)}.`,
+    `Поиск: найдено ${data.search.found}, осмотрено ${data.search.opened}, подсказок ${data.search.hints}, открыто преподавателем ${data.search.teacherOpened}. Время: ${seconds(data.search.seconds)}.`,
     `Математика: решено ${data.math.solved}, с первой попытки ${data.math.firstTry}, ошибок ${data.math.wrong}, найдено и не решено ${data.math.unsolved}. Время: ${seconds(data.math.seconds)}.`,
-    '', ...data.tasks.map(row => `${row.origin} · ${row.id} · уровень ${row.level} · ${row.cache} · ${reportResults[row.result]} · попыток ${row.attempts} · ${seconds(row.seconds)}`)
+    '', ...data.tasks.map(row => [row.origin, numberLabel(row.number), row.topic, row.id, `уровень ${row.level}`, row.cache,
+      reportResults[row.result], `попыток ${row.attempts}`, seconds(row.seconds)].filter(Boolean).join(' · '))
   ];
   download('find-the-unknown-result.txt', text.join('\n'), 'text/plain;charset=utf-8');
 };
@@ -555,7 +677,7 @@ $('inspect-bank').onclick = async () => {
     $('skill-field').hidden = false;
     const numberSelect = make('select');
     numberSelect.setAttribute('aria-label', 'Номер для списка заданий');
-    for (const number of currentNumbers()) numberSelect.add(new Option('№' + number, String(number)));
+    for (const number of currentNumbers()) numberSelect.add(new Option(numberLabel(number), String(number ?? 0)));
     const all = make('label');
     const box = make('input');
     box.type = 'checkbox';
@@ -575,21 +697,23 @@ $('inspect-bank').onclick = async () => {
         field('manual').value = ids.join(' ');
         field('mode').value = 'manual';
         if (config.bank === 'custom') {
-          const number = $('numbers').querySelector(`input[value="${task.number}"]`);
+          const number = $('numbers').querySelector(`input[value="${task.number ?? 0}"]`);
           if (number) number.checked = true;
         }
-        const level = Number(overrides[task.id] || overrides[`${task.number}.${task.prototype}`] || task.meta.level);
+        const level = difficultyLevel(task, overrides);
         $('levels').querySelector(`input[value="${level}"]`).checked = true;
-        success.textContent = `${task.id} добавлено в ручной подбор.`;
+        success.textContent = `${task.id} добавлено в ручной подбор.` +
+          (task.revision && task.meta.status !== 'checked' && !check('allowUnverified')
+            ? ' Перед выдачей сверьте ответ. Для включения карточки измените соответствующую настройку.' : '');
         showSettings();
       };
       return button;
     }
     function listingRows() {
-      const list = bank.tasks.filter(task => task.number === Number(numberSelect.value) &&
+      const list = bank.tasks.filter(task => task.number === (Number(numberSelect.value) || null) &&
         (box.checked || task.kind === 'Прототип' || config.bank === 'custom'));
       listing.replaceChildren(table(['ID', 'Уровень', 'Навык и обоснование', 'Мин.', 'Проверка', 'Правка', 'Подбор'], list.map(task => [
-        task.id, overrides[task.id] ?? task.meta.level, task.meta.skills.join(', ') + '. ' + task.meta.reason,
+        task.id, difficultyLevel(task, overrides), task.meta.skills.join(', ') + '. ' + task.meta.reason,
         task.meta.minutes, statusNames[task.meta.status] || task.meta.status,
         config.bank === 'mathoge' ? editDifficulty(task, success) : '—', addToManual(task)
       ])));
@@ -597,10 +721,12 @@ $('inspect-bank').onclick = async () => {
     numberSelect.onchange = listingRows;
     box.onchange = listingRows;
     function counts() {
-      return table(['№ ОГЭ', 'В банке', 'Уровни 4–5', 'Исключено'], currentNumbers().map(number => {
+      return table(['№ ОГЭ', 'В банке', 'Уровни 4–5', 'Сложные со сверенным ответом', 'Исключено'], currentNumbers().map(number => {
         const list = bank.tasks.filter(item => item.number === number);
-        const hard = list.filter(task => (overrides[task.id] ?? overrides[`${task.number}.${task.prototype}`] ?? task.meta.level) >= 4);
-        return [number, list.length, hard.length, bank.rejected.filter(item => item.number === number).length];
+        const hard = list.filter(task => difficultyLevel(task, overrides) >= 4);
+        return [number ?? 'Без номера', list.length, hard.length,
+          hard.filter(task => !task.revision || task.meta.status === 'checked').length,
+          bank.rejected.filter(item => item.number === number).length];
       }));
     }
     const countTable = make('div');
@@ -614,7 +740,12 @@ $('inspect-bank').onclick = async () => {
     auditLink.rel = 'noopener';
     body.replaceChildren(countTable, controls, success, listing, exportIssues, make('br'), auditLink);
     listingRows();
-    listing.addEventListener('change', () => countTable.replaceChildren(counts()));
+    listing.addEventListener('change', event => {
+      const name = event.target.getAttribute('aria-label');
+      listingRows();
+      countTable.replaceChildren(counts());
+      [...listing.querySelectorAll('select')].find(select => select.getAttribute('aria-label') === name)?.focus();
+    });
   } catch (error) {
     body.replaceChildren(make('p', error.message));
   }

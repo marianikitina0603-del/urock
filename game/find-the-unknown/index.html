@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#19241d">
   <title>Найди неизвестное · UROCK</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script>
     window.MathJax={tex:{inlineMath:[['\\(','\\)']],processEscapes:true},svg:{fontCache:'none'},startup:{typeset:false}};
   </script>
-  <script async id="mathjax" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
-  <script type="module" src="js/app.js?v=3"></script>
+  <script async id="mathjax" src="vendor/mathjax-3.2.2.js" onerror="window.mathJaxUnavailable=true"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </head>
 <body>
   <header class="masthead">
@@ -83,6 +83,7 @@
               <label><input name="hints" type="checkbox" checked> Подсказки</label>
               <label><input name="avoid" type="checkbox" checked> Реже повторять решённые</label>
               <label><input name="motion" type="checkbox" checked> Анимация</label>
+              <label id="unverified-field"><input name="allowUnverified" type="checkbox"> Включать задачи без индивидуальной сверки ответа</label>
             </div>
             <div class="actions">
               <button type="button" class="button secondary" id="save-config">Сохранить настройки</button>
@@ -108,6 +109,10 @@
           <button class="button subtle" id="zoom" aria-pressed="false">Приблизить</button>
           <button class="button subtle" id="hint">Подсказка</button>
           <button class="button secondary" id="open-log">Журнал <span id="log-count">0</span></button>
+          <details class="teacher-search" id="teacher-search">
+            <summary class="button subtle">Преподавателю</summary>
+            <button type="button" class="button secondary" id="teacher-open-cache">Открыть следующий тайник</button>
+          </details>
         </div>
       </div>
       <p class="scene-instruction" id="scene-status" aria-live="polite"></p>

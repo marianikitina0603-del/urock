@@ -4,6 +4,7 @@ const bankURL = new URL('../bank/', import.meta.url);
 const blocked = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'AUDIO', 'VIDEO', 'FOREIGNOBJECT', 'ANIMATE', 'SET', 'USE']);
 const numberRange = Array.from({length: 14}, (_, i) => i + 6);
 export const modes = {mixed: numberRange, algebra: numberRange.slice(0, 9), geometry: numberRange.slice(9)};
+const isMathOGE = task => task.origin === 'MathOGE' && Boolean(task.revision);
 
 async function json(url) {
   const response = await fetch(url);
@@ -24,13 +25,13 @@ export function customBank(input) {
   const ids = new Set();
   const numbers = new Set();
   const tasks = input.tasks.map(task => {
-    const {id, number, prototype, topic, text, answer, answerType, answerFormat, unordered, acceptedAnswers, difficulty, assets} = task;
+    const {id, number = null, prototype, topic, text, answer, answerType, answerFormat, unordered, acceptedAnswers, difficulty, assets} = task;
     const level = difficulty?.level;
-    if (typeof id !== 'string' || !/^[\w.:-]{1,90}$/.test(id) || ids.has(id) || !Number.isInteger(number) || number < 1 ||
+    if (typeof id !== 'string' || !/^[\w.:-]{1,90}$/.test(id) || ids.has(id) || (number !== null && (!Number.isInteger(number) || number < 1)) ||
         typeof text !== 'string' || !text.trim() || ![1, 2, 3, 4, 5].includes(level) ||
         !['number', 'digits', 'choice', 'multiple'].includes(answerType) ||
         (acceptedAnswers !== undefined && !Array.isArray(acceptedAnswers))) {
-      throw new Error('Проверьте ID, номер, условие, тип ответа и уровень задачи ' + String(id ?? 'без ID') + '.');
+      throw new Error('Проверьте ID, необязательный номер, условие, тип ответа и уровень задачи ' + String(id ?? 'без ID') + '.');
     }
     const testAnswer = Array.isArray(answer) ? answer.join(';') : String(answer ?? '');
     if (!accepts({answer, answerType, answerFormat, unordered, acceptedAnswers}, testAnswer)) throw new Error('Некорректный ключ ответа для ' + id + '.');
@@ -41,12 +42,14 @@ export function customBank(input) {
     }) : [];
     ids.add(id);
     numbers.add(number);
-    return {id, number, prototype: prototype ?? id, topic: String(topic ?? ''), text, answer, answerType, answerFormat,
+    return {id, number, prototype: prototype ?? id, class: task.class, subject: task.subject,
+      source: task.source, solution: task.solution == null ? undefined : String(task.solution),
+      topic: String(topic ?? ''), text, answer, answerType, answerFormat,
       unordered, acceptedAnswers, assets: resourceURLs, base: base?.href, origin: String(input.name || 'Свой банк'),
-      meta: {level, skills: Array.isArray(difficulty.skills) ? difficulty.skills.map(String) : [String(topic || number)],
+      meta: {level, skills: Array.isArray(difficulty.skills) ? difficulty.skills.map(String) : [String(topic || task.subject || number || 'Общий навык')],
         reason: String(difficulty.reason || ''), minutes: Number(difficulty.minutes) || 1, status: 'teacher'}};
   });
-  return {name: String(input.name || 'Свой банк'), numbers: [...numbers].sort((a, b) => a - b), tasks};
+  return {name: String(input.name || 'Свой банк'), numbers: [...numbers].sort((a, b) => (a ?? Infinity) - (b ?? Infinity)), tasks};
 }
 
 const memo = new Map();
@@ -56,6 +59,13 @@ function read(name) {
     throw error;
   }));
   return memo.get(name);
+}
+
+export function difficultyLevel(task, overrides) {
+  if (!isMathOGE(task)) return task.meta.level;
+  const inherited = task.meta.inheritsLevel ? overrides[`${task.number}.${task.prototype}`] : null;
+  const level = overrides[task.id] ?? inherited;
+  return [1, 2, 3, 4, 5].includes(level) ? level : task.meta.baseLevel;
 }
 
 export async function loadMathOGE(numbers, overrides = {}) {
@@ -78,14 +88,13 @@ export async function loadMathOGE(numbers, overrides = {}) {
       continue;
     }
     const {exclude, ...individualMeta} = individual;
-    const levelOverride = overrides[task.id] ?? overrides[family];
     const meta = {...originMeta, ...individualMeta};
     if (task.id !== family && !individualMeta.status) meta.status = individualMeta.level ? 'classified' : 'inherited';
-    if ([1, 2, 3, 4, 5].includes(levelOverride)) {
-      meta.level = levelOverride;
-      meta.teacherOverride = true;
-    }
-    tasks.push({...task, meta, base: source.live, origin: 'MathOGE', revision: source.revision});
+    meta.baseLevel = meta.level;
+    meta.inheritsLevel = individualMeta.level == null;
+    const entry = {...task, meta, base: source.live, origin: 'MathOGE', revision: source.revision};
+    meta.level = difficultyLevel(entry, overrides);
+    tasks.push(entry);
   }
   return {tasks, rejected, source};
 }
@@ -94,18 +103,46 @@ function resourceURL(value, task) {
   try {
     const url = new URL(value, task.base);
     if (url.protocol !== 'https:') return null;
-    if (task.origin === 'MathOGE' && !url.href.startsWith(new URL('assets/', task.base).href)) return null;
+    if (isMathOGE(task) && !url.href.startsWith(new URL('assets/', task.base).href)) return null;
     return url.href;
   } catch {
     return null;
   }
 }
 
+function putFigure(image, value, task) {
+  const url = resourceURL(value, task);
+  image.removeAttribute('src');
+  if (!url) return;
+  if (!isMathOGE(task)) {
+    image.src = url;
+    return;
+  }
+  const prefix = new URL('assets/', task.base).href;
+  image.dataset.mathogePack = `figures/${task.revision}/${task.number}`;
+  image.dataset.mathogePath = 'assets/' + decodeURIComponent(url.slice(prefix.length));
+}
+
+export async function prepareFigures(root) {
+  const images = [...root.querySelectorAll('img[data-mathoge-pack]')];
+  await Promise.all(images.map(async image => {
+    const base = image.dataset.mathogePack;
+    const path = image.dataset.mathogePath;
+    const manifest = await read(base + '.json');
+    const chunk = manifest[path];
+    if (!Number.isInteger(chunk)) throw new Error('Рисунок отсутствует в снимке MathOGE.');
+    const pack = await read(`${base}-${chunk}.json.gz`);
+    const record = pack[path];
+    if (!record) throw new Error('Рисунок отсутствует в снимке MathOGE.');
+    image.src = `data:${record[0]};base64,${record[1]}`;
+  }));
+}
+
 export function taskMarkup(task) {
   const template = document.createElement('template');
   // Protect operators immediately followed by letters inside TeX.
   template.innerHTML = task.text.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, formula => {
-    const spaced = task.origin === 'MathOGE'
+    const spaced = isMathOGE(task)
       ? formula.replace(/([\d}])\s+и\s+(?=[a-z]\s*=)/gi, '$1\\;\\text{и}\\;')
       : formula;
     return spaced.replaceAll('<', '&lt;');
@@ -117,16 +154,16 @@ export function taskMarkup(task) {
     }
     for (const attr of Array.from(node.attributes)) {
       if (/^(on|srcdoc|formaction)/i.test(attr.name) || (attr.name === 'style' &&
-        (task.origin !== 'MathOGE' || /url\s*\(|expression\s*\(/i.test(attr.value)))) node.removeAttribute(attr.name);
+        (!isMathOGE(task) || /url\s*\(|expression\s*\(/i.test(attr.value)))) node.removeAttribute(attr.name);
+      if (attr.name.startsWith('data-mathoge-')) node.removeAttribute(attr.name);
       if (['href', 'xlink:href', 'srcset'].includes(attr.name)) node.removeAttribute(attr.name);
       if (attr.name === 'src') {
-        const url = node.tagName === 'IMG' ? resourceURL(attr.value, task) : null;
-        if (url) node.src = url;
+        if (node.tagName === 'IMG') putFigure(node, attr.value, task);
         else node.removeAttribute(attr.name);
       }
     }
   }
-  if (task.origin !== 'MathOGE') {
+  if (!isMathOGE(task)) {
     const existing = new Set(Array.from(template.content.querySelectorAll('img'), img => img.getAttribute('src')));
     for (const asset of task.assets || []) {
       const url = resourceURL(asset, task);
@@ -169,8 +206,10 @@ function loadImage(url) {
 
 export async function verifyFigures(task) {
   const markup = taskMarkup(task);
+  try { await prepareFigures(markup); }
+  catch { return false; }
   const urls = [...markup.querySelectorAll('img')].map(img => img.getAttribute('src'));
-  for (const asset of task.assets || []) urls.push(resourceURL(asset, task));
+  if (!isMathOGE(task)) for (const asset of task.assets || []) urls.push(resourceURL(asset, task));
   const results = await Promise.all([...new Set(urls)].map(url => url ? loadImage(url) : false));
   return results.every(Boolean);
 }

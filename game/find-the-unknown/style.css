@@ -82,7 +82,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold) }
 .scene { width: 100%; position: relative; isolation: isolate; overflow: clip; background: center/100% 100% no-repeat; container-type: inline-size; user-select: none }
 .scene-viewport.zoom .scene { width: max(145%, 900px) }
 .scene .object, .scene .carrier { position: absolute; border: 0; padding: 0; background: transparent; color: inherit; appearance: none }
-.object { z-index: var(--object-layer); touch-action: none; -webkit-tap-highlight-color: transparent; min-width: 0; min-height: 0; }
+.object { z-index: var(--object-layer); -webkit-tap-highlight-color: transparent; min-width: 0; min-height: 0; }
+.teacher-search { position: relative; z-index: 3 }
+.teacher-search summary { cursor: pointer; list-style: none }
+.teacher-search[open] button { position: absolute; top: 100%; right: 0; width: max-content; background: #19241d }
 .prop-art, .interior, .reverse, .added-art { position: absolute; inset: 0; pointer-events: none; transition: transform .33s ease, opacity .25s ease; border-radius: inherit }
 .prop-surface { position: absolute; inset: 0; pointer-events: none }
 .prop-art { background-repeat: no-repeat; transform-origin: left center }
@@ -200,6 +203,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold) }
 .carrier.solved::after { content: '✓'; width: auto; height: auto; background: none; color: #345038; font: 800 clamp(.82rem, 2cqw, 1.42rem)/1 var(--serif); }
 .carrier:hover::before, .carrier:focus-visible::before { filter: brightness(1.12); transform: rotate(var(--paper-angle)) scale(1.08); }
 .carrier:hover, .carrier:focus-visible { filter: drop-shadow(0 2px 3px #241408d9); }
+.joke-marker { --paper-grain: radial-gradient(ellipse at 30% 22%, #f5dfac, #c4a16c) }
+.joke-marker::after { content: '···'; background: none; width: auto; height: auto; font-size: .75rem; line-height: 1 }
+.scene-note { position: absolute; z-index: 86; margin: 0; padding: 5px 9px; max-width: 46%; width: max-content;
+  transform: translate(-50%, -50%) rotate(-2deg); color: #2e2315; background: #eddaa9; border-radius: 2px;
+  box-shadow: 0 2px 8px #170e0880; font: clamp(.74rem, 1.7cqw, 1rem)/1.3 var(--serif); pointer-events: none }
 .object.done[data-action=toggle][data-id=lamp]::after { content: ""; position: absolute; inset: 45% -40% -36%; background: radial-gradient(ellipse,#f9df9470,transparent 71%); pointer-events: none }
 .tool-effect { position: absolute; inset: 0; z-index: 70; overflow: hidden; pointer-events: none }
 .beam { position: absolute; width: clamp(72px, 21cqw, 190px); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%,-50%); }
@@ -238,6 +246,13 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold) }
 #answer-status[data-state=right] { color: #26522d }
 #answer-status[data-state=wrong] { color: #912d2c }
 .task-copy { overflow-wrap: anywhere; font-size: 1.04rem; line-height: 1.6; margin-bottom: 20px }
+.task-copy[data-math-error]::before, .task-copy[data-figure-error]::after { display: block; color: #752f22; font-size: .88rem }
+.task-copy[data-math-error]::before { content: 'Не удалось отобразить формулы. Обновите игру и откройте карточку снова.' }
+.task-copy[data-figure-error]::after { content: 'Рисунок временно не загрузился. Повторно откройте карточку.' }
+.teacher-review:empty { display: none }
+.review-answer { padding: .8rem 0; border-top: 1px solid #aa956851 }
+.review-answer h4 { margin: 0 }
+.review-answer .actions { margin-top: .6rem }
 .task-copy img { display: block; width: auto; max-width: 100%; height: auto; max-height: 345px; object-fit: contain; margin: 8px 0 }
 .task-copy img.number11-diagram, .task-copy img.number13-diagram { max-height: none }
 .number11-choice-block, .number11-graph-block, .number11-answer-note, .number13-options { display: block; margin-block: 9px }

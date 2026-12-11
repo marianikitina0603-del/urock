@@ -8,6 +8,10 @@ export function writeStore(key, value) {
   catch { return false; }
 }
 
+export function withSessionLock(update) {
+  return navigator.locks?.request(prefix + '.session', update) ?? Promise.resolve().then(update);
+}
+
 export function seeded(seed) {
   let state = 2166136261;
   for (const symbol of String(seed)) state = Math.imul(state ^ symbol.codePointAt(0), 16777619);
@@ -29,14 +33,16 @@ function shuffle(items, random) {
 }
 
 const familyOf = task => `${task.origin}/${task.meta.group || `${task.number}.${task.prototype}`}`;
-const signature = task => task.text.replace(/<style[\s\S]*?<\/style>/gi, '')
-  .replace(/\balt="[^"]*"|\bloading="[^"]*"|\bdecoding="[^"]*"/gi, '').replace(/\s+/g, ' ').trim();
+const signature = task => JSON.stringify([task.text.replace(/<style[\s\S]*?<\/style>/gi, '')
+  .replace(/\balt="[^"]*"|\bloading="[^"]*"|\bdecoding="[^"]*"/gi, '').replace(/\s+/g, ' ').trim(),
+  [...new Set(task.assets || [])].sort()]);
 const historyKey = task => `${task.origin}/${task.id}`;
 
 export function selectTasks(pool, config, history, target = config.count) {
   const recent = new Set(history.filter(row => row.result === 'solved'
     && Date.parse(row.date) >= Date.now() - 30 * 86400000).map(historyKey));
   const active = pool.filter(task => config.numbers.includes(task.number) && config.levels.includes(task.meta.level)
+    && (!task.revision || task.meta.status === 'checked' || config.allowUnverified)
     && (!config.skills?.length || task.meta.skills.some(skill => config.skills.includes(skill))));
   const randomized = shuffle(active, seeded(config.seed + '/tasks'));
   const usedIds = new Set(), usedText = new Set(), usedFamilies = new Set();
@@ -96,7 +102,7 @@ export function createSession(location, chosen, config) {
   return {
     id: crypto.randomUUID(), started: new Date().toISOString(), config,
     placements: placeTasks(location, chosen, config), objects: {}, findings: {}, math: {},
-    attempts: {}, hints: 0, searchMs: 0, mathMs: 0, elapsedMs: 0, ended: null
+    attempts: {}, hints: 0, teacherOpened: 0, searchMs: 0, mathMs: 0, elapsedMs: 0, ended: null
   };
 }
 
@@ -104,7 +110,8 @@ export function historyRows(session) {
   return Object.entries(session.placements).map(([cache, task]) => {
     const result = session.findings[cache]?.result;
     return {sessionId: session.id, id: task.id, origin: task.origin, revision: task.revision,
-      number: task.number, prototype: task.prototype, level: task.meta.level, skills: task.meta.skills,
+      number: task.number, prototype: task.prototype, topic: task.topic, class: task.class, subject: task.subject,
+      source: task.source, level: task.meta.level, skills: task.meta.skills,
       date: session.started, attempts: (session.attempts[cache] || []).length,
       wrong: (session.attempts[cache] || []).filter(entry => entry.correct === false).length,
       firstTry: Boolean(session.attempts[cache]?.[0]?.correct),
