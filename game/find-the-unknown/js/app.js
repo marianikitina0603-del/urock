@@ -1,7 +1,7 @@
 import { accepts, answerHint } from './answers.js';
 import { customBank, download, loadMathOGE, modes, taskMarkup, verifyFigures } from './bank.js?v=2';
 import { createSession, historyRows, readStore, selectTasks, updateHistory, writeStore } from './session.js';
-import { createScene } from './scene.js?v=2';
+import { createScene } from './scene.js?v=3';
 
 const $ = id => document.getElementById(id);
 const form = $('config');

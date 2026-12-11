@@ -65,6 +65,31 @@ async function interact(page, prop, {drag = false, touch = false} = {}) {
   } else await target.click({timeout: 4000});
 }
 
+async function checkToolEffects(page, room) {
+  const surface = room.objects.find(prop => prop.action === 'uv');
+  const target = page.locator(`.object[data-id="${surface.id}"]`);
+  const beam = page.locator('.beam');
+  const cache = room.caches.find(item => item.object === surface.id);
+  const marker = page.locator(`.carrier[data-cache="${cache.id}"]`);
+
+  for (const [tool, background] of [
+    ['magnify', /^url\(/],
+    ['uv', /^radial-gradient\(/],
+    ['magnify', /^url\(/],
+    ['light', /^radial-gradient\(/],
+    ['magnify', /^url\(/],
+    ['wipe', /^none$/]
+  ]) {
+    await chooseTool(page, tool);
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    // The revealed UV card can cover the point we're aiming at.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    assert.match(await beam.evaluate(element => getComputedStyle(element).backgroundImage), background, tool);
+    assert.equal(await marker.isVisible(), tool === 'uv', tool);
+  }
+}
+
 async function visitRoom(browser, name, check) {
   const {page, errors} = await browserPage(browser, {viewport: {width: 1920, height: 900}});
   const room = JSON.parse(await fs.readFile(path.join(__dirname, '../locations', name + '.json')));
@@ -94,6 +119,7 @@ async function visitRoom(browser, name, check) {
   }
   assert.equal((await progress(page)).config.location, name);
   assert.equal(Object.keys((await progress(page)).findings).length, 12);
+  await checkToolEffects(page, room);
   const extras = room.objects.filter(prop => !room.caches.some(cache => [cache.object, cache.after].includes(prop.id)));
   for (const prop of extras) {
     await interact(page, prop);

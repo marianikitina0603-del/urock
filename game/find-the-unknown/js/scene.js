@@ -52,6 +52,7 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
 
   const effect = node('span', 'tool-effect');
   const beam = node('span', 'beam');
+  beam.style.setProperty('--lens-image', `url("${background.href}")`);
   effect.append(beam);
   effect.hidden = true;
 
@@ -206,13 +207,13 @@ export function createScene({root, toolPanel, location, session, onSave, onTask,
     const y = clientY - rect.top;
     beam.style.left = x + 'px';
     beam.style.top = y + 'px';
-    if (activeTool === 'magnify') {
-      beam.style.backgroundImage = `url("${background.href}")`;
-      beam.style.backgroundSize = `${rect.width * 1.8}px ${rect.height * 1.8}px`;
-      const radius = beam.offsetWidth / 2 || 28;
-      beam.style.backgroundPosition = `${radius - x * 1.8}px ${radius - y * 1.8}px`;
-    }
     effect.hidden = false;
+    if (activeTool === 'magnify') {
+      const zoom = 1.8;
+      const radius = beam.clientWidth / 2;
+      beam.style.setProperty('--lens-size', `${rect.width * zoom}px ${rect.height * zoom}px`);
+      beam.style.setProperty('--lens-position', `${radius - x * zoom}px ${radius - y * zoom}px`);
+    }
     for (const cache of location.caches) {
       const marker = carriers.get(cache.id);
       if (!marker?.classList.contains('is-uv')) continue;
