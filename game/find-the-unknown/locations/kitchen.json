@@ -1,0 +1,475 @@
+{
+  "id": "kitchen",
+  "title": "Кухня",
+  "label": "Кухня",
+  "note": "Среди рецептов, банок и кухонной утвари",
+  "width": 900,
+  "height": 600,
+  "background": "assets/kitchen.webp",
+  "sprites": "assets/kitchen-objects.webp",
+  "objects": [
+    {
+      "id": "plate",
+      "label": "Тарелка на скатерти",
+      "action": "move",
+      "box": [
+        538,
+        394,
+        102,
+        79
+      ],
+      "z": 2,
+      "shift": [
+        -102,
+        2
+      ],
+      "sprite": true
+    },
+    {
+      "id": "cloth",
+      "label": "Край скатерти",
+      "action": "fold",
+      "box": [
+        537,
+        447,
+        102,
+        33
+      ],
+      "z": 3,
+      "shift": [
+        46,
+        -29
+      ],
+      "appearance": "cloth",
+      "after": "plate"
+    },
+    {
+      "id": "fridge",
+      "label": "Дверца холодильника",
+      "action": "open",
+      "box": [
+        3,
+        97,
+        108,
+        158
+      ],
+      "z": 4,
+      "shift": [
+        -56,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "drawer",
+      "label": "Кухонный ящик",
+      "action": "slide",
+      "box": [
+        266,
+        328,
+        101,
+        30
+      ],
+      "z": 5,
+      "shift": [
+        0,
+        27
+      ],
+      "sprite": true
+    },
+    {
+      "id": "grain",
+      "label": "Банка с крупой",
+      "action": "flip",
+      "box": [
+        281,
+        237,
+        51,
+        75
+      ],
+      "z": 6,
+      "shift": [
+        8,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "label",
+      "label": "Этикетка на банке",
+      "action": "magnify",
+      "box": [
+        290,
+        253,
+        44,
+        53
+      ],
+      "z": 7,
+      "shift": [
+        0,
+        0
+      ],
+      "appearance": "label",
+      "after": "grain"
+    },
+    {
+      "id": "recipes",
+      "label": "Книга рецептов",
+      "action": "open",
+      "box": [
+        591,
+        258,
+        107,
+        55
+      ],
+      "z": 8,
+      "shift": [
+        0,
+        -9
+      ],
+      "sprite": true
+    },
+    {
+      "id": "board",
+      "label": "Разделочная доска",
+      "action": "flip",
+      "box": [
+        736,
+        224,
+        36,
+        62
+      ],
+      "z": 9,
+      "shift": [
+        0,
+        -2
+      ],
+      "sprite": true
+    },
+    {
+      "id": "bread",
+      "label": "Хлебница",
+      "action": "open",
+      "box": [
+        162,
+        260,
+        109,
+        53
+      ],
+      "z": 10,
+      "shift": [
+        0,
+        -20
+      ],
+      "sprite": true
+    },
+    {
+      "id": "napkin",
+      "label": "Белая салфетка",
+      "action": "uv",
+      "box": [
+        385,
+        315,
+        58,
+        69
+      ],
+      "z": 11,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "sink",
+      "label": "Шкафчик под мойкой",
+      "action": "open",
+      "box": [
+        469,
+        360,
+        71,
+        69
+      ],
+      "z": 12,
+      "shift": [
+        58,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "sinkInside",
+      "label": "Пространство под мойкой",
+      "action": "light",
+      "box": [
+        480,
+        367,
+        57,
+        60
+      ],
+      "z": 13,
+      "shift": [
+        0,
+        0
+      ],
+      "appearance": "shadow",
+      "after": "sink"
+    },
+    {
+      "id": "pot",
+      "label": "Крышка кастрюли",
+      "action": "lid",
+      "box": [
+        749,
+        280,
+        88,
+        28
+      ],
+      "z": 14,
+      "shift": [
+        14,
+        -40
+      ],
+      "sprite": true
+    },
+    {
+      "id": "shelfJar",
+      "label": "Банки на полке",
+      "action": "move",
+      "box": [
+        631,
+        74,
+        46,
+        46
+      ],
+      "z": 15,
+      "shift": [
+        40,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "tile",
+      "label": "Кухонная плитка",
+      "action": "wipe",
+      "box": [
+        541,
+        231,
+        48,
+        41
+      ],
+      "z": 16,
+      "shift": [
+        0,
+        0
+      ],
+      "appearance": "dust"
+    },
+    {
+      "id": "kettle",
+      "label": "Чайник",
+      "action": "lift",
+      "box": [
+        839,
+        263,
+        61,
+        78
+      ],
+      "z": 17,
+      "shift": [
+        0,
+        -26
+      ],
+      "sprite": true
+    },
+    {
+      "id": "cup",
+      "label": "Чашка",
+      "action": "flip",
+      "box": [
+        290,
+        163,
+        37,
+        28
+      ],
+      "z": 18,
+      "shift": [
+        0,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "scale",
+      "label": "Кухонные весы",
+      "action": "toggle",
+      "box": [
+        591,
+        130,
+        67,
+        64
+      ],
+      "z": 19,
+      "shift": [
+        0,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "cabinet",
+      "label": "Пустой шкафчик",
+      "action": "open",
+      "box": [
+        157,
+        360,
+        102,
+        71
+      ],
+      "z": 20,
+      "shift": [
+        -48,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "towel",
+      "label": "Кухонное полотенце",
+      "action": "move",
+      "box": [
+        717,
+        445,
+        56,
+        29
+      ],
+      "z": 21,
+      "shift": [
+        -21,
+        2
+      ],
+      "appearance": "cloth"
+    },
+    {
+      "id": "cookies",
+      "label": "Коробка печенья",
+      "action": "open",
+      "box": [
+        280,
+        87,
+        48,
+        31
+      ],
+      "z": 22,
+      "shift": [
+        0,
+        -9
+      ],
+      "sprite": true
+    }
+  ],
+  "caches": [
+    {
+      "id": "K01",
+      "object": "cloth",
+      "after": "plate",
+      "carrier": "Записка под скатертью",
+      "region": "На кухонном столе",
+      "difficulty": 3
+    },
+    {
+      "id": "K02",
+      "object": "fridge",
+      "after": null,
+      "carrier": "Карточка на полке",
+      "region": "У левой стены",
+      "difficulty": 1
+    },
+    {
+      "id": "K03",
+      "object": "drawer",
+      "after": null,
+      "carrier": "Листок среди приборов",
+      "region": "Под рабочей поверхностью",
+      "difficulty": 1
+    },
+    {
+      "id": "K04",
+      "object": "label",
+      "after": "grain",
+      "carrier": "Этикетка",
+      "region": "Слева от мойки",
+      "difficulty": 3
+    },
+    {
+      "id": "K05",
+      "object": "recipes",
+      "after": null,
+      "carrier": "Страница рецепта",
+      "region": "На рабочей поверхности",
+      "difficulty": 1
+    },
+    {
+      "id": "K06",
+      "object": "board",
+      "after": null,
+      "carrier": "Надпись на обороте",
+      "region": "У плиты",
+      "difficulty": 2
+    },
+    {
+      "id": "K07",
+      "object": "bread",
+      "after": null,
+      "carrier": "Сложенный лист",
+      "region": "На левой столешнице",
+      "difficulty": 1
+    },
+    {
+      "id": "K08",
+      "object": "napkin",
+      "after": null,
+      "carrier": "Скрытая надпись",
+      "region": "У мойки",
+      "difficulty": 2
+    },
+    {
+      "id": "K09",
+      "object": "sinkInside",
+      "after": "sink",
+      "carrier": "Карточка в шкафчике",
+      "region": "Под мойкой",
+      "difficulty": 3
+    },
+    {
+      "id": "K10",
+      "object": "pot",
+      "after": null,
+      "carrier": "Записка в кастрюле",
+      "region": "На плите",
+      "difficulty": 2
+    },
+    {
+      "id": "K11",
+      "object": "shelfJar",
+      "after": null,
+      "carrier": "Листок за банкой",
+      "region": "На верхней полке справа",
+      "difficulty": 2
+    },
+    {
+      "id": "K12",
+      "object": "tile",
+      "after": null,
+      "carrier": "Очищенная надпись",
+      "region": "На стене над столешницей",
+      "difficulty": 3
+    }
+  ],
+  "emptyNotes": [
+    "Здесь ничего нет. Совсем.",
+    "Математика ушла на обед.",
+    "На этом месте могло быть уравнение.",
+    "Не тот ящик, Шерлок."
+  ]
+}

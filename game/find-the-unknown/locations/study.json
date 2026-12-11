@@ -1,0 +1,475 @@
+{
+  "id": "study",
+  "title": "Кабинет профессора",
+  "label": "Кабинет",
+  "note": "За рамами, между книгами и под старым ковром",
+  "width": 900,
+  "height": 600,
+  "background": "assets/study.webp",
+  "sprites": "assets/study-objects.webp",
+  "objects": [
+    {
+      "id": "chair",
+      "label": "Стул",
+      "action": "move",
+      "box": [
+        241,
+        427,
+        344,
+        173
+      ],
+      "z": 2,
+      "shift": [
+        194,
+        34
+      ],
+      "sprite": true
+    },
+    {
+      "id": "rug",
+      "label": "Угол ковра",
+      "action": "fold",
+      "box": [
+        251,
+        522,
+        68,
+        59
+      ],
+      "z": 3,
+      "shift": [
+        -18,
+        -45
+      ],
+      "appearance": "rug",
+      "after": "chair"
+    },
+    {
+      "id": "paper",
+      "label": "Лист на столе",
+      "action": "uv",
+      "box": [
+        337,
+        294,
+        220,
+        56
+      ],
+      "z": 4,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "upper",
+      "label": "Верхний ящик",
+      "action": "slide",
+      "box": [
+        327,
+        372,
+        271,
+        43
+      ],
+      "z": 5,
+      "shift": [
+        0,
+        23
+      ],
+      "sprite": true
+    },
+    {
+      "id": "lower",
+      "label": "Нижний ящик",
+      "action": "slide",
+      "box": [
+        627,
+        425,
+        153,
+        51
+      ],
+      "z": 6,
+      "shift": [
+        0,
+        25
+      ],
+      "sprite": true
+    },
+    {
+      "id": "folder",
+      "label": "Папка в ящике",
+      "action": "move",
+      "box": [
+        645,
+        432,
+        110,
+        27
+      ],
+      "z": 7,
+      "shift": [
+        42,
+        -20
+      ],
+      "appearance": "folder",
+      "after": "lower"
+    },
+    {
+      "id": "painting",
+      "label": "Картина",
+      "action": "remove",
+      "box": [
+        578,
+        12,
+        300,
+        187
+      ],
+      "z": 8,
+      "shift": [
+        230,
+        -12
+      ],
+      "sprite": true
+    },
+    {
+      "id": "books",
+      "label": "Ряд книг",
+      "action": "move",
+      "box": [
+        310,
+        186,
+        87,
+        66
+      ],
+      "z": 9,
+      "shift": [
+        24,
+        1
+      ],
+      "sprite": true
+    },
+    {
+      "id": "clock",
+      "label": "Настольные часы",
+      "action": "flip",
+      "box": [
+        470,
+        203,
+        83,
+        85
+      ],
+      "z": 10,
+      "shift": [
+        0,
+        5
+      ],
+      "sprite": true
+    },
+    {
+      "id": "ink",
+      "label": "Чернильница",
+      "action": "lift",
+      "box": [
+        550,
+        285,
+        42,
+        44
+      ],
+      "z": 11,
+      "shift": [
+        8,
+        -25
+      ],
+      "sprite": true
+    },
+    {
+      "id": "shadow",
+      "label": "Пространство под столом",
+      "action": "light",
+      "box": [
+        542,
+        415,
+        59,
+        31
+      ],
+      "z": 12,
+      "shift": [
+        0,
+        0
+      ],
+      "appearance": "shadow"
+    },
+    {
+      "id": "box",
+      "label": "Шкатулка",
+      "action": "open",
+      "box": [
+        669,
+        294,
+        91,
+        50
+      ],
+      "z": 13,
+      "shift": [
+        0,
+        -11
+      ],
+      "sprite": true
+    },
+    {
+      "id": "photo",
+      "label": "Фотография",
+      "action": "flip",
+      "box": [
+        598,
+        226,
+        75,
+        82
+      ],
+      "z": 14,
+      "shift": [
+        0,
+        1
+      ],
+      "sprite": true
+    },
+    {
+      "id": "book",
+      "label": "Старая книга",
+      "action": "open",
+      "box": [
+        196,
+        290,
+        134,
+        58
+      ],
+      "z": 15,
+      "shift": [
+        0,
+        -2
+      ],
+      "sprite": true
+    },
+    {
+      "id": "note",
+      "label": "Пометка в книге",
+      "action": "magnify",
+      "box": [
+        210,
+        299,
+        111,
+        45
+      ],
+      "z": 16,
+      "shift": [
+        0,
+        0
+      ],
+      "appearance": "page",
+      "after": "book"
+    },
+    {
+      "id": "lamp",
+      "label": "Настольная лампа",
+      "action": "toggle",
+      "box": [
+        182,
+        165,
+        141,
+        94
+      ],
+      "z": 17,
+      "shift": [
+        0,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "curtain",
+      "label": "Штора",
+      "action": "move",
+      "box": [
+        92,
+        0,
+        66,
+        266
+      ],
+      "z": 18,
+      "shift": [
+        -22,
+        0
+      ],
+      "sprite": true
+    },
+    {
+      "id": "pen",
+      "label": "Перо",
+      "action": "lift",
+      "box": [
+        526,
+        321,
+        90,
+        26
+      ],
+      "z": 19,
+      "shift": [
+        0,
+        -15
+      ],
+      "sprite": true
+    },
+    {
+      "id": "weight",
+      "label": "Пресс-папье",
+      "action": "move",
+      "box": [
+        246,
+        63,
+        39,
+        38
+      ],
+      "z": 20,
+      "shift": [
+        23,
+        -5
+      ],
+      "sprite": true
+    },
+    {
+      "id": "case",
+      "label": "Коробка на столе",
+      "action": "open",
+      "box": [
+        313,
+        269,
+        91,
+        32
+      ],
+      "z": 21,
+      "shift": [
+        0,
+        -11
+      ],
+      "sprite": true
+    },
+    {
+      "id": "globe",
+      "label": "Глобус",
+      "action": "rotate",
+      "box": [
+        761,
+        163,
+        91,
+        111
+      ],
+      "z": 22,
+      "shift": [
+        0,
+        0
+      ],
+      "sprite": true
+    }
+  ],
+  "caches": [
+    {
+      "id": "S01",
+      "object": "rug",
+      "after": "chair",
+      "carrier": "Сложенная записка",
+      "region": "На полу перед столом",
+      "difficulty": 3
+    },
+    {
+      "id": "S02",
+      "object": "paper",
+      "after": null,
+      "carrier": "Скрытая надпись",
+      "region": "На письменном столе",
+      "difficulty": 2
+    },
+    {
+      "id": "S03",
+      "object": "upper",
+      "after": null,
+      "carrier": "Карточка",
+      "region": "Под столешницей",
+      "difficulty": 1
+    },
+    {
+      "id": "S04",
+      "object": "folder",
+      "after": "lower",
+      "carrier": "Лист из папки",
+      "region": "В правой тумбе",
+      "difficulty": 3
+    },
+    {
+      "id": "S05",
+      "object": "painting",
+      "after": null,
+      "carrier": "Записка за рамой",
+      "region": "На правой стене",
+      "difficulty": 1
+    },
+    {
+      "id": "S06",
+      "object": "books",
+      "after": null,
+      "carrier": "Лист рукописи",
+      "region": "В левой части кабинета",
+      "difficulty": 2
+    },
+    {
+      "id": "S07",
+      "object": "clock",
+      "after": null,
+      "carrier": "Запись на основании",
+      "region": "На письменном столе",
+      "difficulty": 2
+    },
+    {
+      "id": "S08",
+      "object": "ink",
+      "after": null,
+      "carrier": "Круглая карточка",
+      "region": "В правой части стола",
+      "difficulty": 1
+    },
+    {
+      "id": "S09",
+      "object": "shadow",
+      "after": null,
+      "carrier": "Прикреплённая записка",
+      "region": "Под письменным столом",
+      "difficulty": 3
+    },
+    {
+      "id": "S10",
+      "object": "box",
+      "after": null,
+      "carrier": "Свёрнутый лист",
+      "region": "На краю стола",
+      "difficulty": 1
+    },
+    {
+      "id": "S11",
+      "object": "photo",
+      "after": null,
+      "carrier": "Запись на обороте",
+      "region": "На письменном столе",
+      "difficulty": 2
+    },
+    {
+      "id": "S12",
+      "object": "note",
+      "after": "book",
+      "carrier": "Страница книги",
+      "region": "В левой части стола",
+      "difficulty": 3
+    }
+  ],
+  "emptyNotes": [
+    "Здесь ничего нет. Совсем.",
+    "Математика ушла на обед.",
+    "На этом месте могло быть уравнение.",
+    "Не тот ящик, Шерлок."
+  ]
+}
