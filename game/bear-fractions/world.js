@@ -1,10 +1,11 @@
 const $=s=>document.querySelector(s),canvas=$('#world'),ctx=canvas.getContext('2d');
 function images(folder,n){return Array.from({length:n},(_,i)=>{let v=new Image;v.src='assets/'+folder+'/'+i+'.webp';return v})}
 const bears=images('characters',9),items=images('items',9),places=images('backgrounds',5);
+let gait=0;
 let pos=0,goal=0,facing=1,distance=0,then=0,arrive=null,pose=0,poseUntil=0,held=0,idle=0,lastPaint=0;
 function act(n,ms=1200){pose=n;poseUntil=performance.now()+ms}
 function go(x,fn){goal=x;arrive=fn;idle=0;poseUntil=0}
-function jump(x){pos=goal=x;held=0;arrive=null;poseUntil=idle=0;facing=1}
+function jump(x){gait=0;distance=0;pos=goal=x;held=0;arrive=null;poseUntil=idle=0;facing=1}
 const floorAt=[.8,.793,.78,.85,.85];
 function frame(ms){
  requestAnimationFrame(frame);
@@ -21,15 +22,22 @@ function frame(ms){
  let moving=Math.abs(goal-pos)>1e-6&&!stop;
  if(moving){
  facing=Math.sign(goal-pos);
- let step=Math.min(Math.abs(goal-pos),dt*size*1.03/span);
+ const left=Math.abs(goal-pos)*span/size;
+ const speed=.78*Math.min(1,.32+gait,.28+left*5);
+ let step=Math.min(Math.abs(goal-pos),dt*size*speed/span);
+ gait=Math.min(1,gait+dt*6,Math.max(0,left*6));
  if(pref.reduce)step=Math.abs(goal-pos);
  pos+=step*facing;const before=distance;distance+=step*span*398/size;
- if(Math.floor(before/126)!==Math.floor(distance/126))tone(108,.08);
+ if(Math.floor(before/(stride/2))!==Math.floor(distance/(stride/2)))tone(108,.08);
  if(Math.abs(pos-goal)<1e-6){
- pos=goal;moving=false;idle=0;let fn=arrive;arrive=null;
+ pos=goal;moving=false;idle=0;gait=0;distance=0;let fn=arrive;arrive=null;
  if(fn){fn();return}
  }
- }else if(!stop)idle+=dt;
+ }else if(!stop){
+  idle+=dt;
+  gait=Math.max(0,gait-dt*6);
+  if(!gait)distance=0;
+ }
  if(ms-lastPaint<(moving?15:pref.reduce?100:32))return;lastPaint=ms;
  if(canvas.width!==Math.round(W*scale)||canvas.height!==Math.round(H*scale)){canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale)}
  const c=ctx;c.setTransform(scale,0,0,scale,0,0);
@@ -63,14 +71,14 @@ function frame(ms){
  for(let j of [-1,1])oval(x+5*j,y-6,bee?5:7,(bee?6:10)+4*Math.cos(u*14),bee?'#fffce5db':i?'#ffb329':'#8cdaff',.6*j);
  oval(x,y,bee?8:2,5,'#4e2c14');if(bee)for(let j of [-4,2])oval(x+j,y,2,4,'#ffb929')
  }
- let state=moving?'walk':ms<poseUntil?pose:end&&l===4?(pref.reduce?7:[7,4,8,7][Math.floor(t*1.4)%4]):idle>32&&!home?6:0;
+ let state=moving||gait>0?'walk':ms<poseUntil?pose:end&&l===4?(pref.reduce?7:[7,4,8,7][Math.floor(t*1.4)%4]):idle>32&&!home?6:0;
  if(l===4){
  let px=end?bx+size*.81:width*.81-offset;
  img(end&&!pref.reduce?1+Math.floor(t*1.4)%2:0,px,ground,size*.88);
  if(end)loot().forEach((i,j)=>img(i,bx+size*(.15+.27*j),ground+size*.15,size*.32))
  }
  if(state===5){img(reward[l]??3,bx+size*(.58-.22*Math.min(1,1-(poseUntil-ms)/700)),ground-size*.4,size*.27)}
- drawBear(c,bx,ground,size,home?-1:facing,pref.reduce?1:t,distance,pref.reduce&&state===4?7:state);
+ drawBear(c,bx,ground,size,home?-1:facing,pref.reduce?1:t,distance,pref.reduce&&state===4?7:state,gait*gait*(3-2*gait));
  for(let i of [0,1]){
  let h=Math.min(H*.31,W*.29);
  c.save();c.translate(i*W+(width-W-2*offset)*.056,-.02*H);c.scale(i?1:-1,1);c.rotate(Math.sin(u*.8+i)*.049);img(8,-h*.26,h*.94,h);c.restore();
