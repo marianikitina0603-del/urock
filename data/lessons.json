@@ -256,5 +256,13 @@
     "category": "geometry",
     "path": "lessons/grade8/geometry/similar-triangles-definition-v331.html",
     "label": "8 класс · Геометрия · Атанасян, глава VIII, § 1 · 1/2/3 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "ege-profile-homogeneous-trig-equations-v331-20261212",
+    "title": "Тригонометрические уравнения, сводимые к однородным",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/homogeneous-trigonometric-equations-v331.html",
+    "label": "11 класс · ЕГЭ профиль · 1/2/3/4 занятия по 60 минут · 19 ДЗ · v3.3.1"
   }
 ]
