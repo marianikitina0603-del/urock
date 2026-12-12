@@ -248,5 +248,13 @@
     "category": "algebra",
     "path": "lessons/grade8/algebra/reciprocal-function-merzlyak-v331.html",
     "label": "8 класс · алгебра · Мерзляк, § 10 (2019) · 1/2 занятия по 60 минут · v3.3.1 · редакция 2.3 · исправленные таблицы и контроль"
+  },
+  {
+    "id": "g8-similar-triangles-definition-at-2023",
+    "title": "Определение подобных треугольников",
+    "section": "grade8",
+    "category": "geometry",
+    "path": "lessons/grade8/geometry/similar-triangles-definition-v331.html",
+    "label": "8 класс · Геометрия · Атанасян, глава VIII, § 1 · 1/2/3 занятия по 60 минут · v3.3.1"
   }
 ]
