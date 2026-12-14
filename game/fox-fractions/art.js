@@ -51,28 +51,34 @@ const carried={
  honey:[0,0,-10,161],book:[1,0,-17,169],cover:[2,0,-17,166],
  wool:[0,1,-7,160],cup:[1,1,0,151],tea:[2,1,0,153]
 }
-const shoulders=[[36,54],[42,55],[39,54],[42,54],[41,44]]
-const softArms=[]
-function armImage(k){
- if(softArms[k])return softArms[k]
- const source=atlas[k?'friends':'fox']
- if(!source.complete||!source.naturalWidth)return
- const b=k?parts[k-1][2]:foxParts[4]
- const layer=document.createElement('canvas')
- layer.width=b[2];layer.height=b[3]
- const ctx=layer.getContext('2d')
- ctx.drawImage(source,...b,0,0,layer.width,layer.height)
- ctx.globalCompositeOperation='destination-in'
- const mask=ctx.createLinearGradient(0,0,layer.width*.32,0)
- mask.addColorStop(0,'transparent');mask.addColorStop(1,'black')
- ctx.fillStyle=mask;ctx.fillRect(0,0,layer.width,layer.height)
- return softArms[k]=layer
-}
-function reach(k,x,y,tx,ty,thickness){
- let len=Math.hypot(tx-x,ty-y),a=Math.atan2(ty-y,tx-x)
- let w=Math.max(len*1.45,thickness*1.35),arm=armImage(k)
- if(!arm)return
- group(x,y,1,a,()=>{if(x<0)c.scale(1,-1);c.drawImage(arm,len-w*.81,-thickness/2,w,thickness)})
+// Inner shoulder anchors follow the rib cage, not the sprite bounds
+// (the wolf and panda have a tail on one side of the image).
+const shoulders=[[-23,26,43],[-32,34,48],[-18,34,47],[-16,27,42],[-32,32,45]]
+function reach(k,x,y,tx,ty,thickness,side=Math.sign(x)){
+ const im=k?atlas.friends:atlas.fox
+ if(!im.complete||!im.naturalWidth)return
+ const [sx,sy,sw,sh]=k?parts[k-1][2]:foxParts[4]
+ const len=Math.hypot(tx-x,ty-y)
+ // Keep the tip round at short distances. Bend the elbow a little
+ // outwards on approach, and downwards when the paw is raised.
+ const ex=(x+tx)/2+side*(1+5*ease((ty-y+10)/30)),ey=(y+ty)/2+(k===3&&x>0&&tx>80?21:Math.min(11,Math.abs(tx-x)*.22))
+ const a=Math.atan2(ty-ey,tx-ex),r=Math.min(len*.29,k?12:10)
+ const wx=tx-r*Math.cos(a),wy=ty-r*Math.sin(a)
+ const cut=k===4?.72:k===0?.61:.66
+ const h=thickness,steps=22
+ for(let j=0;j<steps;j++){
+  const u=(j+.5)/steps,v=1-u
+  const dx=2*(v*(ex-x)+u*(wx-ex)),dy=2*(v*(ey-y)+u*(wy-ey))
+  const width=Math.hypot(dx,dy)/steps+1.6,height=h*(1-v**4)
+  group(x*v*v+2*ex*u*v+wx*u*u,y*v*v+2*ey*u*v+wy*u*u,1,Math.atan2(dy,dx),()=>{
+   c.scale(1,side)
+   c.drawImage(im,sx+sw*(.19+j*(cut-.19)/steps),sy,sw*(cut-.19)/steps+1,sh,-width/2,-height/2,width,height)
+  })
+ }
+ group(wx,wy,1,a,()=>{
+  c.scale(1,side)
+  c.drawImage(im,sx+sw*cut-2,sy,sw*(1-cut)+2,sh,-2,-h/2,2*r+4,h)
+ })
 }
 function foxFace(x,y,w,r){
  let blink=!state.reduced&&(t%9.1<.14||Math.abs(t%9.1-4.1)<.083)
@@ -92,7 +98,9 @@ const limb=[
 function stride(distance,length,i){
  if(!length)return [0,0]
  const count=2*Math.max(1,Math.round(length/52)),unit=length/count
- const n=Math.min(count-1,Math.floor(distance/unit)),u=cl(distance/unit-n)
+ // Bookend the walk with two half-steps so both feet finish at rest.
+ const z=cl(distance/length)*count,n=Math.floor(z+.5)
+ const u=cl(n===0?2*z:n===count?1+2*(z-count):z-n+.5)
  const swinging=n%2===0?i===1:i===-1
  const x=swinging?Math.max(0,n-1)+(Math.min(count,n+1)-Math.max(0,n-1))*ease(u):n
  return [x*unit-distance,swinging?S(pi*u)**2:0]
@@ -115,7 +123,7 @@ function leg(k,i,move,lift,dy,sit){
  }
  c.translate(base,ankle)
  c.transform(1,0,(base-hip)/Math.max(1,ankle-top),1,0,0)
- c.drawImage(im,x,y,w,joint-y+1,-footWidth*.38,top-ankle,footWidth,ankle-top+1)
+ c.drawImage(im,x,y,w,joint-y+3,-footWidth*.38,top-ankle,footWidth,ankle-top+3)
  c.restore()
  if(k===1){
   c.save();c.beginPath();c.moveTo(fx-30,ankle-1);c.lineTo(fx+17,ankle-1)
@@ -132,7 +140,10 @@ function critter(k,x,y,size,opts={}){
  shadow(x,y+size*157,73*size,9*size)
  group(x,y,size,0,()=>{
  if(flip)c.scale(-1,1)
- if(!k)sprite('fox',foxParts[3],-73,95+delta,127,undefined,-.31+.1*S(t*2),true)
+ if(!k){
+  const turn=opts.turn||0
+  sprite('fox',foxParts[3],-73+61*turn,95+delta,127,undefined,-.31+.1*S(t*2),true)
+ }
  leg(k,1,...feet[1],delta,sit)
  leg(k,-1,...feet[0],delta,sit)
  group(-sit*4,delta,1,0,()=>{
@@ -141,15 +152,19 @@ function critter(k,x,y,size,opts={}){
  let [col,row,offset,width]=poseData
  sprite('poses',[col*512,row*512,512,512],offset,59,width,150)
  }else{
+ // The far shoulder sits behind the apron.
+ const behindApron=k===3&&right&&right[0]>80
+ if(behindApron)reach(k,27,34,...right,42)
  if(k)sprite('friends',parts[k-1][1],k===2||k===3?-10:0,66,k==1?130:139,133)
  else sprite('fox',foxParts[2],0,70,111)
  if(hold)prop(hold,10,75,75,.05*S(t*2))
  for(let i of [-1,1]){
  let p=i<0?left:right
- if(p===false)continue
- let [a,b]=p||[hold?10+i*29:i*46+i*swing,hold?84:99]
- const [sx,sy]=shoulders[k]
- reach(k,i*sx,sy,a,b,k?44:38)}
+ if(p===false||(behindApron&&i>0))continue
+ let [a,b]=p||[hold?10+i*29:i*43+i*swing,hold?84:96]
+ if(!p&&i>0&&opts.raise){a+=(84-a)*opts.raise;b+=(22-b)*opts.raise}
+ const [l,r,sy]=shoulders[k]
+ reach(k,i<0?l:r,sy,a,b,k?41:35)}
  }
  let r=tilt+.026*S(t*1.8+k)
  if(k)sprite('friends',parts[k-1][0],0,-40,153,undefined,r,mirrorHead)
@@ -192,7 +207,7 @@ function readingPaw(cx,sy,tx,ty,side){
  }
  group(wx,wy,1,angle,()=>{
   c.scale(1,side)
-  c.drawImage(im,979,854,208,182,-1,-28.5,58,57)
+  c.drawImage(im,969,854,218,182,-4,-28.5,61,57)
  })
 }
 function reader(mode,u){
@@ -207,7 +222,7 @@ function reader(mode,u){
  prop('spread',300,479,433)
  let [a,b]=page(p),xx=365+(a-365)*m,yy=408+(b-408)*m
  let lx=177+21*m*(1-p)**3-60*m*ease((p-.42)/.4),ly=412+37*m
- if(mode=='read'||mode=='write'){xx=257+122*(u*.32%1);yy=437+Math.floor(u*.32)%4*18}
+ if(mode=='read'||mode=='write'){let row=u*.32%4,d=row%1;xx=257+122*(ease(d/.78)-ease((d-.78)/.22));yy=433+15*(Math.floor(row)+(row<3?1:-3)*ease((d-.78)/.22))}
  if(mode=='scarf'){prop('scarf',450,399,157);xx+=50*ease(u);yy-=24*ease(u)}
  if(tea||hint){prop(tea?'cup':'book',278,411,tea?138:108,-.08);xx=330;yy=420;lx=224;ly=423}
  if(mode=='letter'){
@@ -244,7 +259,7 @@ function pandaPaw(sx,sy,ex,ey,tx,ty){
    c.drawImage(im,353+i*182/steps,707,182/steps+1,162,-width/2,-h/2,width,h)
   })
  }
- group(wx,wy,1,angle,()=>c.drawImage(im,534,707,91,162,-1,-31,39,62))
+ group(wx,wy,1,angle,()=>c.drawImage(im,527,707,98,162,-4,-31,42,62))
 }
 function memory(k,u){
  plate('places',k-1)
@@ -255,15 +270,21 @@ function memory(k,u){
  critter(1,scene=='film'?206+walk:335,316,1.28,{travel:walk,route:walk?285:0,hold:'honey'});return}
  if(k==3){
  let f=ease(u/1.6)
- critter(3,227,292,1.42,{right:[94,27+q*19],tilt:q*.052})
+ group(362,331+q*27,1,.65,()=>{line(0,22,0,-87,'#4e2816',15);line(0,22,0,-87,'#d58a45',10)})
+ critter(3,227,292,1.42,{left:[-37,101],right:[94,27+q*19],tilt:q*.052})
  group(362,331+q*27,1,.65,()=>{
- line(0,22,0,-87,'#4e2816',15);line(0,22,0,-87,'#d58a45',10)
+
  line(-26,-74,26,-74,ink,34);line(-26,-74,26,-74,'#9b7952',28);line(-26,-81,26,-81,'#e1ba76',5)})
  if(f==1)oval(417,263,7+2*q,7+2*q,'#ffec9880',null)}
  if(k==4){
- critter(4,351,295,1.54,{left:[-34,74+q*7],right:[34,74-q*7],tilt:q*.055,flip:true})
+ critter(4,351,295,1.54,{left:false,right:false,tilt:q*.055,flip:true})
  prop('scarf',351,458,132)
- for(let i of [-1,1])line(351+i*60,415+i*q*11,351-i*45,323+i*q*17,paper,4)
+ for(let i of [-1,1]){
+  const y=414+i*q*10
+  line(351+i*68,y+16,351-i*45,323+i*q*17,'#804b26',6)
+  line(351+i*68,y+16,351-i*45,323+i*q*17,paper,3)
+  reach(4,351+i*44,353+1.31*S(t*2.7+4),351+i*46,y-3,63,i)
+ }
  path('M350 468Q320 546 211 501',null,'#9f301a',4)
  prop('wool',185,495,109)}
  if(k==2){
@@ -290,7 +311,7 @@ function stool(x,y){
  oval(0,0,54,13,'#9b4128',gold)
  path('M-50 20 Q0 39 50 20',null,gold,1.3)})
 }
-function party(u,tea=false,credits=false){
+function party(u,tea=false){
  let f=ease(u/4),sit=ease((u-1)/2),a=S(u*3)
  plate('party',tea?2:1)
  if(!tea){
@@ -304,28 +325,30 @@ function party(u,tea=false,credits=false){
  return
  }
  const pour=ease((u-4)/2)*(1-ease((u-9)/2)),knit=ease((u-8)/3)
- const cupX=178+20*pour,cupY=364-11*pour
- critter(2,186,289,.76,{left:[-34,91],right:[27,91-12*pour],tilt:.09*pour})
- critter(4,416,288,.76,{flip:true,right:[32,92+6*a],left:[-28,88-6*a],tilt:.07*a})
+ const cupX=180+18*pour,cupY=364-11*pour
+ critter(2,186,289,.76,{left:false,right:false,tilt:.09*pour})
+ critter(4,416,288,.76,{flip:true,right:false,left:false,tilt:.07*a})
  stool(57,418)
- critter(1,72,314,.82,{sit,hold:credits?undefined:'tea',right:credits?[11,84+a*5]:undefined,tilt:.08*S(pi*sit)})
+ critter(1,72,314,.82,{sit,hold:'tea',tilt:.08*S(pi*sit)})
  stool(543,418)
- critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),right:[52+a*4,87]})
+ critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),right:[52+a*4,98]})
  critter(0,301,302,.81,{hold:'cup',tilt:.055*S(u)})
  if(atlas.party.naturalWidth){
  c.save();c.beginPath();c.ellipse(300,546,268,129,0,0,pi*2);c.clip();c.drawImage(atlas.party,632,687,615,315,30,413,540,269);c.restore()}
  if(pour>.65)line(cupX+14,cupY+7,213,456,'#e19443',3)
  prop('cup',cupX,cupY,60,pour*.8)
+ for(let i of [-1,1])reach(2,186+(i<0?-14:24),325+.646*S(t*2.7+2),cupX+i*20,cupY+6,30,i)
  for(let [x,y] of [[114,510],[213,462],[383,465],[486,510]])prop('cup',x,y,65)
  path('M408 360Q425 '+(414+10*a)+' 443 '+(370+88*knit),null,'#ad4525',3)
  prop('wool',416+33*knit,365+96*knit,61,.19*a)
+ for(let i of [-1,1])reach(4,416+i*23,322+.646*S(t*2.7+4),416+i*(19+8*knit)+6*knit,365+i*4*a+5*knit,32,i)
  prop('honey',305,514,74)
 }
 function door(u,shelf){
- let p=shelf?S(pi*cl(u/5)):ease(u/5),a=ease((u-5)/1.35)
+ let p=shelf?ease(u/2.2)*(1-ease((u-2.8)/2.2)):ease(u/5),a=ease((u-5)/1.35)
  if(shelf)plate('places',2)
  else{plate('party',0);c.save();c.globalAlpha=a;plate('party',1);c.restore()}
- critter(0,110+243*p,shelf?333:278+55*ease(u)-38*S(pi*cl(u)),1.08,{travel:243*(shelf&&u>2.5?1-p:p),route:243,flip:shelf&&u>2.5,right:p>.82&&(!shelf||u<=2.5)?[56,6]:undefined})
+ critter(0,110+243*p,shelf?333:278+55*ease(u)-38*S(pi*cl(u)),1.08,{travel:243*(shelf&&u>2.5?1-p:p),route:243,turn:shelf?ease(1-Math.abs(u-2.5)/.32):0,flip:shelf&&u>2.5,raise:shelf?ease((u-1.42)/.55)*(1-ease((u-2)/.48)):ease((u-3.5)/1.1)})
 }
 function movie(u){
  if(u<10){room();reader('read',u)}
@@ -334,7 +357,7 @@ function movie(u){
  else if(u<42)door(u-35,false)
  else if(u<56)party(u-42)
  else if(u<72)party(u-56,true)
- else {party(u-72+4,true,true);let a=ease((u-72)/3)
+ else {party(u-56,true);let a=ease((u-72)/3)
  if(a<1){prop('spread',300,494,395);page(a)}
  group(300,481,1,-.14,()=>{c.globalAlpha=a;prop('cover',0,0,163)})}
 }

@@ -44,8 +44,6 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
 }""", k)
         print(name, '97 frames', broken, 'splits', floor_error, 'px ground error', slide, 'px slip')
         assert not broken and floor_error <= 1 and slide < 1e-6, (name, examples)
-    for k in range(5):
-        assert page.evaluate('k=>{let arm=armImage(k),[x,y]=shoulders[k];return !!arm && arm.getContext("2d").getImageData(arm.width>>1,arm.height>>1,1,1).data[3]>160 && y>=40 && x<=45}',k)
     # Sample the final composited scene as well as the separate props. A
     # connected arm can still disappear under the table or under the book.
     result = page.evaluate("""()=>{
