@@ -264,5 +264,13 @@
     "category": "lessons",
     "path": "lessons/ege-profile/lessons/homogeneous-trigonometric-equations-v331.html",
     "label": "11 класс · ЕГЭ профиль · 1/2/3/4 занятия по 60 минут · 19 ДЗ · v3.3.1"
+  },
+  {
+    "id": "oge19-geometric-statements-v331",
+    "title": "ОГЭ №19. Анализ геометрических высказываний",
+    "section": "oge",
+    "category": "trainers",
+    "path": "lessons/oge/trainers/oge19-geometric-statements-v331.html",
+    "label": "9 класс · 60 минут · 27 заданий в классе · 10 ДЗ · 42 дополнительных задания · v3.3.1"
   }
 ]
