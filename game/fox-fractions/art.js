@@ -100,6 +100,19 @@ function page(p){
  c.restore()}
  return [x,y]
 }
+// The shoulder sits under the cheek. Keep the paw at a constant scale
+// and vary only the length of the orange forearm as the page turns.
+function readingPaw(sx,sy,tx,ty,side){
+ const im=atlas.fox
+ if(!im.naturalWidth)return
+ const angle=Math.atan2(ty-sy,tx-sx),dist=Math.hypot(tx-sx,ty-sy)
+ const cuff=Math.max(9,dist-38)
+ group(sx,sy,1,angle,()=>{
+  c.scale(1,side)
+  c.drawImage(im,658,854,323,182,-26,-35,cuff+27,70)
+  c.drawImage(im,980,854,207,182,cuff,-35,69,70)
+ })
+}
 function reader(mode,u){
  let turn=mode=='turn',p=turn?ease((u-.39)/.71):0,m=turn?ease((u-.16)/.23)*(1-ease((u-1.10)/.20)):0
  let lean=44*p*m,breath=2*S(t*2.1),cx=263-lean
@@ -107,12 +120,11 @@ function reader(mode,u){
  sprite('fox',foxParts[3],129,421,232,undefined,-.4+.06*S(t*2),true)
  sprite('fox',foxParts[2],cx,389+breath,213)
  let tilt=.03+.02*S(t*1.8)+(mode=='think'?-.18:turn?.09-.18*p:mode=='yes'?.12*S(u*7):0)
- foxFace(cx-5,202+breath-9*m,327,tilt)
  if(bg.naturalWidth)c.drawImage(bg,0,975,1254,279,0,466.5,600,133.5)
  shadow(299,533,258,64)
  prop('spread',300,479,433)
  let [a,b]=page(p),xx=382+(a-382)*m,yy=417+(b-417)*m
- let lx=161,ly=431
+ let lx=161-44*m*ease((p-.42)/.4),ly=431+18*m
  if(mode=='read'||mode=='write'){xx=257+122*(u*.32%1);yy=437+Math.floor(u*.32)%4*18}
  if(mode=='scarf'){prop('scarf',450,399,157);xx+=62*ease(u);yy-=50*ease(u)}
  if(tea||hint){prop(tea?'cup':'book',278,411,tea?138:108,-.08);xx=330;yy=420;lx=224;ly=423}
@@ -128,8 +140,9 @@ function reader(mode,u){
  else prop(chapterArt==5?'cover':'mail',0,0,51)})
  xx=422-33*ease(u-1);yy=yp-22-25*ease(u-1)}
  if(mode=='write')line(xx-14,yy+11,xx+51,yy-91,ink,5)
- reach(0,cx-68,357,lx,ly,63)
- reach(0,cx+62,365,xx,yy,62)
+ readingPaw(cx-50-14*p*m,312+breath-9*m,lx,ly,-1)
+ readingPaw(cx+57,315+breath-9*m,xx,yy,1)
+ foxFace(cx-5,202+breath-9*m,327,tilt)
  if(tea)for(let i=-1;i<=1;i++)path('M'+(271+i*13)+' 379q'+(15*S(t*2+i))+' -18 0 -33t0 -26',null,'#fff7',2)
 }
 function memory(k,u){
