@@ -13,7 +13,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
     page = browser.new_page()
     page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
-    page.wait_for_function('Object.values(atlas).every(x=>x.naturalWidth>0)')
+    page.wait_for_function('Object.values(atlas).every(x=>x.complete&&x.naturalWidth>0)')
     # Remove scenery and the contact shadow so they cannot conceal gaps.
     page.evaluate('paused=true;canvas.width=260;canvas.height=300;shadow=()=>{}')
     for k, name in enumerate(['fox', 'bear', 'panda', 'wolf', 'lamb']):
@@ -44,5 +44,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
 }""", k)
         print(name, '97 frames', broken, 'splits', floor_error, 'px ground error', slide, 'px slip')
         assert not broken and floor_error <= 1 and slide < 1e-6, (name, examples)
+    for k in range(5):
+        assert page.evaluate('k=>{let arm=armImage(k),[x,y]=shoulders[k];return !!arm && arm.getContext("2d").getImageData(arm.width>>1,arm.height>>1,1,1).data[3]>160 && y>=40 && x<=45}',k)
     browser.close()
     server.shutdown()

@@ -12,7 +12,7 @@ function line(x,y,a,b,h,w=2){path('M'+x+' '+y+'L'+a+' '+b,null,h,w)}
 const captions=[
 [0,'Так вот откуда всё это…'],[10,'Волчонок вырезал узор на дверцах.'],[15,'Барашек вязал шарф для долгих вечеров.'],[20,'Пандочка спрятала между страницами золотой лист.'],[25,'А Мишка принёс мёд. Одну баночку он так и оставил на пне.'],[30,'Сегодня я наконец узнал историю своей библиотеки.'],[34,'Тук-тук-тук… Кто там?'],[42,'— Мы думали, ты уже нашёл нашу книгу!'],[50,'— Только сегодня!'],[56,'Оказывается, она построена не только из дерева, бумаги и чернил.'],[64,'Она построена из маленьких частей большой дружбы.'],[72,'Самые прекрасные истории складываются из маленьких частей, которыми мы делимся друг с другом.']]
 const atlas={}
-for(let key of ['fox','things','friends','places','party']){
+for(let key of ['fox','things','poses','friends','places','party']){
  let im=atlas[key]=new Image()
  im.onload=()=>draw()
  im.onerror=()=>warn('Не удалось загрузить часть иллюстраций. Задачи доступны. Обновите страницу для повторной загрузки.')
@@ -45,10 +45,34 @@ function room(stars=false){
 function shadow(x,y,w,h){
  group(x,y,1,0,()=>{c.scale(1,h/w);let g=c.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,'#241005bb');g.addColorStop(1,'#180d0300');oval(0,0,w,w,g,null)})
 }
+// Integrated torso, elbows and held object. Offsets align the neck and hips,
+// excluding the backpack and the tails from the body centre.
+const carried={
+ honey:[0,0,-10,161],book:[1,0,-17,169],cover:[2,0,-17,166],
+ wool:[0,1,-7,160],cup:[1,1,0,151],tea:[2,1,0,153]
+}
+const shoulders=[[36,54],[42,55],[39,54],[42,54],[41,44]]
+const softArms=[]
+function armImage(k){
+ if(softArms[k])return softArms[k]
+ const source=atlas[k?'friends':'fox']
+ if(!source.complete||!source.naturalWidth)return
+ const b=k?parts[k-1][2]:foxParts[4]
+ const layer=document.createElement('canvas')
+ layer.width=b[2];layer.height=b[3]
+ const ctx=layer.getContext('2d')
+ ctx.drawImage(source,...b,0,0,layer.width,layer.height)
+ ctx.globalCompositeOperation='destination-in'
+ const mask=ctx.createLinearGradient(0,0,layer.width*.32,0)
+ mask.addColorStop(0,'transparent');mask.addColorStop(1,'black')
+ ctx.fillStyle=mask;ctx.fillRect(0,0,layer.width,layer.height)
+ return softArms[k]=layer
+}
 function reach(k,x,y,tx,ty,thickness){
  let len=Math.hypot(tx-x,ty-y),a=Math.atan2(ty-y,tx-x)
- let w=Math.max(len*1.35,thickness*1.12),box=k?parts[k-1][2]:foxParts[4]
- group(x,y,1,a,()=>{if(x<0)c.scale(1,-1);sprite(k?'friends':'fox',box,len*.48,0,w,thickness)})
+ let w=Math.max(len*1.45,thickness*1.35),arm=armImage(k)
+ if(!arm)return
+ group(x,y,1,a,()=>{if(x<0)c.scale(1,-1);c.drawImage(arm,len-w*.81,-thickness/2,w,thickness)})
 }
 function foxFace(x,y,w,r){
  let blink=!state.reduced&&(t%9.1<.14||Math.abs(t%9.1-4.1)<.083)
@@ -112,6 +136,11 @@ function critter(k,x,y,size,opts={}){
  leg(k,1,...feet[1],delta,sit)
  leg(k,-1,...feet[0],delta,sit)
  group(-sit*4,delta,1,0,()=>{
+ const poseData=carried[hold]
+ if(poseData&&atlas.poses.naturalWidth){
+ let [col,row,offset,width]=poseData
+ sprite('poses',[col*512,row*512,512,512],offset,59,width,150)
+ }else{
  if(k)sprite('friends',parts[k-1][1],k===2||k===3?-10:0,66,k==1?130:139,133)
  else sprite('fox',foxParts[2],0,70,111)
  if(hold)prop(hold,10,75,75,.05*S(t*2))
@@ -119,10 +148,12 @@ function critter(k,x,y,size,opts={}){
  let p=i<0?left:right
  if(p===false)continue
  let [a,b]=p||[hold?10+i*29:i*46+i*swing,hold?84:99]
- reach(k,i*32,26,a,b,k?44:38)}
+ const [sx,sy]=shoulders[k]
+ reach(k,i*sx,sy,a,b,k?44:38)}
+ }
  let r=tilt+.026*S(t*1.8+k)
- if(k)sprite('friends',parts[k-1][0],0,-21,166,undefined,r,mirrorHead)
- else foxFace(0,-23,167,r)
+ if(k)sprite('friends',parts[k-1][0],0,-40,153,undefined,r,mirrorHead)
+ else foxFace(0,-41,157,r)
  })
  })
 }
@@ -138,19 +169,19 @@ function page(p){
  let f=i/11,sy=412+127*f,ex=x+(X-x)*f,ey=y+(Y-y)*f
  path('M300 '+sy+' Q'+((ex+300)*.5+36*h)+' '+((sy+ey)*.5-27)+' '+ex+' '+ey,null,'#a85e284d',1.4)}
  c.restore()}
- return [x,y]
+ return [x+.32*(X-x)+13*h,y+.32*(Y-y)]
 }
-// The shoulder sits under the cheek. Keep the paw at a constant scale
+// The shoulder blends into the side of the torso. Keep the paw at a constant scale
 // and vary only the length of the orange forearm as the page turns.
 function readingPaw(sx,sy,tx,ty,side){
- const im=atlas.fox
- if(!im.naturalWidth)return
+ const im=armImage(0)
+ if(!im)return
  const angle=Math.atan2(ty-sy,tx-sx),dist=Math.hypot(tx-sx,ty-sy)
  const cuff=Math.max(9,dist-38)
  group(sx,sy,1,angle,()=>{
   c.scale(1,side)
-  c.drawImage(im,658,854,323,182,-26,-35,cuff+27,70)
-  c.drawImage(im,980,854,207,182,cuff,-35,69,70)
+  c.drawImage(im,0,0,323,182,-13,-35,cuff+14,70)
+  c.drawImage(im,322,0,207,182,cuff,-35,69,70)
  })
 }
 function reader(mode,u){
@@ -180,9 +211,9 @@ function reader(mode,u){
  else prop(chapterArt==5?'cover':'mail',0,0,51)})
  xx=422-33*ease(u-1);yy=yp-22-25*ease(u-1)}
  if(mode=='write')line(xx-14,yy+11,xx+51,yy-91,ink,5)
- readingPaw(cx-50-14*p*m,312+breath-9*m,lx,ly,-1)
- readingPaw(cx+57,315+breath-9*m,xx,yy,1)
- foxFace(cx-5,202+breath-9*m,327,tilt)
+ readingPaw(cx-41-12*p*m,338+breath,lx,ly,-1)
+ readingPaw(cx+41,338+breath,xx,yy,1)
+ foxFace(cx-5,182+breath-9*m,304,tilt)
  if(tea)for(let i=-1;i<=1;i++)path('M'+(271+i*13)+' 379q'+(15*S(t*2+i))+' -18 0 -33t0 -26',null,'#fff7',2)
 }
 function memory(k,u){
@@ -200,9 +231,9 @@ function memory(k,u){
  line(-26,-74,26,-74,ink,34);line(-26,-74,26,-74,'#9b7952',28);line(-26,-81,26,-81,'#e1ba76',5)})
  if(f==1)oval(417,263,7+2*q,7+2*q,'#ffec9880',null)}
  if(k==4){
- critter(4,351,295,1.54,{left:[-37,62+q*10],right:[37,62-q*10],tilt:q*.055,flip:true})
+ critter(4,351,295,1.54,{left:[-34,74+q*7],right:[34,74-q*7],tilt:q*.055,flip:true})
  prop('scarf',351,458,132)
- for(let i of [-1,1])line(351+i*60,391-i*q*17,351-i*45,323+i*q*17,paper,4)
+ for(let i of [-1,1])line(351+i*60,415+i*q*11,351-i*45,323+i*q*17,paper,4)
  path('M350 468Q320 546 211 501',null,'#9f301a',4)
  prop('wool',185,495,109)}
  if(k==2){
@@ -242,7 +273,7 @@ function party(u,tea=false,credits=false){
  critter(2,186,289,.76,{left:[-34,91],right:[27,91-12*pour],tilt:.09*pour})
  critter(4,416,288,.76,{flip:true,right:[32,92+6*a],left:[-28,88-6*a],tilt:.07*a})
  stool(57,418)
- critter(1,72,314,.82,{sit,right:credits?[11,39+a*5]:undefined,tilt:.08*S(pi*sit)})
+ critter(1,72,314,.82,{sit,hold:credits?undefined:'tea',right:credits?[11,84+a*5]:undefined,tilt:.08*S(pi*sit)})
  stool(543,418)
  critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),right:[52+a*4,87]})
  critter(0,301,302,.81,{hold:'cup',tilt:.055*S(u)})
