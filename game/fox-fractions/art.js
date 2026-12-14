@@ -227,6 +227,25 @@ function reader(mode,u){
  foxFace(cx-5,182+breath-9*m,304,tilt)
  if(tea)for(let i=-1;i<=1;i++)path('M'+(271+i*13)+' 379q'+(15*S(t*2+i))+' -18 0 -33t0 -26',null,'#fff7',2)
 }
+// Draw the panda's paws above the tabletop. Keep the pads at a fixed
+// size and bend the forearm between the moving shoulder and the grip.
+function pandaPaw(sx,sy,ex,ey,tx,ty){
+ const im=atlas.friends
+ if(!im.complete||!im.naturalWidth)return
+ const angle=Math.atan2(ty-ey,tx-ex)
+ const wx=tx-19*Math.cos(angle),wy=ty-19*Math.sin(angle)
+ const steps=40
+ for(let i=0;i<steps;i++){
+  const u=(i+.5)/steps,v=1-u
+  const x=v*v*sx+2*u*v*ex+u*u*wx,y=v*v*sy+2*u*v*ey+u*u*wy
+  const dx=2*(v*(ex-sx)+u*(wx-ex)),dy=2*(v*(ey-sy)+u*(wy-ey))
+  const width=Math.hypot(dx,dy)/steps+1.25,h=(69-7*u)*(1-v**7)
+  group(x,y,1,Math.atan2(dy,dx),()=>{
+   c.drawImage(im,353+i*182/steps,707,182/steps+1,162,-width/2,-h/2,width,h)
+  })
+ }
+ group(wx,wy,1,angle,()=>c.drawImage(im,534,707,91,162,-1,-31,39,62))
+}
 function memory(k,u){
  plate('places',k-1)
  let q=S(5*u)
@@ -248,14 +267,19 @@ function memory(k,u){
  path('M350 468Q320 546 211 501',null,'#9f301a',4)
  prop('wool',185,495,109)}
  if(k==2){
- let f=ease(u/2)
- const lay=ease((u-2.2)/2)
- critter(2,246,291,1.48,{right:[68+31*f,42+48*f],left:[-38+35*lay,78+21*lay],tilt:.055*q})
- if(bg.naturalWidth&&atlas.places.naturalWidth)c.drawImage(atlas.places,631,456,619,165,0,439,600,161)
+ const f=ease(u/2),lay=ease((u-2.2)/2)
+ const bx=219+7*lay,by=442+31*lay,r=.17-.42*lay
+ const lx=357+20*f,ly=393+50*f
+ const dy=1.48*.85*S(t*2.7+2)
+ critter(2,246,291,1.48,{left:false,right:false,tilt:.055*q})
+ if(atlas.places.naturalWidth)c.drawImage(atlas.places,631,456,619,165,0,439,600,161)
  shadow(404,526,179,38)
  prop('spread',403,475,270)
- prop('leaf',347+44*f,355+89*f,85,.33)
- prop('book',196+58*lay,407+72*lay,96,.17-.42*lay)}
+ prop('leaf',lx,ly,85,.33)
+ shadow(bx,by+54,52,10)
+ prop('book',bx,by,96,r)
+ pandaPaw(224,342+dy,151,391+31*lay,bx-32*Math.cos(r),by-32*S(r))
+ pandaPaw(290,346+dy,312+7*f,399+27*f,lx-27,ly+21)}
 }
 function stool(x,y){
  group(x,y,1,0,()=>{

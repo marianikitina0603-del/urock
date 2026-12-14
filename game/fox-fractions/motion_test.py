@@ -46,5 +46,34 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         assert not broken and floor_error <= 1 and slide < 1e-6, (name, examples)
     for k in range(5):
         assert page.evaluate('k=>{let arm=armImage(k),[x,y]=shoulders[k];return !!arm && arm.getContext("2d").getImageData(arm.width>>1,arm.height>>1,1,1).data[3]>160 && y>=40 && x<=45}',k)
+    # Sample the final composited scene as well as the separate props. A
+    # connected arm can still disappear under the table or under the book.
+    result = page.evaluate("""()=>{
+      canvas.width=canvas.height=600
+      const drawPaw=pandaPaw,drawProp=prop
+      let targets={},hands=[],checked=0,min=Infinity
+      prop=(name,...args)=>{targets[name]=args;drawProp(name,...args)}
+      pandaPaw=(...args)=>{hands.push(args);drawPaw(...args)}
+      for(let j=0;j<=120;j++){
+        hands=[];targets={};t=20+j/24;memory(2,j/24)
+        if(hands.length!==2)throw Error('Missing paw '+j)
+        const grips=hands.map(a=>c.getImageData(a[4]-12,a[5]-12,24,24).data)
+        hands.forEach((a,i)=>{
+          const x=a[4]-12,y=a[5]-12,key=i?'leaf':'book'
+          c.clearRect(0,0,600,600);drawProp(key,...targets[key])
+          const object=c.getImageData(x,y,24,24).data
+          c.clearRect(0,0,600,600);drawPaw(...a)
+          const paw=c.getImageData(x,y,24,24).data
+          let n=0
+          for(let k=0;k<paw.length;k+=4)
+            if(object[k+3]>100&&paw[k+3]>250&&
+               [0,1,2].every(d=>Math.abs(paw[k+d]-grips[i][k+d])<6))n++
+          if(n<35)throw Error('Grip lost '+key+' '+j+' '+n)
+          min=Math.min(n,min);checked++
+        })
+      }
+      return [checked,min]
+    }""")
+    print('Panda grip checks, minimum visible overlap', result)
     browser.close()
     server.shutdown()
