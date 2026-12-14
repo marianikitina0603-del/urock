@@ -153,7 +153,7 @@ function critter(k,x,y,size,opts={}){
  sprite('poses',[col*512,row*512,512,512],offset,59,width,150)
  }else{
  // The far shoulder sits behind the apron.
- const behindApron=k===3&&right&&right[0]>80
+ const behindApron=k===3&&right
  if(behindApron)reach(k,27,34,...right,42)
  if(k)sprite('friends',parts[k-1][1],k===2||k===3?-10:0,66,k==1?130:139,133)
  else sprite('fox',foxParts[2],0,70,111)
@@ -167,7 +167,7 @@ function critter(k,x,y,size,opts={}){
  reach(k,i<0?l:r,sy,a,b,k?41:35)}
  }
  let r=tilt+.026*S(t*1.8+k)
- if(k)sprite('friends',parts[k-1][0],0,-40,153,undefined,r,mirrorHead)
+ if(k)sprite('friends',parts[k-1][0],0,k===4?-28:-40,153,undefined,r,mirrorHead)
  else foxFace(0,-41,157,r)
  })
  })
@@ -324,25 +324,46 @@ function party(u,tea=false){
  left:[-50-47*hug,94-64*hug+a*5],right:[50+47*hug,94-64*hug-a*5]})
  return
  }
- const pour=ease((u-4)/2)*(1-ease((u-9)/2)),knit=ease((u-8)/3)
- const cupX=180+18*pour,cupY=364-11*pour
- critter(2,186,289,.76,{left:false,right:false,tilt:.09*pour})
- critter(4,416,288,.76,{flip:true,right:false,left:false,tilt:.07*a})
+ const sip=ease((u-4)/2)*(1-ease((u-8)/2))
+ const cupX=184,cupY=361-17*sip+.646*S(t*2.7+2)
+ critter(2,186,289,.76,{left:false,right:false,tilt:.055*sip})
+ critter(4,416,288,.76,{flip:true,hold:'wool',tilt:.05*a})
  stool(57,418)
  critter(1,72,314,.82,{sit,hold:'tea',tilt:.08*S(pi*sit)})
  stool(543,418)
- critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),right:[52+a*4,98]})
+ critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),left:[-37,98],right:[67+a*2,93]})
  critter(0,301,302,.81,{hold:'cup',tilt:.055*S(u)})
  if(atlas.party.naturalWidth){
  c.save();c.beginPath();c.ellipse(300,546,268,129,0,0,pi*2);c.clip();c.drawImage(atlas.party,632,687,615,315,30,413,540,269);c.restore()}
- if(pour>.65)line(cupX+14,cupY+7,213,456,'#e19443',3)
- prop('cup',cupX,cupY,60,pour*.8)
- for(let i of [-1,1])reach(2,186+(i<0?-14:24),325+.646*S(t*2.7+2),cupX+i*20,cupY+6,30,i)
- for(let [x,y] of [[114,510],[213,462],[383,465],[486,510]])prop('cup',x,y,65)
- path('M408 360Q425 '+(414+10*a)+' 443 '+(370+88*knit),null,'#ad4525',3)
- prop('wool',416+33*knit,365+96*knit,61,.19*a)
- for(let i of [-1,1])reach(4,416+i*23,322+.646*S(t*2.7+4),416+i*(19+8*knit)+6*knit,365+i*4*a+5*knit,32,i)
- prop('honey',305,514,74)
+ prop('cup',cupX,cupY,57)
+ for(let i of [-1,1])reach(2,186+(i<0?-14:24),319+.646*S(t*2.7+2),cupX+i*20,cupY+6,30,i)
+ for(let x of [91,509])prop('cup',x,509,57)
+ prop('honey',453,550,52)
+}
+// Close the left board around the spine. Only the visible face of the
+// moving board is painted. Keep the stationary pages under the cover.
+function closeAlbum(u){
+ const p=ease(u/2.7),d=Math.cos(pi*p),lift=33*S(pi*p)
+ const x=300-74*ease((p-.45)/.55),y=508,w=148,h=157
+ const [sx,sy,sw,sh]=items.spread
+ group(x,y,1,0,()=>{
+  shadow(0,68,142,18)
+  if(d>0){
+   sprite('things',[sx+sw/2,sy,sw/2,sh],w/2,0,w,h)
+   c.save();c.transform(d,lift/w,0,1,0,0)
+   sprite('things',[sx,sy,sw/2,sh],-w/2,0,w,h)
+   c.restore()
+  }else{
+   if(p<1){
+    const inset=ease((p-.64)/.34)
+    sprite('things',[sx+sw/2,sy,sw/2,sh],w/2,-5*inset,w-28*inset,h-35*inset)
+   }
+   c.save();c.transform(-d,-lift/w,0,1,0,0)
+   sprite('things',items.cover,w/2,0,w,h)
+   c.restore()
+  }
+  if(Math.abs(d)<.05)line(0,-h/2-lift,0,h/2,'#674328',3)
+ })
 }
 function door(u,shelf){
  let p=shelf?ease(u/2.2)*(1-ease((u-2.8)/2.2)):ease(u/5),a=ease((u-5)/1.35)
@@ -357,9 +378,7 @@ function movie(u){
  else if(u<42)door(u-35,false)
  else if(u<56)party(u-42)
  else if(u<72)party(u-56,true)
- else {party(u-56,true);let a=ease((u-72)/3)
- if(a<1){prop('spread',300,494,395);page(a)}
- group(300,481,1,-.14,()=>{c.globalAlpha=a;prop('cover',0,0,163)})}
+ else {party(u-56,true);closeAlbum(u-72)}
 }
 function draw(){
  c.setTransform(canvas.width/600,0,0,canvas.width/600,0,0);c.lineJoin=c.lineCap='round'

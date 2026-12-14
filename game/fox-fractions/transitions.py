@@ -22,14 +22,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       window.audit={frames:0,actors:0,counts:{},min:{},errors:[]}
       const originalSprite=sprite,actor=critter
       const test=new OffscreenCanvas(46,46).getContext('2d',{willReadFrequently:true})
-      const bodies={},arms={},legs={},integrated={}
+      const bodies={},arms={},legs={},integrated={},heads={},cups=[]
       let who,layer
       c.drawImage=(...args)=>{if(layer)layer.push([c.getTransform(),args])}
       shadow=plate=prop=path=line=oval=room=()=>{}
+      prop=(item,x,y,w,r=0)=>{if(item==='cup')cups.push([x,y,r]);if(item==='wool'&&scene==='film'&&t>=56)throw Error('Loose yarn')}
       const capture=(list,fn,args)=>{
         const save=layer;layer=list;fn(...args);layer=save
       }
       sprite=(name,box,...args)=>{
+        if(box===parts[3][0])capture(heads[4]=[],originalSprite,[name,box,...args])
         if(name==='poses'||box===foxParts[2]||parts.some(row=>box===row[1])){
           if(box===foxParts[2])who=0
           integrated[who]=name==='poses'
@@ -65,8 +67,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         if(n<3&&!audit.errors.some(e=>e[0]===scene&&e[2]===k&&e[3]===key))audit.errors.push([scene,t,k,key,n,x,y])
       }
       window.sample=(mode,u,chapter=0)=>{
-        for(const table of [bodies,arms,legs,integrated])for(const id in table)delete table[id]
-        scene=mode;film=t=u;since=0;chapterArt=chapter;draw();audit.frames++
+        for(const table of [bodies,arms,legs,integrated,heads])for(const id in table)delete table[id]
+        cups.length=0;scene=mode;film=t=u;since=0;chapterArt=chapter;draw();audit.frames++
+        if(mode==='film'&&u>=56){
+          if(!integrated[4]||cups.length!==3||cups[0][2]!==0||cups[0][1]>370)throw Error('Tea props '+u)
+        }
+        if(heads[4]){
+          const [m,args]=heads[4][0],point=[m,args.slice()]
+          point[1][6]+=args[8]*.46
+          check(4,'neck',bodies[4],heads[4],point)
+        }
         for(const k of Object.keys(bodies)){
           audit.actors++
           if(!integrated[k]&&arms[k]?.length!==2)throw Error('Missing arms '+k+' '+mode+' '+u)
