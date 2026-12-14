@@ -66,3 +66,6 @@ progress{accent-color:#c89042;width:100%}
  h1{font-size:39px}.answer input:not([type=text]){width:4.7em}
 }
 @media print{body,article{background:white!important;color:black!important;box-shadow:none}aside,header,button,#warn{display:none}main{display:block;width:100%}article{padding:0;margin:0}section{break-inside:avoid}}
+.mail button::before{content:"";flex:0 0 52px;height:40px;background:url(things.webp) -2px -8px / 182px 182px no-repeat}
+.mail button:disabled::before{filter:sepia(.75)}
+@media(max-width:500px){.mail button{padding:10px;gap:8px}.mail button::before{flex-basis:38px;height:32px;background-size:136px 136px;background-position:-2px -6px}}
