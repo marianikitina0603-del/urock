@@ -169,24 +169,35 @@ function page(p){
  let f=i/11,sy=412+127*f,ex=x+(X-x)*f,ey=y+(Y-y)*f
  path('M300 '+sy+' Q'+((ex+300)*.5+36*h)+' '+((sy+ey)*.5-27)+' '+ex+' '+ey,null,'#a85e284d',1.4)}
  c.restore()}
- return [x+.32*(X-x)+13*h,y+.32*(Y-y)]
+ return [x+.32*(X-x)+24*h,y+.32*(Y-y)+20*h]
 }
-// The shoulder blends into the side of the torso. Keep the paw at a constant scale
-// and vary only the length of the orange forearm as the page turns.
-function readingPaw(sx,sy,tx,ty,side){
- const im=armImage(0)
- if(!im)return
- const angle=Math.atan2(ty-sy,tx-sx),dist=Math.hypot(tx-sx,ty-sy)
- const cuff=Math.max(9,dist-38)
- group(sx,sy,1,angle,()=>{
+// Keep the shoulder inside the orange fur. Follow a quadratic curve to
+// the wrist, then rotate the entire paw along its final tangent.
+function readingPaw(cx,sy,tx,ty,side){
+ const im=atlas.fox
+ if(!im.complete||!im.naturalWidth)return
+ const sx=cx+side*34+6,ex=cx+side*59,ey=sy+30
+ const angle=Math.atan2(Math.max(43,ty-ey),tx-ex)
+ const wx=tx-25*Math.cos(angle),wy=ty-25*Math.sin(angle)
+ const steps=36
+ for(let i=0;i<steps;i++){
+  const u=(i+.5)/steps,v=1-u
+  const x=v*v*sx+2*u*v*ex+u*u*wx,y=v*v*sy+2*u*v*ey+u*u*wy
+  const dx=2*(v*(ex-sx)+u*(wx-ex)),dy=2*(v*(ey-sy)+u*(wy-ey))
+  const width=Math.hypot(dx,dy)/steps+1.3,h=57*(1-v**6)
+  group(x,y,1,Math.atan2(dy,dx),()=>{
+   c.scale(1,side)
+   c.drawImage(im,745+i*235/steps,854,235/steps+1,182,-width/2,-h/2,width,h)
+  })
+ }
+ group(wx,wy,1,angle,()=>{
   c.scale(1,side)
-  c.drawImage(im,0,0,323,182,-13,-35,cuff+14,70)
-  c.drawImage(im,322,0,207,182,cuff,-35,69,70)
+  c.drawImage(im,979,854,208,182,-1,-28.5,58,57)
  })
 }
 function reader(mode,u){
  let turn=mode=='turn',p=turn?ease((u-.39)/.71):0,m=turn?ease((u-.16)/.23)*(1-ease((u-1.10)/.20)):0
- let lean=44*p*m,breath=2*S(t*2.1),cx=263-lean
+ let lean=(48*p-32*(1-p)**3)*m,breath=2*S(t*2.1),cx=263-lean
  let tea=mode=='tea',hint=mode=='hint'
  sprite('fox',foxParts[3],129,421,232,undefined,-.4+.06*S(t*2),true)
  sprite('fox',foxParts[2],cx,389+breath,213)
@@ -194,10 +205,10 @@ function reader(mode,u){
  if(bg.naturalWidth)c.drawImage(bg,0,975,1254,279,0,466.5,600,133.5)
  shadow(299,533,258,64)
  prop('spread',300,479,433)
- let [a,b]=page(p),xx=382+(a-382)*m,yy=417+(b-417)*m
- let lx=161-44*m*ease((p-.42)/.4),ly=431+18*m
+ let [a,b]=page(p),xx=365+(a-365)*m,yy=408+(b-408)*m
+ let lx=177+21*m*(1-p)**3-60*m*ease((p-.42)/.4),ly=412+37*m
  if(mode=='read'||mode=='write'){xx=257+122*(u*.32%1);yy=437+Math.floor(u*.32)%4*18}
- if(mode=='scarf'){prop('scarf',450,399,157);xx+=62*ease(u);yy-=50*ease(u)}
+ if(mode=='scarf'){prop('scarf',450,399,157);xx+=50*ease(u);yy-=24*ease(u)}
  if(tea||hint){prop(tea?'cup':'book',278,411,tea?138:108,-.08);xx=330;yy=420;lx=224;ly=423}
  if(mode=='letter'){
  let f=ease(u),z=ease((u-.65)/.7)
@@ -211,8 +222,8 @@ function reader(mode,u){
  else prop(chapterArt==5?'cover':'mail',0,0,51)})
  xx=422-33*ease(u-1);yy=yp-22-25*ease(u-1)}
  if(mode=='write')line(xx-14,yy+11,xx+51,yy-91,ink,5)
- readingPaw(cx-41-12*p*m,338+breath,lx,ly,-1)
- readingPaw(cx+41,338+breath,xx,yy,1)
+ readingPaw(cx,327+breath,lx,ly,-1)
+ readingPaw(cx,327+breath,xx,yy,1)
  foxFace(cx-5,182+breath-9*m,304,tilt)
  if(tea)for(let i=-1;i<=1;i++)path('M'+(271+i*13)+' 379q'+(15*S(t*2+i))+' -18 0 -33t0 -26',null,'#fff7',2)
 }
