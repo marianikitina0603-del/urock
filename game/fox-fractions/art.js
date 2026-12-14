@@ -48,38 +48,78 @@ function shadow(x,y,w,h){
 function reach(k,x,y,tx,ty,thickness){
  let len=Math.hypot(tx-x,ty-y),a=Math.atan2(ty-y,tx-x)
  let w=Math.max(len*1.35,thickness*1.12),box=k?parts[k-1][2]:foxParts[4]
- group(x,y,1,a,()=>{if(Math.cos(a)<0)c.scale(1,-1);sprite(k?'friends':'fox',box,len*.48,0,w,thickness)})
+ group(x,y,1,a,()=>{if(x<0)c.scale(1,-1);sprite(k?'friends':'fox',box,len*.48,0,w,thickness)})
 }
 function foxFace(x,y,w,r){
  let blink=!state.reduced&&(t%9.1<.14||Math.abs(t%9.1-4.1)<.083)
  sprite('fox',foxParts[+blink],x,y,w,undefined,r)
 }
+// One complete foot per character. The last two values give the ankle
+// and sole in source pixels. The two legs in the original atlas overlap.
+const limb=[
+ ['fox',772,1061,259,1136,1229],
+ ['friends',31,1046,137,1104,1169],
+ ['friends',345,1049,117,1109,1165],
+ ['friends',661,1047,119,1111,1168],
+ ['friends',991,1046,89,1122,1164]
+]
+// Coordinates local to a body travelling from 0 to length in even strides.
+// Foot contact is fixed in world coordinates during the stance interval.
+function stride(distance,length,i){
+ if(!length)return [0,0]
+ const count=2*Math.max(1,Math.round(length/52)),unit=length/count
+ const n=Math.min(count-1,Math.floor(distance/unit)),u=cl(distance/unit-n)
+ const swinging=n%2===0?i===1:i===-1
+ const x=swinging?Math.max(0,n-1)+(Math.min(count,n+1)-Math.max(0,n-1))*ease(u):n
+ return [x*unit-distance,swinging?S(pi*u)**2:0]
+}
+function leg(k,i,move,lift,dy,sit){
+ let [sheet,x,y,w,joint,sole]=limb[k],im=atlas[sheet]
+ if(!im.naturalWidth)return
+ const footWidth=[46,47,43,43,32][k],footHeight=(sole-joint)*footWidth/w
+ let hip=i*(k===1?20:17),fx=i*[21,23,21,21,20][k]+move+sit*17
+ const bottom=157-12*lift-sit*3,ankle=bottom-footHeight,top=dy+79
+ shadow(fx,157,footWidth*.71*(1-.35*lift),6-2*lift)
+ // Tilt the shin between the hip and ankle, keeping the foot level.
+ const base=fx-footWidth*.12
+ c.save()
+ if(k===1){
+  // The neighbouring leg starts at x=158 in the source.
+  const edge=fx+footWidth*.37
+  c.beginPath();c.moveTo(fx-100,top);c.lineTo(edge+hip-base,top)
+  c.lineTo(edge,ankle);c.lineTo(edge,ankle+4);c.lineTo(fx-100,ankle+4);c.clip()
+ }
+ c.translate(base,ankle)
+ c.transform(1,0,(base-hip)/Math.max(1,ankle-top),1,0,0)
+ c.drawImage(im,x,y,w,joint-y+1,-footWidth*.38,top-ankle,footWidth,ankle-top+1)
+ c.restore()
+ if(k===1){
+  c.save();c.beginPath();c.moveTo(fx-30,ankle-1);c.lineTo(fx+17,ankle-1)
+  c.lineTo(fx+17,ankle+3);c.lineTo(fx+25,ankle+9);c.lineTo(fx+25,bottom+2);c.lineTo(fx-30,bottom+2);c.clip()
+ }
+ c.drawImage(im,x,joint,w,sole-joint+2,fx-footWidth/2,ankle,footWidth,footHeight+2*footWidth/w)
+ if(k===1)c.restore()
+}
 function critter(k,x,y,size,opts={}){
- let {walk=0,sit=0,flip=false,tilt=0,left,right,hold,mirrorHead=false}=opts
- let phase=t*8.6,step=S(phase)*walk,bob=Math.abs(step)*5+S(t*2.7)*1.5
- shadow(x,y+size*158,91*size,16*size)
+ let {travel=0,route=0,sit=0,flip=false,tilt=0,left,right,hold,mirrorHead=false}=opts
+ let feet=[stride(travel/size,route/size,-1),stride(travel/size,route/size,1)]
+ let lift=feet[0][1]+feet[1][1],swing=(feet[0][0]-feet[1][0])*.45
+ let delta=-lift*3.3+sit*19+S(t*2.7+k)*.85
+ shadow(x,y+size*157,73*size,9*size)
  group(x,y,size,0,()=>{
  if(flip)c.scale(-1,1)
- let delta=-bob+sit*23
  if(!k)sprite('fox',foxParts[3],-73,95+delta,127,undefined,-.31+.1*S(t*2),true)
- for(let i of [-1,1]){
- let lift=walk*Math.max(0,i*Math.cos(phase)),dy=157-lift*17
- let px=24*i+step*i*11+sit*13
- if(k){
- let [bx,by,bw,bh]=parts[k-1][3],split=[.52,.51,.51,.51][k-1]
- let piece=i<0?[bx,by,bw*split,bh]:[bx+bw*split,by,bw*(1-split),bh]
- sprite('friends',piece,px,dy-40+sit*9,53,85-17*sit,.17*step*i-.32*sit)
- }else sprite('fox',foxParts[5],px,dy-21,55,54,-.22*lift)
- }
- group(0,delta,1,0,()=>{
+ leg(k,1,...feet[1],delta,sit)
+ leg(k,-1,...feet[0],delta,sit)
+ group(-sit*4,delta,1,0,()=>{
  if(k)sprite('friends',parts[k-1][1],k===2||k===3?-10:0,66,k==1?130:139,133)
  else sprite('fox',foxParts[2],0,70,111)
  if(hold)prop(hold,10,75,75,.05*S(t*2))
  for(let i of [-1,1]){
  let p=i<0?left:right
  if(p===false)continue
- let [a,b]=p||[hold?10+i*29:i*52-i*step*18,hold?84:103]
- reach(k,i*40,49,a,b,k?42:36)}
+ let [a,b]=p||[hold?10+i*29:i*46+i*swing,hold?84:99]
+ reach(k,i*32,26,a,b,k?44:38)}
  let r=tilt+.026*S(t*1.8+k)
  if(k)sprite('friends',parts[k-1][0],0,-21,166,undefined,r,mirrorHead)
  else foxFace(0,-23,167,r)
@@ -150,7 +190,8 @@ function memory(k,u){
  let q=S(5*u)
  if(k==1){
  prop('honey',133,324,88)
- critter(1,206+57*u,316,1.28,{walk:1,hold:'honey'});return}
+ const walk=scene=='film'?57*u:0
+ critter(1,scene=='film'?206+walk:335,316,1.28,{travel:walk,route:walk?285:0,hold:'honey'});return}
  if(k==3){
  let f=ease(u/1.6)
  critter(3,227,292,1.42,{right:[94,27+q*19],tilt:q*.052})
@@ -166,34 +207,59 @@ function memory(k,u){
  prop('wool',185,495,109)}
  if(k==2){
  let f=ease(u/2)
- critter(2,246,291,1.48,{right:[68+31*f,42+48*f],tilt:.055*q})
+ const lay=ease((u-2.2)/2)
+ critter(2,246,291,1.48,{right:[68+31*f,42+48*f],left:[-38+35*lay,78+21*lay],tilt:.055*q})
  if(bg.naturalWidth&&atlas.places.naturalWidth)c.drawImage(atlas.places,631,456,619,165,0,439,600,161)
  shadow(404,526,179,38)
  prop('spread',403,475,270)
  prop('leaf',347+44*f,355+89*f,85,.33)
- prop('book',515-28*ease(u/3),312+151*ease((u-2.2)/2),96,.17)}
+ prop('book',196+58*lay,407+72*lay,96,.17-.42*lay)}
+}
+function stool(x,y){
+ group(x,y,1,0,()=>{
+ shadow(0,30,67,12)
+ const velvet=c.createLinearGradient(-55,0,55,0)
+ velvet.addColorStop(0,'#3c1414');velvet.addColorStop(.52,'#ae4f2d');velvet.addColorStop(1,'#481c18')
+ path('M-54 0 L-50 24 Q0 44 50 24 L54 0Z',velvet,ink)
+ oval(0,0,54,13,'#9b4128',gold)
+ path('M-50 20 Q0 39 50 20',null,gold,1.3)})
 }
 function party(u,tea=false,credits=false){
  let f=ease(u/4),sit=ease((u-1)/2),a=S(u*3)
  plate('party',tea?2:1)
- critter(1,99+f*10,tea?315:309,.98,{sit:tea?sit:0,walk:u<2?1:0,hold:tea?'':'honey',right:credits?[12,28+a*5]:undefined})
- critter(3,528-32*f,311,.95,{flip:true,hold:tea?'':'cover',left:tea?[-66+a*8,88]:undefined,sit:credits?1:0})
- critter(2,238,tea?213:209,.82,{hold:tea?'':'book',left:tea?[-18,131+a*9]:undefined})
- critter(4,382,tea?207:203,.85,{flip:true,hold:tea?'':'wool',right:tea?[46,83+a*7]:undefined,tilt:.08*a})
- critter(0,tea?305:134+167*f,tea?349:366,.96,{walk:!tea&&u<4?1:0,left:tea?[-34,86]:[-58-49*ease(u-4),49-28*ease(u-4)+a*7],right:tea?[36,84]:[58+49*ease(u-4),49-28*ease(u-4)-a*7]})
- if(tea){
+ if(!tea){
+ critter(2,225,279,.81,{hold:'book'})
+ critter(4,365,279,.81,{flip:true,hold:'wool',tilt:.06*a})
+ critter(1,86,311,.96,{hold:'honey'})
+ critter(3,529-27*f,318,.93,{travel:27*f,route:27,flip:true,hold:'cover'})
+ const hug=ease(u-4)*(1-ease((u-10)/2))
+ critter(0,134+167*f,396,.95,{travel:167*f,route:167,
+ left:[-50-47*hug,94-64*hug+a*5],right:[50+47*hug,94-64*hug-a*5]})
+ return
+ }
+ const pour=ease((u-4)/2)*(1-ease((u-9)/2)),knit=ease((u-8)/3)
+ const cupX=178+20*pour,cupY=364-11*pour
+ critter(2,186,289,.76,{left:[-34,91],right:[27,91-12*pour],tilt:.09*pour})
+ critter(4,416,288,.76,{flip:true,right:[32,92+6*a],left:[-28,88-6*a],tilt:.07*a})
+ stool(57,418)
+ critter(1,72,314,.82,{sit,right:credits?[11,39+a*5]:undefined,tilt:.08*S(pi*sit)})
+ stool(543,418)
+ critter(3,530,314,.82,{flip:true,sit:ease((u-2)/2),right:[52+a*4,87]})
+ critter(0,301,302,.81,{hold:'cup',tilt:.055*S(u)})
  if(atlas.party.naturalWidth){
- c.save();c.beginPath();c.ellipse(300,537,297,128,0,0,pi*2);c.clip();c.drawImage(atlas.party,632,687,615,315,0,405,600,269);c.restore()}
- for(let i=0;i<5;i++)prop('cup',109+94*i,486+26*S(i*2),72)
- prop('cup',227,353+12*a,80,.8+a*.2);if(a>-.4)line(234,374,205,486,'#ebac60',3)
- prop('wool',431,345+102*ease(u/5)+a*4,80,a*.23)
- prop('honey',305,540,76)}
+ c.save();c.beginPath();c.ellipse(300,546,268,129,0,0,pi*2);c.clip();c.drawImage(atlas.party,632,687,615,315,30,413,540,269);c.restore()}
+ if(pour>.65)line(cupX+14,cupY+7,213,456,'#e19443',3)
+ prop('cup',cupX,cupY,60,pour*.8)
+ for(let [x,y] of [[114,510],[213,462],[383,465],[486,510]])prop('cup',x,y,65)
+ path('M408 360Q425 '+(414+10*a)+' 443 '+(370+88*knit),null,'#ad4525',3)
+ prop('wool',416+33*knit,365+96*knit,61,.19*a)
+ prop('honey',305,514,74)
 }
 function door(u,shelf){
  let p=shelf?S(pi*cl(u/5)):ease(u/5),a=ease((u-5)/1.35)
  if(shelf)plate('places',2)
  else{plate('party',0);c.save();c.globalAlpha=a;plate('party',1);c.restore()}
- critter(0,110+243*p,278+55*ease(u)-38*S(pi*cl(u)),1.08,{walk:p>.03&&p<.98?1:0,flip:shelf&&u>2.5,right:p>.82?[56,-38]:undefined})
+ critter(0,110+243*p,shelf?333:278+55*ease(u)-38*S(pi*cl(u)),1.08,{travel:243*(shelf&&u>2.5?1-p:p),route:243,flip:shelf&&u>2.5,right:p>.82&&(!shelf||u<=2.5)?[56,6]:undefined})
 }
 function movie(u){
  if(u<10){room();reader('read',u)}
