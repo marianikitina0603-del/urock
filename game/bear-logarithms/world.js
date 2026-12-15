@@ -16,7 +16,20 @@ art('panda');
 const scrollWalkSeconds=3.2;
 let last=0,painted=0,dist=0,gait=0,dir=1,goal=null,walking=false,afterWalk=null,held=0,pose=0,until=0;
 function react(i){pose=i;until=performance.now()+1150;tone(i===4?620:270);if(i===4)tone(820,.13,.11)}
-function stopWalk(){pose=until=0;goal=null;walking=false;held=0;afterWalk=null;dist=gait=0;dir=1}
+let walkTimeout;
+function resumeWalk(){
+ if(afterWalk||view()!=='road'||!S.autoWalk)return;
+ goTo(1,onArrival);
+ ui.querySelectorAll('.walk button,.speech button').forEach(b=>b.disabled=true);
+ // The destination is durable. Finish even if the canvas stops producing frames.
+ let remaining=scrollWalkSeconds*1000+1800;
+ walkTimeout=setInterval(()=>{
+  if(document.hidden||modal.open||issue)return;
+  remaining-=250;
+  if(remaining<=0){try{onArrival()}finally{clearInterval(walkTimeout)}}
+ },250)
+}
+function stopWalk(){clearInterval(walkTimeout);pose=until=0;goal=null;walking=false;held=0;afterWalk=null;dist=gait=0;dir=1}
 function goTo(p,then){goal=p;walking=true;afterWalk=then}
 function walkBy(dir){if(view()==='road'&&!modal.open&&!afterWalk)goTo(Math.max(0,Math.min(1,S.position+dir*.21)),null)}
 // Position speech in the same CSS pixels as the characters on the path.
@@ -54,7 +67,7 @@ function drawScene(ms){
  const scene=view(),home=scene==='home',road=scene==='road',end=scene==='epilogue',intro=scene==='prologue',isTask=scene==='practice'||scene==='final',study=isTask||scene==='scroll';
  const reduced=S.prefs.reduce,l=home||intro?0:S.retry?Math.min(current().group,4):S.location,c=ctx,small=W<760&&H>560||W/H<1.04;
  const ratio=W/H,t=reduced?1:ms/1000;
- if(road&&!modal.open){
+ if(road&&!modal.open&&!issue){
   if(held&&!afterWalk)goTo(held<0?0:1,null);
   if(walking){
    const dx=goal-S.position;
@@ -67,9 +80,10 @@ function drawScene(ms){
    S.position+=step*dir;
    if(Math.abs(S.position-goal)<.00001){
     S.position=goal;
-    const fn=afterWalk;stopWalk();save();
+    const fn=afterWalk;stopWalk();
     if(fn){fn();return}
     if(S.position===1){onArrival();return}
+    save()
    }
   }
  }

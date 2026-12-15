@@ -1,6 +1,7 @@
 'use strict';
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-function rational(raw) {
+function rationalPair(raw) {
+ if(typeof raw!=='string'&&typeof raw!=='number')return null;
  const s=String(raw??'').trim().replaceAll('−','-').replace(',','.');
  if(s.length>24||!/^[-+]?\d+(?:\.\d+|\/[-+]?\d+)?$/.test(s))return null;
  let [a,b='1']=s.split('/');
@@ -10,7 +11,12 @@ function rational(raw) {
  if(d<0n){n=-n;d=-d}
  let p=n<0n?-n:n,q=d;
  while(q)[p,q]=[q,p%q];
- return d===p?String(n/p):String(n/p)+'/'+String(d/p)
+ return [n/p,d/p]
+}
+function rational(raw){
+ const pair=rationalPair(raw);if(!pair)return null;
+ const [n,d]=pair;
+ return d===1n?String(n):n+'/'+d
 }
 // Compare exact endpoints, including the two unbounded ends.
 function cmp(a,b){
@@ -45,6 +51,8 @@ function domain(d,k){
 }
 const expectedDomain=([a,b,x])=>x==null?[[String(a),String(b),false,false]]:[[String(a),String(x),false,false],[String(x),String(b),false,false]];
 const codes={
+ selection_missing:'Пропущен хотя бы один допустимый логарифм.',
+ selection_extra:'Есть лишние варианты.',
  role_swap:'Проверь, какое число возводят в степень, а какое получают.',
  exponent_sign:'Проверь знак показателя. Отрицательная степень даёт обратное число.',
  fractional_exponent:'Подумай, какой корень соответствует дробному показателю.',
@@ -78,10 +86,13 @@ function check(task,draft){
    return 'domain_exclusion'
   }
   if(f.kind==='many'){
-   if(!Array.isArray(v)||!v.length)return null;
-   const extra=v.find(n=>!ans.includes(n));
-   if(extra!==undefined)return f.errors[extra]||'generic';
-   return ans.every(n=>v.includes(n))?'':'generic'
+   if(v!=null&&(!Array.isArray(v)||v.some(n=>!Number.isInteger(n))))return null;
+   const chosen=new Set(v??[]);
+   const extra=[...chosen].filter(n=>!ans.includes(n));
+   const errors=[];
+   if(ans.some(n=>!chosen.has(n)))errors.push('selection_missing');
+   if(extra.length)errors.push('selection_extra',...extra.map(n=>f.errors[n]||'generic'));
+   return errors.length?errors:''
   }
   if(f.kind==='choice'){
    if(v==null||!f.options.includes(v))return null;
@@ -89,13 +100,14 @@ function check(task,draft){
   }
   let n=rational(v);if(n===null)return null;
   if(n===String(ans))return '';
+  if(f.code==='power_rule'||f.code==='change_base')return f.code;
   if(n!=='0'&&n.replace('-','')===String(ans).replace('-',''))return 'exponent_sign';
   if(f.code==='role_swap'&&task.fields.some(g=>String(g.key)===n))return f.code;
   return f.code==='exponent_sign'||f.code==='role_swap'?'generic':f.code
  });
  const format=results.indexOf(null);
  if(format>=0)return {format:true,index:format};
- return {correct:!results.some(Boolean),errors:[...new Set(results.filter(Boolean))],index:results.findIndex(Boolean)}
+ return {correct:!results.some(Boolean),errors:[...new Set(results.flat().filter(Boolean))],index:results.findIndex(Boolean)}
 }
 // Only authored text uses L{base} and ^[exponent]. Numeric inputs are never HTML.
 function math(s){

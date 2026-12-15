@@ -332,3 +332,9 @@ dialog.mail{width:min(590px,96vw);max-height:96dvh}
  .note .actions{margin-top:5px}
  .note .primary{padding:5px 13px;min-height:36px}
 }
+
+#answer input,#answer select{scroll-margin-block:7px}
+#storageIssue .pop h2{padding-right:0}
+#warning:not(:empty){font-size:clamp(12px,2.4vw,14px);line-height:1.2;pointer-events:none}
+#warning:not(:empty) + #ui{height:calc(100dvh - var(--bar) - 30px)}
+#warning:not(:empty) + #ui :is(.walk,.talkButtons){bottom:max(31px,env(safe-area-inset-bottom))}

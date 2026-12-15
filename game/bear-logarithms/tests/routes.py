@@ -11,6 +11,12 @@ def start():
  global page
  page=b.new_page(viewport=dict(width=w,height=h),reduced_motion='reduce')
  page.on('pageerror',lambda e: errs.append(str(e)))
+ page.on('console',lambda msg: errs.append(msg.text) if msg.type=='error' else None)
+ page.add_init_script("""const set=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(k,v){
+  if(k==='bear.logs.v1.journey')decode(v);
+  return set.call(this,k,v)
+ }""")
  page.on('response', lambda r: errs.append([r.status,r.url]) if r.status>=400 else None)
  page.set_default_timeout(12000)
  page.goto(url,timeout=60000)
@@ -42,6 +48,8 @@ def check_labs():
  for(const a of ['−2','0','1/2','1','2','3'])for(const b of ['−4','0','1','4','1/4']){
   const s=lab(1,2,{a,b});
   total++;
+  if(a==='3'&&b==='4'&&(!s.includes('логарифм по основанию (3) от 4')||/≈|иррационал/.test(s)))res.push('3,4');
+  if(a==='2'&&b==='4'&&!s.includes('логарифм по основанию (2) от 4 = 2'))res.push('2,4');
   if(s.includes('Логарифм существует')!==(['1/2','2','3'].includes(a)&&['1','4','1/4'].includes(b)))res.push([a,b])
  }
  for(const a of ['1/2','2','3','4'])for(let k=-3;k<=3;k++){
@@ -57,7 +65,20 @@ def check_labs():
  for(const a of ['2','3','1/2','1/3'])for(const x of ['1/9','1/4','1/2','1','2','4','9']){
   const el=document.createElement('div');el.innerHTML=lab(3,2,{a,x});
   const path=el.querySelector('path[fill=none]').getAttribute('d');
-  if(/NaN|Infinity/.test(path))res.push([a,x]);total++
+  if(/NaN|Infinity/.test(path))res.push([a,x]);total++;
+  if(a==='2'||a==='1/2'){
+   const svg=el.querySelector('svg'),axis=svg.querySelector('[stroke-dasharray="6 4"]');
+   const axisX=Number(axis.getAttribute('d').slice(1).split(' ')[0]);
+   const origin=svg.querySelector('circle'),unit=+origin.getAttribute('cx')-axisX;
+   const zero=+origin.getAttribute('cy');
+   const points=path.slice(1).split('L').map(p=>p.split(',').map(Number));
+   const visible=points.filter(([u,v])=>v>=22&&v<=svg.viewBox.baseVal.height-22);
+   if(visible.some(([u,v],j)=>u<=axisX||Math.abs((u-axisX)/unit-(a==='2'?2:.5)**((zero-v)/unit))>.01||
+     (j>0&&(u-visible[j-1][0])*(a==='2'?1:-1)<0)))res.push([a,x,'curve']);
+   if(!visible.some(([u,v])=>Math.abs(u-axisX-unit)<.01&&Math.abs(v-zero)<.01))res.push([a,x,'zero']);
+   const sign=value(x)===1?'ноль':(a==='2')===(value(x)>1)?'положительный':'отрицательный';
+   if(!logValue(a,x).includes(sign))res.push([a,x,'sign'])
+  }
  }
  for(let op=0;op<5;op++)for(let eq=0;eq<4;eq++){
  const s=lab(4,2,{op,eq});if(s.includes('Верно!')!==(Math.min(op,3)===eq))res.push([op,eq]);total++;
@@ -69,6 +90,7 @@ def run():
  start()
  check_labs()
  press('choose');press('route:'+str(r));press('start')
+ assert page.evaluate('S.route')==r and page.evaluate('S.plan.length')==[26,11,26,31][r]
  overflow('intro')
  assert not page.locator('.note,.speech').count()
  press('unseal' if r%2 else 'readInvite')
@@ -108,6 +130,9 @@ def run():
   elif scene=='scroll':
    for i in range(4):
     assert page.evaluate('S.scrollSection')==i
+    if i==1 and g==2:
+     assert 'Свойство степени' in page.locator('#lab').inner_text()
+     snap('C3lesson')
     if i==1 and g==4:
      for j in range(5):page.locator('[data-lab=rule]').nth(j).click();overflow('rule'+str(j))
     if i==2:
@@ -115,8 +140,10 @@ def run():
       page.locator('[data-lab="a"]').first.click()
       assert 'Не все условия выполнены' in page.locator('#lab').inner_text()
      if r==3:page.reload()
+     plan=page.evaluate('[S.route,S.location,S.cursor,S.plan]')
      for k in [['a','k','role'],['a','b','L','M','R'],['a','k'],['a','x','y'],['op','eq']][g]:
       page.locator('[data-lab="'+k+'"]').last.click()
+     assert page.evaluate('[S.route,S.location,S.cursor,S.plan]')==plan
      page.locator('[data-lab=trial]').nth([1,2,1,1,2][g]).click()
      assert 'Верно!' in page.locator('.trial').inner_text()
      snap('lab'+str(g))
@@ -133,7 +160,7 @@ def run():
    if id=='A1':
     press('map');page.keyboard.press('Escape');press('bag');press('close')
     if r==3:page.reload()
-   if id in ['A1','B1','B4','X1','D4','C3','E5','F2','F4','X5']:snap(id)
+   if id in ['A1','B1','B4','X1','D4','C3','E4a','E4b','E5','F2','F4','X5']:snap(id)
    overflow(id)
    page.locator('button[type=submit]').click()
    page.wait_for_selector('[data-action=next]')
@@ -157,9 +184,17 @@ def run():
    assert page.evaluate("localStorage.getItem('bear.v1.marker')")=='firstgame'
    press('report')
    text=page.locator('#report').input_value()
+   assert ('Завершено частично' if r==1 else 'Завершено полностью') in text
+   if r==2:assert 'Помощь при решении — использовалась' in text
    assert 'Ошибочных попыток — 0' in text
    if r==3:assert 'F1 · Дробное основание — С подсказкой или свитком' in text
-   press('close');press('pause');press('continue')
+   press('close')
+   if r==1:
+    press('resumeMissing')
+    page.reload()
+    assert page.evaluate("view()==='practice' && idNow()==='A3' && pending().length===15 && S.rewards.length===5")
+    press('teacher');press('finish');press('finishYes')
+   press('pause');press('continue')
    press('teacher');press('reset');press('close')
    assert page.evaluate('S.finished')
    press('teacher');press('reset');press('resetYes')

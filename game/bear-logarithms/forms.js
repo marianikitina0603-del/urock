@@ -27,7 +27,10 @@ function domainForm(k,d){
 function field(f,i,d,t){
  const k='f'+i;
  let form='';
- if(f.kind==='number')form=input(k,d,mathPlain(f.label));
+ if(f.kind==='number'){
+  const carried=i===1&&t.id.endsWith('E4b')&&record(t.id).carried;
+  form=input(k,d,mathPlain(f.label),carried)+(carried?'<small>Число подтверждено в прежнем E4. Выбери только равную запись.</small>':'')
+ }
  if(f.kind==='domain')form=domainForm(k,d);
  if(f.kind==='choice'||f.kind==='many'){
   if(t.id.endsWith('D4')&&!i)form=miniGraphs();
@@ -60,7 +63,7 @@ function taskPanel(){
   controls='<button class="primary" type="submit" form="answer">Проверить</button>'+
    (r.hints<3?B('hint',r.hints===0?'Подсказка':r.hints===1?'Правило':'Разбор'):'')+
    (S.scrollSeen.length?B('read',img('item5')+'Свиток'):'')+
-   (r.reviewed&&!S.extra?B('analog','Похожее задание'):'')+
+   (r.reviewed&&!S.extra&&!S.records['R'+original()]?.solved?B('analog','Похожее задание'):'')+
    (r.reviewed||S.extra?B('leaveExample','Дальше с опорой'):'')
  }
  return '<section class="paper lesson"><div class="lessonTop">'+label(stage+' · '+j+' из '+ids.length)+'<div class="steps">'+steps+'</div></div>'+
@@ -69,7 +72,7 @@ function taskPanel(){
 function bookPanel(g,n,review=false){
  return '<section class="paper lesson book"><div class="booktop">'+img('friend0','portrait')+'<div>'+label('Свиток '+romans[g]+' · '+(n+1)+' из 4')+'<h2 '+(review?'id="modalHeading"':'')+'>'+scrollNames[g]+'</h2></div></div>'+
  '<div class="steps">'+sections.map((s,i)=>'<i class="'+(i===n?'now':i<n?'ok':'')+'"></i>').join('')+'</div>'+
- '<div class="reading"><h3 class="chapter">'+sections[n]+'</h3><div id="lab">'+lab(g,n,S.labs[g])+'</div></div>'+
+ '<div class="reading"><h3 class="chapter">'+sections[n]+'</h3><div id="'+(review?'reviewLab':'lab')+'">'+lab(g,n,S.labs[g])+'</div></div>'+
  actions((n?B('prevPage','← Назад'):'')+(n<3?primary('nextPage','Дальше →'):review?'':primary('practice','Начать задания'))+
  (review?B('close',['practice','final'].includes(view())?'К заданиям':'Закрыть'):''))+'</section>'
 }
@@ -84,14 +87,24 @@ function refreshLab(button){
  const key=button.dataset.lab,d=S.labs[g],group=[...button.parentElement.children],idx=group.indexOf(button);
  d[key]=button.dataset.val;if(key==='op')delete d.eq;
  save();
- const body=(modal.open?modal:ui).querySelector('#lab');
+ const body=$(modal.open?'#reviewLab':'#lab');
  const area=body.closest('.reading'),top=area.scrollTop;
  body.innerHTML=lab(g,n,d);area.scrollTop=top;
  const controls=body.querySelectorAll('[data-lab="'+key+'"]');
  (controls[idx]||controls[0])?.focus({preventScroll:true})
 }
-let lastInput=null;
-ui.addEventListener('focusin',e=>{if(e.target.matches('input.num'))lastInput=e.target});
+let lastInput=null,lastAnswerField=null;
+ui.addEventListener('focusin',e=>{
+ if(e.target.matches('#answer input,#answer select'))lastAnswerField=e.target;
+ if(e.target.matches('input.num:not(:disabled)'))lastInput=e.target
+});
+modal.addEventListener('close',()=>{
+ if(modal.open)return;
+ modal.replaceChildren();
+ if(lastAnswerField?.isConnected&&!lastAnswerField.disabled){
+  lastAnswerField.focus({preventScroll:true});lastAnswerField.scrollIntoView({block:'nearest'})
+ }
+});
 ui.addEventListener('input',e=>{
  const el=e.target;if(!el.closest('#answer'))return;
  const k=el.name,r=record(idNow()),d=r.draft,f=current().fields[Number(k[1])];
@@ -106,4 +119,4 @@ ui.addEventListener('input',e=>{
  }
  save()
 });
-ui.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='answer')verify()});
+ui.addEventListener('submit',e=>{e.preventDefault();if(!modal.open&&e.target.id==='answer'&&e.target.isConnected)transition(verify)});

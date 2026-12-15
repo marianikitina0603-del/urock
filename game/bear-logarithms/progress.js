@@ -1,55 +1,31 @@
 'use strict';
 const storageKey='bear.logs.v1.journey';
 const defaults=()=>({reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,sound:false});
-const fresh=(prefs=defaults())=>({schemaVersion:1,route:0,plan:[],cursor:0,location:0,scene:'home',paused:false,scrollSeen:[],scrollSection:0,labs:[{},{},{},{},{}],rewards:[],records:{},reviewVisits:[],finished:false,seed:1,prefs,help:false,position:0,speech:0,readingInvite:false,retry:null,extra:null});
+const fresh=(prefs=defaults())=>({schemaVersion:2,eventId:null,autoWalk:false,powerSeen:false,resuming:false,earlyEnd:false,legacyE4:{},route:0,plan:[],cursor:0,location:0,scene:'home',paused:false,scrollSeen:[],scrollSection:0,labs:[{},{},{},{},{}],rewards:[],records:{},reviewVisits:[],finished:false,seed:1,prefs,help:false,position:0,speech:0,readingInvite:false,retry:null,extra:null});
 const scenes=['home','prologue','road','scroll','practice','reward','finalIntro','final','epilogue'];
-let storageOk=true;
-function warn(msg){document.querySelector('#warning').textContent=msg}
-function restore(){
- try{
-  const raw=localStorage.getItem(storageKey);
-  if(!raw)return fresh();
-  const s=JSON.parse(raw);
-  if(!s||s.schemaVersion!==1||!scenes.includes(s.scene)||!Array.isArray(s.plan)||!s.plan.every(id=>routePlans[3].includes(id))||
-    new Set(s.plan).size!==s.plan.length||!Number.isInteger(s.cursor)||s.cursor<0||s.cursor>s.plan.length||
-    !Number.isInteger(s.location)||s.location<0||s.location>4||!s.prefs||!s.records||!Array.isArray(s.scrollSeen)||
-    !Number.isInteger(s.route)||s.route<0||s.route>3||!s.scrollSeen.every(i=>Number.isInteger(i)&&i>=0&&i<5)||
-    !Array.isArray(s.rewards)||!s.rewards.every(i=>Number.isInteger(i)&&i>=0&&i<5)||!Array.isArray(s.reviewVisits)||s.labs?.length!==5||!s.labs.every(o=>o&&typeof o==='object')||
-    !Number.isInteger(s.scrollSection)||s.scrollSection<0||s.scrollSection>3||!Number.isFinite(s.position)||
-    Object.entries(s.records).some(([id,r])=>!bank[id]||!r||!r.draft||typeof r.draft!=='object'||!Array.isArray(r.attempts)||r.attempts.some(a=>!a||!Array.isArray(a.fields)||!Array.isArray(a.errors))||!Array.isArray(r.formats)||
-    !Number.isInteger(r.hints)||r.hints<0||r.hints>3)||s.retry&&!s.plan.includes(s.retry)||s.extra&&s.extra!=='R'+(s.retry||s.plan[s.cursor])||
-    ['road','practice','scroll','final','finalIntro'].includes(s.scene)&&!s.plan[s.cursor])throw Error('state');
-  // Earlier saves have no dialogue cursor. Keep anyone already walking on the path.
-  const limit=s.scene==='prologue'?3:1;
-  if(!Number.isInteger(s.speech)||s.speech<0||s.speech>limit)s.speech=s.scene==='road'&&s.position>0?1:0;
-  s.readingInvite=s.scene==='prologue'&&s.speech===0&&s.readingInvite===true;
-  s.prefs.sound=false;
-  return s
- }catch(e){
-  if(e.name==='SecurityError'){storageOk=false;warn('Хранилище недоступно. Прогресс останется только до закрытия страницы.')}
-  else warn('Сохранение повреждено. Новый маршрут заменит его.');
-  return fresh()
- }
-}
-let S=restore();
-function save(){
- if(!storageOk)return;
- try{localStorage.setItem(storageKey,JSON.stringify(S))}
- catch{storageOk=false;warn('Сохранение недоступно. Не закрывай страницу до конца занятия.')}
-}
+const emptyRecord=()=>({draft:{},attempts:[],formats:[],hints:0,solved:false,support:false,skipped:false,reviewed:false});
+const record=id=>S.records[id]??=emptyRecord();
 const active=()=>S.plan.length>0;
 const view=()=>S.paused?'home':S.retry?bank[S.retry].group===5?'final':'practice':S.scene;
 const original=()=>S.retry||S.plan[S.cursor];
 const idNow=()=>S.extra||original();
 const current=()=>bank[idNow()];
-const record=id=>S.records[id]??={draft:{},attempts:[],formats:[],hints:0,solved:false,support:false,skipped:false,reviewed:false};
 const itemsFor=g=>S.plan.filter(id=>bank[id].group===g);
 const totalDone=()=>S.plan.filter(id=>S.records[id]?.solved).length;
 const marked=r=>r?.support||r?.hints>0;
+function pending(){
+ const required=routePlans[3].filter(id=>id[0]!=='X'||S.route===3||S.plan.includes(id));
+ return required.filter(id=>!S.records[id]?.solved)
+}
+const completion=()=>!S.finished?'В процессе':S.route===1||pending().length?'Завершено частично':'Завершено полностью';
+const assisted=()=>Object.values(S.records).some(marked);
 function status(r){
- if(r?.reviewed)return 'Разобрано с помощью';
+ if(r?.carried&&!r.solved)return 'Число перенесено, преобразование не подтверждено';
+ if(r?.unverified&&!r.solved&&!r.attempts.length)return 'Не проверено после переноса';
+ if(r?.reviewed)return r.solved?'Решено после разбора':'Разобрано с помощью';
  if(r?.skipped)return 'Пропущено';
  if(!r?.solved)return r?.attempts.length?'Пока не решено':'Не проверено';
+ if(r.carried)return marked(r)?'Решено с помощью, число перенесено':'Решено, число перенесено';
  if(marked(r))return 'С подсказкой или свитком';
  return r.attempts.length===1?'С первого раза самостоятельно':'Исправлено самостоятельно'
 }
@@ -59,11 +35,13 @@ function review(i){
  save()
 }
 function report(){
- const entries=routePlans[3].filter(id=>id[0]!=='X'||S.plan.includes(id)).flatMap(id=>[id,...(S.records['R'+id]?['R'+id]:[])]);
+ const entries=routePlans[3].filter(id=>id[0]!=='X'||S.route===3||S.plan.includes(id)).flatMap(id=>[id,...(S.records['R'+id]?['R'+id]:[])]);
  const errors={},lines=[],needs=new Set(),missing=[];
  let formats=0,mistakes=0;
  const planName=routes[S.route]+(S.plan.join()===routePlans[S.route].join()?'':' · свой выбор');
- lines.push('Мишка. Путь к вершинам логарифмов',planName+' · '+(S.finished?'Маршрут завершён':'Занятие продолжается'),
+ lines.push('Мишка. Путь к вершинам логарифмов',planName+' · '+completion(),
+ 'Помощь при решении — '+(assisted()?'использовалась.':'не использовалась.'),
+ 'Осталось подтвердить — '+(pending().map(id=>id+' '+bank[id].skill.toLowerCase()).join(', ')||'нет')+'.',
  'Верных ответов в плане '+totalDone()+' из '+S.plan.length+'. Аналоги учитываются отдельно.',
  'Открытые свитки — '+(S.scrollSeen.map(i=>romans[i]).join(', ')||'пока нет')+'. Повторных обращений — '+S.reviewVisits.length+'.');
  for(let g=0;g<6;g++){
@@ -87,11 +65,15 @@ function report(){
     }
    }
    if(!extra){
-    if(!r?.attempts.length&&!r?.reviewed)missing.push(id+' '+t.skill.toLowerCase());
+    if(!r?.solved&&!r?.attempts.length&&!r?.reviewed)missing.push(id+' '+t.skill.toLowerCase());
     if(!r?.solved||marked(r)||wrong.length)needs.add(t.skill.toLowerCase())
    }
    lines.push(line)
   }
+ }
+ for(const [id,r] of Object.entries(S.legacyE4)){
+  lines.push('Архив '+id+' до разделения · попыток '+r.attempts.length+' · ошибок '+r.attempts.filter(a=>!a.correct).length+
+    ' · подсказок '+r.hints+'. Архивные попытки учитываются отдельно.')
  }
  lines.push('\nОшибочных попыток — '+mistakes+'. Ошибок формата — '+formats+'.');
  for(const [k,n] of Object.entries(errors))lines.push(k+' × '+n+' · '+codes[k]);
@@ -101,7 +83,9 @@ function report(){
 }
 function mathPlain(s){return s.replace(/L\{([^}]+)\}/g,'log_($1) ').replace(/\^\[([^\]]+)\]/g,'^($1)')}
 function infoFinal(){
- const off=routePlans[0].filter(id=>!S.records[id]?.solved&&!S.records[id]?.reviewed);
- return '<p>Верных ответов в маршруте — '+totalDone()+' из '+S.plan.length+'.</p>'+(off.length?'<p>Осталось проверить · '+[...new Set(off.map(id=>bank[id].skill.toLowerCase()))].join(', ')+'.</p>':'')+
- (finals.some(id=>marked(S.records[id]))?'<p>В итоговой проверке использовалась помощь.</p>':'')
+ const off=pending();
+ return '<p>Верных ответов в маршруте — '+totalDone()+' из '+S.plan.length+'.</p>'+
+  (assisted()?'<p>Часть заданий выполнена с помощью.</p>':'')+
+  (off.length?'<details class="plans"><summary>Осталось проверить · '+off.length+'</summary><p>'+
+    off.map(id=>id+' · '+bank[id].skill).join('<br>')+'</p></details>':'')
 }
