@@ -36,8 +36,38 @@ def fill(d):
    index=page.evaluate('([k,v])=>current().fields[Number(k[1])].options.indexOf(v)',[k,v])
    assert index>=0
    group.nth(index).check()
+def check_labs():
+ results=page.evaluate("""()=>{
+ const res=[];let total=0;
+ for(const a of ['−2','0','1/2','1','2','3'])for(const b of ['−4','0','1','4','1/4']){
+  const s=lab(1,2,{a,b});
+  total++;
+  if(s.includes('Логарифм существует')!==(['1/2','2','3'].includes(a)&&['1','4','1/4'].includes(b)))res.push([a,b])
+ }
+ for(const a of ['1/2','2','3','4'])for(let k=-3;k<=3;k++){
+  const p=power(a,k);total++;
+  if(Math.abs(value(p)-value(a)**k)>1e-10)res.push([a,k]);
+  if(a!=='4'&&Math.abs(k)<=2){
+   const el=document.createElement('div');el.innerHTML=lab(2,2,{a,k});
+   const circles=el.querySelectorAll('circle');
+   const [u,v]=[...circles].map(c=>[c.cx.baseVal.value,c.cy.baseVal.value]);total++;
+   if(Math.abs(u[0]+v[1]-el.querySelector('svg').viewBox.baseVal.width)>0.0001 || Math.abs(v[0]+u[1]-el.querySelector('svg').viewBox.baseVal.width)>0.0001)res.push([a,k,'reflections']);
+  }
+ }
+ for(const a of ['2','3','1/2','1/3'])for(const x of ['1/9','1/4','1/2','1','2','4','9']){
+  const el=document.createElement('div');el.innerHTML=lab(3,2,{a,x});
+  const path=el.querySelector('path[fill=none]').getAttribute('d');
+  if(/NaN|Infinity/.test(path))res.push([a,x]);total++
+ }
+ for(let op=0;op<5;op++)for(let eq=0;eq<4;eq++){
+ const s=lab(4,2,{op,eq});if(s.includes('Верно!')!==(Math.min(op,3)===eq))res.push([op,eq]);total++;
+ }
+ return {total,res}
+ }""")
+ assert not results['res'],results
 def run():
  start()
+ check_labs()
  press('choose');press('route:'+str(r));press('start')
  overflow('intro');press('depart')
  cnt=0
@@ -57,6 +87,9 @@ def run():
     if i==1 and g==4:
      for j in range(5):page.locator('[data-lab=rule]').nth(j).click();overflow('rule'+str(j))
     if i==2:
+     if g==1:
+      page.locator('[data-lab="a"]').first.click()
+      assert 'Не все условия выполнены' in page.locator('#lab').inner_text()
      if r==3:page.reload()
      for k in [['a','k','role'],['a','b','L','M','R'],['a','k'],['a','x','y'],['op','eq']][g]:
       page.locator('[data-lab="'+k+'"]').last.click()

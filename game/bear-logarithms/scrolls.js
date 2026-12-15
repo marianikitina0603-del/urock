@@ -63,7 +63,7 @@ function lab(i,page,d){
 }
 function experiment(i,d,buttons){
  const a=d.a||'2',b=d.b||'4',k=Number(d.k??(i===2?1:3));
- const exact=power(a,k),arg=exact.includes('/')?'('+exact+')':exact;
+ const exact=i===0||i===2?power(a,k):'',arg=exact.includes('/')?'('+exact+')':exact;
  const base='Основание'+buttons('a',i===1?['−2','0','1/2','1','2','3']:i===3?['2','3','1/2','1/3']:i===2?['2','3','1/2']:['2','3','4','1/2']);
  const exps='Показатель'+buttons('k',i===2?[-2,-1,0,1,2]:[-3,-2,-1,0,1,2,3]);
  if(i===0){
