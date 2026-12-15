@@ -7,7 +7,14 @@ const greetings=[
  ['Снежный Барс','Добро пожаловать! Вот последний свиток. Научимся собирать и разделять логарифмы.','Раскроем свиток и проверим каждое правило на примере.']
 ];
 const letters=['','Не забудь поесть. И проверить ОДЗ!','','В горах холодно. Надень шарф и не перепутай знак!',''];
-const invitations='Дорогой Мишка! Приглашаю тебя в мою горную обитель. Дорога неблизкая, но очень красивая. По пути тебе встретятся пять свитков, посвящённых искусству поиска неизвестной степени. Захвати тёплую одежду. Чай и угощение уже ждут тебя. Твой друг, Снежный Барс.';
+const homeTalk=[
+ ['Пандочка','Я положила тебе яблочко. А Кот поможет со свитками.'],
+ ['Мишка','А ты дорогу знаешь?'],
+ ['Кот','Дорогу найдём. Главное, чтобы ты основание с аргументом не перепутал.']
+];
+const invitations=['Приглашаю тебя в мою горную обитель. Дорога неблизкая, но очень красивая.',
+ 'По пути тебе встретятся пять свитков, посвящённых искусству поиска неизвестной степени.',
+ 'Захвати тёплую одежду. Чай и угощение уже ждут тебя.'];
 const farewells=['Теперь мы умеем искать показатель степени. Пойдём дальше.','Все три печати на месте. Врата открыты!','Если действия взаимно обратны, можно вернуться к исходному числу.','На вершине ветрено. Песец оставил тебе тёплый шарф.','Барс дарит тебе сборник. А чай как раз заварился!'];
 const times=['45–60 мин','20–30 мин · обзор','в своём темпе','60–80 мин'];
 let bookIndex=0,bookPage=0,routeChoice=S.route,selection=routePlans[routeChoice].slice(),help=routeChoice===2;
@@ -23,16 +30,82 @@ function routePanel(){
  '<p>'+['Первое знакомство может занять два занятия. Продолжить можно с места остановки.','Краткое знакомство. Часть навыков останется непроверенной.','Кот сразу задаст наводящий вопрос. Это будет отмечено в отчёте. Время не ограничено.','По одному дополнительному заданию в каждой локации.'][routeChoice]+'</p>'+
  actions(primary('start','Начать путешествие')+B('custom','Настроить задания'))
 }
+function mailButton(i){
+ const name=i?'Письмо Пандочки · '+(i===1?'у врат':'на перевале'):'Приглашение Снежного Барса';
+ return B('mail:'+i,item(6,'littleSeal')+'<span>'+name+'</span>','collection mailLink','aria-haspopup="dialog"')
+}
+function letter(i){return letters[i]?mailButton(i):''}
+function stampSheet(opening=false){
+ const parts=opening?'<span class="liner"></span><span class="flap">'+item(6,'outside')+'<span class="inside"></span></span><span class="slip"></span>'+item(6,'mailFace')+'<span class="pocket"></span>':item(6,'outside');
+ return '<span class="packet" aria-hidden="true">'+parts+'</span>'
+}
+let mailSource='',returnScroll=0,returnLetter=0;
+function openMail(i,source){
+ if(i!==0&&!letters[i])return;
+ mailSource=source;
+ if(source==='start'){S.readingInvite=true;save()}
+ if(source==='bag'){returnScroll=modal.querySelector('.pop').scrollTop;returnLetter=i}
+ const body=i?[letters[i]]:invitations;
+ const signer=i?'Пандочка':'Снежный Барс';
+ modal.className='mail';
+ modal.innerHTML='<div class="unseal">'+stampSheet(true)+'</div><article class="note">'+
+  B('fold','×','close','aria-label="Закрыть письмо"')+
+  '<div class="ink">'+ridge+'<h2 id="modalHeading">Дорогой Мишка!</h2>'+
+  body.map(t=>'<p>'+t+'</p>').join('')+
+  '<div class="signed">'+(i?'Твоя ':'Твой друг, ')+signer+'</div></div>'+
+  actions(primary('fold',source==='start'?'К разговору →':source==='bag'?'В рюкзак':'Закрыть письмо'))+'</article>';
+ if(!modal.open)modal.showModal();
+ modal.querySelector('.primary').focus({preventScroll:true});
+ tone(420,.09);tone(570,.1,.11)
+}
+function closeMail(){
+ const from=mailSource;mailSource='';
+ if(from==='bag'){
+  bag();modal.querySelector('.pop').scrollTop=returnScroll;
+  modal.querySelector('[data-action="mail:'+returnLetter+'"]')?.focus({preventScroll:true});
+  return
+ }
+ modal.close();
+ if(from==='start'){
+  S.readingInvite=false;S.speech=1;save();render()
+ }
+}
+modal.addEventListener('cancel',e=>{
+ if(modal.classList.contains('mail')){e.preventDefault();closeMail()}
+});
+function speechCard(who,text,action){
+ const badge={'Пандочка':'panda','Мишка':'bear','Кот':'cat','Снежный Барс':'leopard','Песец':'fox'}[who];
+ return '<div class="speech '+badge+'" data-speaker="'+badge+'" aria-live="polite" aria-atomic="true">'+
+   B('speak:'+action,'<span class="speaker">'+who+'</span><span class="words">'+text+'</span>','bubble','aria-label="'+who+'. '+text+'"')+
+   '<svg class="tail" viewBox="0 0 42 32" aria-hidden="true"><path d="M1 1 Q10 19 36 29 Q26 16 32 1" stroke-width="2.4" stroke-linejoin="round"/></svg></div>'
+}
+function switchLine(delta){
+ const intro=view()==='prologue';
+ if((!intro&&view()!=='road')||modal.open||walking)return;
+ if(intro&&S.speech===1&&delta<0){openMail(0,'scene');return}
+ S.speech=Math.max(0,Math.min(intro?homeTalk.length:1,S.speech+delta));
+ save();render()
+}
 function prologue(){
- return '<section class="paper story prologue"><div class="storyText">'+label('Пролог · дома у Мишки')+'<h2>'+item(6)+'Письмо с гор</h2><p>Мишка только вернулся с моря, а Пандочка уже принесла ему письмо.</p><blockquote>'+invitations+'</blockquote>'+
- '<p><b>Пандочка.</b> Я положила тебе яблочко. А Кот поможет со свитками.</p><p><b>Мишка.</b> А ты дорогу знаешь?</p><p><b>Кот.</b> Дорогу найдём. Главное, чтобы ты основание с аргументом не перепутал.</p></div>'+actions(primary('depart','В путь →'))+'</section>'
+ if(!S.speech){
+  return '<section class="postStart">'+
+   '<div class="sceneSign"><h2>Письмо с гор</h2><p>Мишка только вернулся с моря, а Пандочка уже принесла ему письмо.</p></div>'+
+   B('unseal',stampSheet(),'sealed','aria-label="Распечатать конверт" aria-haspopup="dialog"')+
+   '<div class="row talkButtons">'+primary('readInvite','Открыть письмо')+'</div></section>'
+ }
+ const [name,line]=homeTalk[S.speech-1],last=S.speech===homeTalk.length;
+ return speechCard(name,line,last?'depart':'reply')+
+  '<div class="row talkButtons">'+(S.speech===1?B('previous',item(6)+'Письмо'):B('previous','← Назад'))+
+  (last?primary('depart','В путь →'):primary('reply','Дальше →'))+'</div>'
 }
 function roadPanel(){
- const g=S.location,[who,q,ans]=greetings[g];
- return '<section class="paper roadnote">'+label('Этап '+romans[g]+' из V · '+itemsFor(g).length+' '+(itemsFor(g).length===1?'задание':itemsFor(g).length<5?'задания':'заданий'))+'<h2>'+places[g]+'</h2><p><b>'+who+'.</b> '+q+'</p><p><b>Кот.</b> '+ans+'</p></section>'+
- '<div class="walk row">'+B('left','←','','aria-label="Идти влево"')+primary('walk',item(5)+'К свитку')+B('right','→','','aria-label="Идти вправо"')+'</div>'
+ const g=S.location,[who,q,ans]=greetings[g],count=itemsFor(g).length;
+ return '<div class="sceneSign">'+label('Этап '+romans[g]+' из V · '+count+' '+(count===1?'задание':count<5?'задания':'заданий'))+'<h2>'+places[g]+'</h2></div>'+
+  (S.speech?speechCard('Кот',ans,'walk'):speechCard(who,q,'reply'))+
+  (S.speech?'<div class="walk row">'+B('left','←','','aria-label="Идти влево"')+primary('walk',item(5)+'К свитку')+B('right','→','','aria-label="Идти вправо"')+'</div>':
+   '<div class="row talkButtons">'+primary('reply','Ответ Кота →')+'</div>')
 }
-function letter(i){return letters[i]?'<div class="letter">'+img('panda','avatar')+'<div><b>Письмо Пандочки</b><br>'+letters[i]+'</div></div>':''}
+
 function rewardPanel(){
  const g=S.location;
  return '<section class="paper story center">'+label('Этап '+romans[g]+' · пройден')+item(g,'rewardArt')+'<h2>'+rewards[g]+'</h2><p>'+farewells[g]+'</p>'+letter(g)+actions(primary('depart',S.cursor===S.plan.length?'К открытке →':'Дальше →'))+'</section>'
@@ -55,7 +128,9 @@ function render(){
  else{
   const panels={home:homePanel,prologue,road:roadPanel,practice:taskPanel,final:taskPanel,reward:rewardPanel,epilogue,
    finalIntro:()=>'<section class="paper story">'+label('Обитель Снежного Барса')+'<h2>Итоговая проверка</h2><p>Перед чаепитием попробуй решить задания самостоятельно. Их осталось '+itemsFor(5).length+'.</p><p>Если понадобится свиток или подсказка, Кот поможет и отметит это в итогах. Награда останется с тобой.</p>'+actions(primary('final','Начать проверку →'))+'</section>'};
-  ui.innerHTML=panels[scene]();ui.tabIndex=-1;ui.focus({preventScroll:true})
+  ui.innerHTML=panels[scene]();ui.tabIndex=-1;ui.focus({preventScroll:true});
+  if(scene==='prologue'&&S.readingInvite)openMail(0,'start');
+  painted=-1000
  }
 }
 function popup(title,body,wide=false){
@@ -77,7 +152,7 @@ function change(scene){modal.close();stopWalk();S.scene=scene;save();render()}
 function depart(){
  const next=bank[S.plan[S.cursor]];
  if(!next){S.finished=true;S.location=4;change('epilogue');return}
- S.position=0;S.location=Math.min(next.group,4);
+ S.speech=0;S.position=0;S.location=Math.min(next.group,4);
  if(next.group===5)change('finalIntro');
  else change('road')
 }
@@ -150,7 +225,7 @@ function mapView(){
  popup('Карта пути',stages+'<p>Итоговая проверка · '+itemsFor(5).filter(id=>S.records[id]?.solved).length+' из '+itemsFor(5).length+'</p>')
 }
 function bag(){
- popup('Рюкзак','<h3>Свитки Кота</h3>'+collection()+'<h3>Находки</h3><div class="row">'+[8,...S.rewards].map(i=>'<div class="treasure">'+item(i,'avatar')+(rewards[i]||'Яблоко')+'</div>').join('')+'</div><h3>Письма</h3><details><summary>Приглашение Снежного Барса</summary><p>'+invitations+'</p></details>'+S.rewards.map(letter).join(''))
+ popup('Рюкзак','<h3>Свитки Кота</h3>'+collection()+'<h3>Находки</h3><div class="row">'+[8,...S.rewards].map(i=>'<div class="treasure">'+item(i,'avatar')+(rewards[i]||'Яблоко')+'</div>').join('')+'</div><h3>Письма</h3>'+mailButton(0)+S.rewards.map(letter).join(''))
 }
 function collection(){
  return (view()==='final'?'<p>Чтение во время проверки будет отмечено в отчёте.</p>':'')+(S.scrollSeen.map(i=>B('book:'+i,item(5)+romans[i]+'. '+scrollNames[i],'collection')).join('')||'<p>Здесь появятся свитки, открытые в пути.</p>')
@@ -182,11 +257,17 @@ document.addEventListener('click',async e=>{
  if(!b||b.disabled)return;
  if(b.dataset.lab){refreshLab(b);return}
  if(!b.dataset.action)return;
- const [a,k,z]=b.dataset.action.split(':'),i=Number(k);
+ const [command,k,z]=b.dataset.action.split(':'),i=Number(k);
+ const a=command==='speak'?k:command;
  if(e.detail>1&&performance.now()-lastClick<400&&!['left','right'].includes(a))return;
  lastClick=performance.now();
  switch(a){
  case 'close':modal.close();break;
+ case 'readInvite':case 'unseal':openMail(0,'start');break;
+ case 'mail':openMail(i,modal.open?'bag':'scene');break;
+ case 'fold':closeMail();break;
+ case 'reply':switchLine(1);break;
+ case 'previous':switchLine(-1);break;
  case 'teacher':teacher();break;
  case 'prefs':popup('Настройки',tick('sound',S.prefs.sound,'Шаги, ветер и звуки ответов')+tick('reduce',S.prefs.reduce,'Без анимации')+'<p>На тропе нажимай стрелки или клавиши A и D. Можно сразу выбрать «К свитку». В заданиях Enter проверяет введённое число.</p><p>'+(storageOk?'Прогресс сохраняется в этом браузере.':'Сохранение недоступно.')+'</p>');break;
  case 'map':mapView();break;
@@ -223,7 +304,7 @@ document.addEventListener('click',async e=>{
  case 'continue':modal.close();S.paused=false;save();render();break;
  case 'pause':modal.close();S.paused=true;stopWalk();save();render();break;
  case 'depart':depart();break;
- case 'walk':if(view()==='road'){goTo(1,onArrival);b.disabled=true}break;
+ case 'walk':if(view()==='road'&&!afterWalk){goTo(1,onArrival);ui.querySelector('[data-action=walk]').disabled=true}break;
  case 'left':walkBy(-1);break;
  case 'right':walkBy(1);break;
  case 'nextPage':case 'prevPage':{
@@ -254,7 +335,19 @@ document.addEventListener('click',async e=>{
  }
 });
 document.addEventListener('keydown',e=>{
- if(modal.open||view()!=='road'||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(modal.open||e.ctrlKey||e.altKey||e.metaKey)return;
+ const scene=view(),bare=e.target===ui||e.target===document.body;
+ if(scene==='prologue'||scene==='road'&&S.speech===0){
+  if(e.repeat)return;
+  if(scene==='prologue'&&e.key==='ArrowLeft'&&S.speech>0){e.preventDefault();switchLine(-1)}
+  if(e.key==='ArrowRight'||bare&&(e.key==='Enter'||e.key===' ')){
+   e.preventDefault();
+   const action=ui.querySelector('[data-action="unseal"],[data-action="reply"],[data-action="depart"]');
+   action?.click()
+  }
+  return
+ }
+ if(scene!=='road')return;
  const d={ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1}[e.code];
  if(d&&!afterWalk){e.preventDefault();if(!e.repeat){walkBy(d);held=d}}
 });

@@ -18,6 +18,32 @@ function react(i){pose=i;until=performance.now()+1150;tone(i===4?620:270);if(i==
 function stopWalk(){pose=until=0;goal=null;walking=false;held=0;afterWalk=null;dist=gait=0;dir=1}
 function goTo(p,then){goal=p;walking=true;afterWalk=then}
 function walkBy(dir){if(view()==='road'&&!modal.open&&!afterWalk)goTo(Math.max(0,Math.min(1,S.position+dir*.21)),null)}
+// Position speech in the same CSS pixels as the characters on the path.
+function placeSpeech(W,H,ground,size,bx,catX,pandaX,road,guest){
+ const bubble=ui.querySelector('.speech');
+ if(!bubble)return;
+ const hidden=road&&walking;
+ if(bubble.hidden!==hidden)bubble.hidden=hidden;
+ if(hidden)return;
+ const who=bubble.dataset.speaker;
+ const target={bear:bx+size*.095,cat:catX-size*.1,panda:pandaX-size*.08,fox:W*.862-size*.14,leopard:W*.862-size*.155}[who];
+ const top=road&&guest&&['fox','leopard'].includes(who)?.94:who==='bear'?1:who==='cat'?.7:.8;
+ const width=bubble.offsetWidth;
+ const left=Math.max(12,Math.min(W-width-12,target-width*.5));
+ const besideBear=left<bx+size*.31&&left+width>bx-size*.31;
+ const high=besideBear&&who!=='panda'?1:top;
+ const safeTop=ui.querySelector('.sceneSign')?.getBoundingClientRect().bottom??ui.getBoundingClientRect().top;
+ const bottom=Math.min(ground-high*size-28,ground-size*top-32);
+ const y=Math.max(safeTop+(H>500?22:8),bottom-bubble.offsetHeight);
+ const anchor=Math.min(width-35,Math.max(31,target-left));
+ const rect=[Math.round(left),Math.round(y),Math.round(anchor)].join('/');
+ if(bubble.dataset.at!==rect){
+  bubble.dataset.at=rect;
+  bubble.style.left=left+'px';bubble.style.top=y+'px';
+  bubble.style.setProperty('--pin',anchor+'px');
+  bubble.classList.toggle('flipTail',anchor<width*.48)
+ }
+}
 function drawScene(ms){
  requestAnimationFrame(drawScene);
  const dt=Math.min(.05,(ms-last)/1000);last=ms;
@@ -79,26 +105,33 @@ function drawScene(ms){
  if(small&&!road)bx=W*(home?.342:.21);
  if(study&&!small)bx+=size*(progress-.5)*.16;
  if(end){size=small?Math.min(H*.23,W*.31):Math.min(H*.355,W*.21);bx=small?W*.36:W*.735}
- if(intro&&!small){size=Math.min(size,W*.196);bx=W*.615}
+ const span=Math.min(W,H*1.72);
+ const pandaX=small?W*.515:W*.5;
+ if(intro){
+  size=small?Math.min(H*.25,W*.36):Math.min(H*.37,W*.284);
+  bx=W*.5-span*(small?.334:.227)
+ }
  let catX=bx+size*.785;
  if(road)catX=bx+size*.666;
  if(small&&road&&guest)catX=bx+size*.61;
- if(intro||end)catX=small?W*(end?.113:.83):W*(end?.603:.912);
+ if(intro)catX=W*.5+span*(small?.332:.219);
+ if(end)catX=small?W*.113:W*.603;
+ if(road||intro)placeSpeech(W,H,ground,size,bx,catX,pandaX,road,guest);
  let catSize=size*.67;
  if(study&&small)return;
  const jump=ms<until&&pose===4&&!reduced&&!walking;
  const nod=jump?Math.sin((until-ms)*.008)*.07:0;
  if(road){
   const scrollX=W*(.87+(1-S.position)*.01);
-  if(!guest)sprite('item5',scrollX,ground-size*(.23+.045*Math.sin(t*2)+S.position*.52),size*.42,false,false);
-  else{
+  if(!guest&&S.speech)sprite('item5',scrollX,ground-size*(.23+.045*Math.sin(t*2)+S.position*.52),size*.42,false,false);
+  else if(guest){
    sprite('friend'+(l-2),W*.862,ground,Math.min(size*(l===4?.94:.8),W*.295),false,true,.025*Math.sin(t*2)+nod);
-   sprite('item5',W*(ratio>1.92?.943:.848),ground-size*(1.025+.04*Math.sin(t*2)),size*.30,false,false)
+   if(S.speech)sprite('item5',W*(ratio>1.92?.943:.848),ground-size*(1.025+.04*Math.sin(t*2)),size*.30,false,false)
   }
  }
  if(intro){
-  sprite('panda',small?W*.53:W*.765,ground,size*.77);
-  sprite('item8',small?W*.397:W*.72,ground+size*.05,size*.18)
+  sprite('panda',pandaX,ground,size*.79,false,true,!reduced&&S.speech===1?.027*Math.sin(t*3):0);
+  sprite('item8',pandaX-size*.38,ground+size*.036,size*.185)
  }
  if(end){
   sprite('friend2',small?W*.842:W*.907,ground,size*.97,false,true,nod);
@@ -108,7 +141,7 @@ function drawScene(ms){
    c.beginPath();c.arc((small?W*.59:W*.822)+Math.sin(k*6)*4,ground-size*(.42+.2*k),size*.025*k,0,7);c.fillStyle='rgba(255,255,255,'+(1-k)*.62+')';c.fill()
   }
  }
- sprite('friend0',catX,ground,catSize,end,true,nod+(!reduced&&walking&&!modal.open?Math.sin(t*11)*.034:0));
+ sprite('friend0',catX,ground,catSize,end,true,nod+(!reduced&&(intro&&S.speech===3||road&&S.speech===1)&&!walking?.022*Math.sin(t*3):0)+(!reduced&&walking&&!modal.open?Math.sin(t*11)*.034:0));
  const state=strolling||walking&&!modal.open?'walk':jump?4:scene==='scroll'||ms<until&&pose===2?2:end||scene==='reward'?7:0;
  if(bears[0].naturalWidth){
   if(!state||typeof state==='number'&&!bears[state]?.naturalWidth)drawBear(c,bx,ground,size,dir,t,0,0);

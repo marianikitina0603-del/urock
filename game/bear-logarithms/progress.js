@@ -1,7 +1,7 @@
 'use strict';
 const storageKey='bear.logs.v1.journey';
 const defaults=()=>({reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,sound:false});
-const fresh=(prefs=defaults())=>({schemaVersion:1,route:0,plan:[],cursor:0,location:0,scene:'home',paused:false,scrollSeen:[],scrollSection:0,labs:[{},{},{},{},{}],rewards:[],records:{},reviewVisits:[],finished:false,seed:1,prefs,help:false,position:0,retry:null,extra:null});
+const fresh=(prefs=defaults())=>({schemaVersion:1,route:0,plan:[],cursor:0,location:0,scene:'home',paused:false,scrollSeen:[],scrollSection:0,labs:[{},{},{},{},{}],rewards:[],records:{},reviewVisits:[],finished:false,seed:1,prefs,help:false,position:0,speech:0,readingInvite:false,retry:null,extra:null});
 const scenes=['home','prologue','road','scroll','practice','reward','finalIntro','final','epilogue'];
 let storageOk=true;
 function warn(msg){document.querySelector('#warning').textContent=msg}
@@ -19,6 +19,10 @@ function restore(){
     Object.entries(s.records).some(([id,r])=>!bank[id]||!r||!r.draft||typeof r.draft!=='object'||!Array.isArray(r.attempts)||r.attempts.some(a=>!a||!Array.isArray(a.fields)||!Array.isArray(a.errors))||!Array.isArray(r.formats)||
     !Number.isInteger(r.hints)||r.hints<0||r.hints>3)||s.retry&&!s.plan.includes(s.retry)||s.extra&&s.extra!=='R'+(s.retry||s.plan[s.cursor])||
     ['road','practice','scroll','final','finalIntro'].includes(s.scene)&&!s.plan[s.cursor])throw Error('state');
+  // Earlier saves have no dialogue cursor. Keep anyone already walking on the path.
+  const limit=s.scene==='prologue'?3:1;
+  if(!Number.isInteger(s.speech)||s.speech<0||s.speech>limit)s.speech=s.scene==='road'&&s.position>0?1:0;
+  s.readingInvite=s.scene==='prologue'&&s.speech===0&&s.readingInvite===true;
   s.prefs.sound=false;
   return s
  }catch(e){

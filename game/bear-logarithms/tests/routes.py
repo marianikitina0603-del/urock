@@ -69,7 +69,27 @@ def run():
  start()
  check_labs()
  press('choose');press('route:'+str(r));press('start')
- overflow('intro');press('depart')
+ overflow('intro')
+ assert not page.locator('.note,.speech').count()
+ press('unseal' if r%2 else 'readInvite')
+ if r==3:page.reload()
+ assert page.locator('dialog[open] .ink').is_visible()
+ assert 'Снежный Барс' in page.locator('.ink').inner_text()
+ snap('letter')
+ if r==2:page.keyboard.press('Escape')
+ else:press('fold')
+ page.locator('.speech.panda').wait_for(state='visible')
+ press('reply')
+ if r==3:
+  page.reload()
+  page.locator('.speech.bear').wait_for(state='visible')
+  press('previous');press('previous');press('fold')
+  page.locator('.speech.panda').wait_for(state='visible')
+  press('reply')
+ page.locator('.speech.bear').wait_for(state='visible')
+ press('reply')
+ page.locator('.speech.cat').wait_for(state='visible')
+ press('depart')
  cnt=0
  while cnt<100:
   cnt+=1
@@ -78,6 +98,10 @@ def run():
   if scene=='road':
    if r==3 and g==0:page.reload()
    snap('road'+str(g));overflow('road')
+   assert page.locator('.speaker').inner_text()==['Мишка','Мишка','Мишка','Песец','Снежный Барс'][g]
+   press('reply')
+   page.locator('.speech.cat').wait_for(state='visible')
+   assert page.locator('.speaker').inner_text()=='Кот'
    if g==0:page.keyboard.down('ArrowRight');page.wait_for_timeout(230);page.keyboard.up('ArrowRight')
    else:press('walk')
    page.wait_for_selector('#lab')
@@ -117,6 +141,13 @@ def run():
   elif scene=='reward':
    if r==3:page.reload()
    overflow('reward')
+   if g in [1,3]:
+    press('mail:'+str(g))
+    assert page.locator('dialog[open] .signed').inner_text()=='Твоя Пандочка'
+    press('fold')
+    press('bag');press('mail:0');press('fold')
+    assert page.locator('#modalHeading').inner_text()=='Рюкзак'
+    press('close')
    if g==3:snap('reward')
    press('depart')
   elif scene=='finalIntro': press('final')
