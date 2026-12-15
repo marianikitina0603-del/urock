@@ -179,7 +179,19 @@ def run():
    press('depart')
   elif scene=='finalIntro': press('final')
   elif scene=='epilogue':
+   page.wait_for_function("document.querySelector('.teaScene img')?.naturalWidth===1714")
+   score=page.evaluate('[totalDone(),S.rewards,S.plan,S.reviewVisits]')
    page.reload();snap('end')
+   assert page.evaluate('[totalDone(),S.rewards,S.plan,S.reviewVisits]')==score
+   assert page.evaluate('''() => {
+    const img=document.querySelector('.teaScene img'),card=document.querySelector('.teaMessage');
+    const r=img.getBoundingClientRect();
+    return img.naturalHeight===918 && getComputedStyle(img).objectFit==='contain' &&
+     r.width>0 && r.left>=0 && r.right<=innerWidth && r.bottom<=card.getBoundingClientRect().top+.5 &&
+     getComputedStyle(document.querySelector('.teaScene svg')).display==='none'
+   }''')
+   overflow('epilogue')
+   press('bag');press('book:0');press('close')
    assert page.evaluate('S.finished && totalDone()===S.plan.length && S.rewards.length===5&&S.scrollSeen.length===5')
    assert page.evaluate("localStorage.getItem('bear.v1.marker')")=='firstgame'
    press('report')
@@ -194,7 +206,10 @@ def run():
     page.reload()
     assert page.evaluate("view()==='practice' && idNow()==='A3' && pending().length===15 && S.rewards.length===5")
     press('teacher');press('finish');press('finishYes')
-   press('pause');press('continue')
+   press('pause')
+   assert not page.locator('.teaScene').count()
+   press('continue')
+   assert page.locator('.teaScene').is_visible()
    press('teacher');press('reset');press('close')
    assert page.evaluate('S.finished')
    press('teacher');press('reset');press('resetYes')

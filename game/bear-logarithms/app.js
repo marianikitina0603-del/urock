@@ -111,12 +111,27 @@ function rewardPanel(){
  const g=S.location;
  return '<section class="paper story center">'+label('Этап '+romans[g]+' · пройден')+item(g,'rewardArt')+'<h2>'+rewards[g]+'</h2><p>'+farewells[g]+'</p>'+letter(g)+actions(primary('depart',S.cursor===S.plan.length?'К открытке →':'Дальше →'))+'</section>'
 }
-function epilogue(){
- const note=S.earlyEnd?'<h2>До новой встречи!</h2><p>Кот оставил закладку в сборнике. Можно вернуться к темам, которые ещё предстоит проверить.</p>':
-  '<h2>Открытка Пандочке</h2><blockquote>Дошёл. '+(pending().length?'Ещё есть что повторить дома. ':'Со всеми заданиями справился. ')+'Яблочко съел. Кот утверждает, что теперь я образованный медведь.</blockquote>';
- return '<section class="paper story">'+label(completion())+note+infoFinal()+
-  actions(primary('report','Итоги')+(pending().length?B('resumeMissing','Продолжить · '+pending().length):'')+B('bag','Свитки')+B('pause','В начало'))+'</section>'
+function teaArt(){
+ // Decorative light and steam use the same coordinates as the uncut illustration.
+ const wisps=[[550,527],[875,425],[1180,448],[1230,716]].map(([x,y],j)=>
+  '<g transform="translate('+x+' '+y+')"><path class="steam" style="animation-delay:-'+j*1.3+'s" d="M0 0 C-28 -29 30 -38 3 -68 Q-15 -85 6 -104"/></g>').join('');
+ const lights=[[78,727,124],[1200,154,83],[1454,31,96]].map(([x,y,r],j)=>
+  '<circle class="glow" cx="'+x+'" cy="'+y+'" r="'+r+'" style="animation-delay:-'+j*1.2+'s"/>').join('');
+ return '<figure class="teaScene"><img src="assets/final-tea.webp" alt="Мишка в голубом шарфе, Кот GitHub, Песец и Снежный Барс пьют чай в горах на закате." width="1714" height="918">'+
+  '<svg viewBox="0 0 1714 918" aria-hidden="true"><defs><radialGradient id="warmLight"><stop stop-color="#fff5a0"/><stop offset="1" stop-color="#ff9700" stop-opacity="0"/></radialGradient></defs>'+lights+wisps+'</svg></figure>'
 }
+function epilogue(){
+ const remaining=pending().length;
+ const greeting=S.earlyEnd?'Сегодня сделал привал. Кот оставил закладку в сборнике. Вернусь к заданиям, которые ещё предстоит проверить.':
+  'Дошёл. '+(remaining?'Ещё есть что повторить дома. ':'Со всеми заданиями справился. ')+'Яблочко съел. Кот утверждает, что теперь я образованный медведь.';
+ return '<section class="teaCard paper">'+teaArt()+'<div class="teaMessage">'+
+  '<div class="postcard"><h2>Открытка Пандочке</h2><blockquote>'+greeting+'</blockquote></div>'+
+  '<div class="teaResults">'+label(completion())+infoFinal().replace('Верных ответов в маршруте — ','Верно ').replace('Часть заданий выполнена с помощью.','Использована помощь.')+'</div></div>'+
+  actions(primary('report','Итоги')+(remaining?B('resumeMissing','Продолжить · '+remaining):'')+B('bag','Свитки')+B('pause','В начало'))+'</section>'
+}
+ui.addEventListener('error',event=>{
+ if(event.target.matches?.('.teaScene img'))event.target.closest('figure').hidden=true
+},true);
 function resumeMissing(){
  const left=pending();
  if(!S.finished||!left.length)return;
@@ -171,6 +186,7 @@ function render(){
   const panels={home:homePanel,prologue,road:roadPanel,practice:taskPanel,final:taskPanel,reward:rewardPanel,epilogue,
    finalIntro:()=>'<section class="paper story">'+label('Обитель Снежного Барса')+'<h2>Итоговая проверка</h2><p>Перед чаепитием попробуй решить задания самостоятельно. Их осталось '+itemsFor(5).filter(id=>!S.records[id]?.solved).length+'.</p><p>Если понадобится свиток или подсказка, Кот поможет и отметит это в итогах. Награда останется с тобой.</p>'+actions(primary('final','Начать проверку →'))+'</section>'};
   ui.innerHTML=panels[scene]();ui.tabIndex=-1;ui.focus({preventScroll:true});
+  if(scene==='epilogue')ui.scrollTop=0;
   if(scene==='prologue'&&S.readingInvite)openMail(0,'start');
   if(scene==='road'&&S.autoWalk)resumeWalk();
   else if(scene==='prologue'||scene==='road')protectMotion(ui,'.speech');
@@ -198,7 +214,7 @@ function change(scene){modal.close();stopWalk();S.autoWalk=false;S.scene=scene;s
 function depart(){
  const next=bank[S.plan[S.cursor]];
  if(!next){S.finished=true;S.location=4;change('epilogue');return}
- S.speech=0;S.position=0;S.location=Math.min(next.group,4);
+ S.speech=0;S.position=0;S.facing=1;S.location=Math.min(next.group,4);
  if(next.group===5)change('finalIntro');
  else if(S.resuming&&S.scrollSeen.includes(next.group))change('practice');
  else change('road')

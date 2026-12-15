@@ -338,3 +338,57 @@ dialog.mail{width:min(590px,96vw);max-height:96dvh}
 #warning:not(:empty){font-size:clamp(12px,2.4vw,14px);line-height:1.2;pointer-events:none}
 #warning:not(:empty) + #ui{height:calc(100dvh - var(--bar) - 30px)}
 #warning:not(:empty) + #ui :is(.walk,.talkButtons){bottom:max(31px,env(safe-area-inset-bottom))}
+
+/* The tea table is a single illustration. Keep all UI in the paper below it. */
+body[data-view=epilogue]{
+ background:radial-gradient(ellipse at 68% 0%,#955638 0,transparent 58%),
+  radial-gradient(ellipse at 5% 90%,#2a5550 0,transparent 58%),#30293b
+}
+body[data-view=epilogue] #world{opacity:0;transition:opacity .65s ease}
+body[data-view=epilogue] #ui{
+ display:block;pointer-events:auto;overflow:auto;overscroll-behavior:contain;
+ padding:2px 12px 18px;scrollbar-color:#d6a467 transparent
+}
+.teaCard{
+ width:min(100%,1170px,max(720px,calc((100dvh - var(--bar) - 221px)*1.867)));
+ max-height:none;overflow:clip;margin:0 auto;border-radius:22px;border-color:#9c6036;
+ outline:none;animation:openCard .67s ease-out both;box-shadow:0 12px 40px #100f2355,0 0 0 2px #f7d793
+}
+.teaScene{margin:0;position:relative;width:100%;aspect-ratio:1714/918;background:#d78c59;box-shadow:0 2px #aa7342}
+.teaScene img,.teaScene svg{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.teaScene svg{pointer-events:none}
+.steam{fill:none;stroke:#fff8df;stroke-width:6;stroke-linecap:round;filter:blur(4px);animation:vapour 4.7s ease-in-out infinite}
+.glow{fill:url(#warmLight);mix-blend-mode:screen;animation:lantern 3.8s ease-in-out infinite alternate}
+.still .teaScene svg{display:none}
+@keyframes vapour{0%{opacity:0;transform:translateY(12px)}35%{opacity:.42}100%{opacity:0;transform:translate(12px,-35px)}}
+@keyframes lantern{0%{opacity:.07}100%{opacity:.42}}
+@keyframes openCard{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.teaMessage{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;align-items:center;padding:15px 24px 2px}
+.teaMessage h2{margin:0 0 7px;font-size:clamp(23px,2vw,31px)}
+.teaMessage blockquote{margin:0;padding:0;background:none;border:0;line-height:1.32;font-size:clamp(17px,1.4vw,22px)}
+.teaResults{border-left:1px dashed #bb895b;padding-left:20px;font-size:16px;line-height:1.32}
+.teaResults .label{letter-spacing:1px}
+.teaResults p{margin:6px 0 0}
+.teaResults details{margin-top:7px}
+.teaResults summary{cursor:pointer}
+.teaResults details p{font-size:15px;line-height:1.55}
+.teaCard .actions{margin:12px auto 0;padding:0 12px 15px}
+@media(max-width:700px){
+ .teaCard{border-radius:16px}
+ .teaMessage{display:block;padding:18px 17px 0}
+ .teaMessage blockquote{line-height:1.43;font-size:18px}
+ .teaMessage h2{margin-bottom:10px}
+ .teaResults{margin-top:15px;padding:14px 0 0;border:0;border-top:1px dashed #bb895b}
+ .teaCard .actions{margin-top:16px;padding-bottom:18px}
+ .teaCard .actions:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1.32fr}
+ .teaCard .actions:has(button:nth-child(4)) button{padding-inline:3px;min-height:44px}
+}
+@media(max-height:560px) and (min-width:701px){
+ .teaCard{width:min(100%,max(438px,calc((100dvh - var(--bar) - 62px)*1.867)))}
+ .teaCard .actions{gap:7px}
+ .teaCard .actions button{font-size:15px;min-height:40px;padding:7px 10px}
+ .teaResults{font-size:15px;padding-left:14px}
+ .teaResults .label{font-size:11px}
+ .teaMessage{padding:14px 18px 0}
+}
+
