@@ -13,6 +13,7 @@ const bears=[0,1,2,3,4,5,6,7].map(i=>[0,2,4,7].includes(i)?art(i):null);
 art('bg'+(view()==='home'?0:S.location));
 for(let n=0;n<9;n++)art('item'+n);
 art('panda');
+const scrollWalkSeconds=3.2;
 let last=0,painted=0,dist=0,gait=0,dir=1,goal=null,walking=false,afterWalk=null,held=0,pose=0,until=0;
 function react(i){pose=i;until=performance.now()+1150;tone(i===4?620:270);if(i===4)tone(820,.13,.11)}
 function stopWalk(){pose=until=0;goal=null;walking=false;held=0;afterWalk=null;dist=gait=0;dir=1}
@@ -58,7 +59,8 @@ function drawScene(ms){
   if(walking){
    const dx=goal-S.position;
    dir=Math.sign(dx)||1;
-   let step=Math.min(Math.abs(dx),reduced?1:dt*(afterWalk?1.12:.64));
+   const speed=afterWalk?1/scrollWalkSeconds:.64;
+   const step=Math.min(Math.abs(dx),reduced?1:dt*speed);
    gait=Math.min(1,gait+dt*7,Math.abs(dx)*24);
    const before=dist;dist+=step*398*(small?1.8:1.55);
    if(Math.floor(before/(stride/2))!==Math.floor(dist/(stride/2)))tone(108,.07);
@@ -141,7 +143,7 @@ function drawScene(ms){
    c.beginPath();c.arc((small?W*.59:W*.822)+Math.sin(k*6)*4,ground-size*(.42+.2*k),size*.025*k,0,7);c.fillStyle='rgba(255,255,255,'+(1-k)*.62+')';c.fill()
   }
  }
- sprite('friend0',catX,ground,catSize,end,true,nod+(!reduced&&(intro&&S.speech===3||road&&S.speech===1)&&!walking?.022*Math.sin(t*3):0)+(!reduced&&walking&&!modal.open?Math.sin(t*11)*.034:0));
+ sprite('friend0',catX,ground,catSize,end,true,nod+(!reduced&&(intro&&S.speech===3||road&&S.speech===1)&&!walking?.022*Math.sin(t*3):0)+(!reduced&&walking&&!modal.open?Math.sin(afterWalk?2*Math.PI*dist/stride:t*11)*.034:0));
  const state=strolling||walking&&!modal.open?'walk':jump?4:scene==='scroll'||ms<until&&pose===2?2:end||scene==='reward'?7:0;
  if(bears[0].naturalWidth){
   if(!state||typeof state==='number'&&!bears[state]?.naturalWidth)drawBear(c,bx,ground,size,dir,t,0,0);
