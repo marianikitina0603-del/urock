@@ -281,5 +281,13 @@
     "category": "trainers",
     "path": "lessons/oge/trainers/oge19-geometric-statements-v331.html",
     "label": "9 класс · 60 минут · 27 заданий в классе · 10 ДЗ · 42 дополнительных задания · v3.3.1"
+  },
+  {
+    "id": "oge12-formula-v331",
+    "title": "ОГЭ №12. Вычисление по формуле",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge12-formula-v331.html",
+    "label": "9 класс · 2/3/4 занятия по 60 минут · 11 прототипов · разминка №6–11, 15–19 · v3.3.1"
   }
 ]
