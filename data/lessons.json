@@ -219,6 +219,15 @@
     "label": "5 класс · 2/3/4 занятия по 60 минут · интерактивный рабочий лист"
   },
   {
+    "id": "grade5-decimal-actions-20261218",
+    "title": "Действия с десятичными дробями",
+    "section": "grade5",
+    "category": "mathematics",
+    "type": "trainer",
+    "path": "lessons/grade5/mathematics/decimal-actions.html",
+    "label": "5 класс · 60 минут · 49 основных и 21 коррекционное задание · адаптивный тренажёр"
+  },
+  {
     "id": "ege-profile-trigonometric-equations-v331-20261206",
     "title": "Решение тригонометрических уравнений. ЕГЭ",
     "section": "ege-profile",
