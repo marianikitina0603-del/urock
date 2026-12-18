@@ -15,7 +15,7 @@ function validateProgram(program){let n=0;const ops={load:['op','amount'],seal:[
  return walk(program,0)}
 const packProgram=[{op:'while',condition:'stockGE',body:[{op:'load',amount:'d'},{op:'seal'}]}];
 const tripProgram=target=>[{op:'repeat',count:'q',body:[{op:'load',amount:'d'},{op:'move',target},{op:'unload'},{op:'return'}]},{op:'if',condition:'rPositive',body:[{op:'load',amount:'r'},{op:'move',target},{op:'unload'},{op:'return'}]}];
-const labels={load:'Загрузить',seal:'Закрыть коробку',move:'Доехать',unload:'Выгрузить',return:'Вернуться домой',wait:'Один такт',gate:'Синхронная погрузка'};
+const labels={load:'Загрузить',seal:'Закрыть коробку',move:'Доехать',unload:'Выгрузить',return:'Вернуться домой',wait:'Один шаг времени',gate:'Погрузка при встрече'};
 function initialRun(config){
  let {kind,sceneId='P',n=1,d=1,program=[],previous=0,received=0,periods=[],target=0,kits=null}=config;
  if(!['packing','delivery','sync','kitDelivery'].includes(kind))throw Error('Неизвестная проба');
@@ -35,21 +35,21 @@ function step(state,config){
  const resolve=x=>x==='d'?s.boxSize:x==='q'?q:x==='r'?r:x;
  const condition=x=>x==='stockGE'?s.stock>=s.boxSize:r>0;
  function fail(message){original.status='error';original.logCount++;return {state:original,event:{seq:original.logCount,op:'error',tick:original.tick,nodeId:original.nodeId,before:compact(original),after:compact(original),code:'Стоп: '+message},error:message}}
- function event(op,code){s.pc++;s.logCount++;s.status='paused';if(!balance(s))return fail('Нарушен баланс');return {state:s,event:{seq:s.logCount,op,tick:s.tick,nodeId:s.nodeId,before:compact(original),after:compact(s),code},error:null}}
- if(s.logCount>=MAX_TRANSITIONS)return fail('Достигнут предел переходов');
+ function event(op,code){s.pc++;s.logCount++;s.status='paused';if(!balance(s))return fail('Количество предметов не сходится');return {state:s,event:{seq:s.logCount,op,tick:s.tick,nodeId:s.nodeId,before:compact(original),after:compact(s),code},error:null}}
+ if(s.logCount>=MAX_TRANSITIONS)return fail('Слишком много шагов. Проверь правило повторения');
  if(config.kind==='sync'||config.kind==='kitDelivery'&&!s.flags.gate){
-  if(config.kind==='kitDelivery'&&s.flags.coincidence){s.flags.gate=true;s.cargo=s.packed;s.packed=0;if(s.kit){s.kit.cargoA=s.kit.packedA;s.kit.cargoB=s.kit.packedB;s.kit.packedA=s.kit.packedB=0}return event('gate','Комплекты перенесены в корзину один раз')}
-  s.tick++;const hit=config.periods.every(p=>s.tick%p===0);s.flags.coincidence=hit;const res=event('wait',hit?'Встреча в такт '+s.tick:'Такт '+s.tick);if(config.kind==='sync'&&hit)res.state.status='done';return res
+  if(config.kind==='kitDelivery'&&s.flags.coincidence){s.flags.gate=true;s.cargo=s.packed;s.packed=0;if(s.kit){s.kit.cargoA=s.kit.packedA;s.kit.cargoB=s.kit.packedB;s.kit.packedA=s.kit.packedB=0}return event('gate','Все наборы загружены в корзину')}
+  s.tick++;const hit=config.periods.every(p=>s.tick%p===0);s.flags.coincidence=hit;const res=event('wait',hit?'Встреча на шаге '+s.tick:'Шаг времени '+s.tick);if(config.kind==='sync'&&hit)res.state.status='done';return res
  }
  let card=null,spin=0;
  while(!card){
-  if(++spin>1000)return fail('Цикл не выполняет действие');
+  if(++spin>1000)return fail('Повторение не выполняет ни одной команды');
   const f=s.frames.at(-1);if(!f){s.status='done';return {state:s,event:null,error:null}}
   const p=atPath(config.program,f.path);if(!p)return fail('Неверный кадр');
   if(f.index>=p.length){
    if(f.loop==='root'){s.frames.pop();s.status='done';return {state:s,event:null,error:null}}
    if(f.loop==='repeat'){s.iteration++;f.remaining--;if(f.remaining>0){f.index=0;continue}}
-   if(f.loop==='while'){if(s.stock>=f.startStock)return fail('Цикл не уменьшил запас');s.iteration++;if(condition('stockGE')){f.index=0;f.startStock=s.stock;continue}}
+   if(f.loop==='while'){if(s.stock>=f.startStock)return fail('После повторения запас не уменьшился');s.iteration++;if(condition('stockGE')){f.index=0;f.startStock=s.stock;continue}}
    s.frames.pop();continue
   }
   const i=f.index++,c=p[i];
@@ -64,10 +64,10 @@ function step(state,config){
  }
  const c=card;let code=labels[c.op];
  switch(c.op){
-  case'load':{const k=resolve(c.amount);if(!Number.isInteger(k)||k<=0||s.cargo!==0||k>s.stock||k>s.boxSize)return fail('Нельзя загрузить: проверь остаток, корзину и вместимость');s.stock-=k;s.cargo=k;code+=' '+k;break}
+  case'load':{const k=resolve(c.amount);if(!Number.isInteger(k)||k<=0||s.cargo!==0||k>s.stock||k>s.boxSize)return fail('Не получается загрузить: проверь, сколько предметов осталось, свободна ли корзина и сколько в неё помещается');s.stock-=k;s.cargo=k;code+=' '+k;break}
   case'seal':if(s.kind!=='packing'||s.cargo!==s.boxSize)return fail('Закрывается только полная коробка');s.packed+=s.cargo;s.cargo=0;break;
   case'move':if(c.target==='local:shelf'?s.sceneId!=='P'||s.nodeId!==home:!address(c.target)||s.sceneId==='P'||s.nodeId!==0)return fail('У этого адреса нет доступного пути');s.nodeId=c.target;code+=': '+(address(c.target)?.name||'соседняя полка');break;
-  case'unload':if(!['delivery','kitDelivery'].includes(s.kind)||s.nodeId===home||s.cargo===0)return fail('Нельзя выгрузить дома или пустую корзину');s.delivered+=s.cargo;s.cargo=0;if(s.kit){s.kit.deliveredA+=s.kit.cargoA;s.kit.deliveredB+=s.kit.cargoB;s.kit.cargoA=s.kit.cargoB=0}break;
+  case'unload':if(!['delivery','kitDelivery'].includes(s.kind)||s.nodeId===home||s.cargo===0)return fail('Выгружать можно только у получателя, если в корзине есть груз');s.delivered+=s.cargo;s.cargo=0;if(s.kit){s.kit.deliveredA+=s.kit.cargoA;s.kit.deliveredB+=s.kit.cargoB;s.kit.cargoA=s.kit.cargoB=0}break;
   case'return':if(s.cargo!==0||s.nodeId===home)return fail('Сначала выгрузи груз');s.nodeId=home;break;
   default:return fail('Неизвестная команда')
  }
@@ -76,7 +76,7 @@ function step(state,config){
  while(s.frames.length){let f=s.frames.at(-1),p=atPath(config.program,f.path);if(f.index<p.length)break;
  if(f.loop==='root'){s.frames.pop();s.status='done';break}
  if(f.loop==='repeat'){s.iteration++;f.remaining--;if(f.remaining>0){f.index=0;break}}
- if(f.loop==='while'){if(s.stock>=f.startStock)return fail('Цикл не уменьшил запас');s.iteration++;if(condition('stockGE')){f.index=0;f.startStock=s.stock;break}}
+ if(f.loop==='while'){if(s.stock>=f.startStock)return fail('После повторения запас не уменьшился');s.iteration++;if(condition('stockGE')){f.index=0;f.startStock=s.stock;break}}
  s.frames.pop()}
  result.event.after=compact(s);return result
 }
@@ -108,44 +108,44 @@ const pick=(id,label,k,opts)=>field(id,label,'choice',k,options(opts));
 const set=(id,label,k,opts)=>field(id,label,'set',k,options(opts));
 const bits=(id,label,n)=>field(id,label,'bits',M.encode5(n));
 const channels=Object.entries(D.channels).map(([v,l])=>({value:v==='ELSE'?v:Number(v),label:l+' ('+v+')'}));
-const addresses=D.addresses.map(a=>({value:a.id,label:a.name})).concat([{value:-1,label:'Домик не назначен'}]);
+const addresses=D.addresses.map(a=>({value:a.id,label:a.name})).concat([{value:-1,label:'Такого адреса пока нет'}]);
 const rules=['lastEven','last05','last0','sum3','sum9'].map((value,i)=>({value,label:['Последняя цифра 0, 2, 4, 6, 8','Последняя цифра 0 или 5','Последняя цифра 0','Сумма цифр делится на 3','Сумма цифр делится на 9'][i]}));
-const ruleChoices=[{value:'q',label:'ПОВТОРИТЬ q раз'},{value:'while',label:'ПОКА запас ≥ вместимость'},{value:'fixed',label:'ПОВТОРИТЬ 12 раз'}];
+const ruleChoices=[{value:'q',label:'ПОВТОРИТЬ q раз (q — число полных коробок)'},{value:'while',label:'ПОКА предметов хватает на полную коробку'},{value:'fixed',label:'ПОВТОРИТЬ 12 раз'}];
 function spec(id,variant,track='short'){
  const task=D.byId[id],v=task[variant];if(!v)throw Error('Нет варианта');const p=v.params,k=v.kind;
- const f=[],add=(...args)=>f.push(...args);let facts='',instruction=v.question;
+ const f=[],add=(...args)=>f.push(...args);let facts='',instruction=v.question;if(id==='E2'&&variant==='main')instruction+=' Начни с другой пары множителей, чем в прошлом задании.';
  const arr=n=>Array.from({length:n},(_,i)=>i+1);
- const divfields=(n,d)=>{let {q,r}=M.divmod(n,d);add(num('q','Полных коробок',q),num('r','Остаток',r))};
- const kitfields=(a,b)=>{let g=M.gcd(a,b);add(num('count','Число одинаковых наборов',g,1),num('eachA','В каждом: предметов первого вида',a/g),num('eachB','В каждом: предметов второго вида',b/g))};
+ const divfields=(n,d)=>{let {q,r}=M.divmod(n,d);add(num('q','Сколько полных коробок?',q),num('r','Сколько предметов останется?',r))};
+ const kitfields=(a,b,first='яблок',second='пакетиков ягод')=>{let g=M.gcd(a,b);add(num('count','Сколько одинаковых наборов?',g,1),num('eachA','Сколько '+first+' в одном наборе?',a/g),num('eachB','Сколько '+second+' в одном наборе?',b/g))};
  const syncTime=ps=>ps.reduce((a,b)=>M.lcm(a,b),1);
  switch(k){
- case'divisors':facts=p.n+' яблок';add(set('selection','Вместимость ящика',M.divisors(p.n),arr(p.n)));break;
- case'multiples':facts='Коробка: '+p.d+' предметов';add(set('selection','Партии',p.ns.filter(n=>n%p.d===0),p.ns));break;
- case'firstMultiples':facts='Начальное число: '+p.d;[1,2,3].forEach(i=>add(num('m'+i,i+'-е кратное',p.d*i,1)));break;
- case'divmod':facts=p.n+' предметов, коробка на '+p.d;divfields(p.n,p.d);break;
- case'accum':{const a=M.divmod(p.n,p.d),b=M.divmod(a.r+p.more,p.d);facts='Было '+a.q+' полных коробок, остаток '+a.r+'. Пришло ещё '+p.more+'. Вместимость '+p.d+'.';add(num('q','Новых коробок',b.q),num('r','Новый остаток',b.r),num('total','Всего коробок',a.q+b.q));break}
- case'trips':{const {q,r}=M.divmod(p.n,p.d);facts=p.n+' приглашений, сумка на '+p.d;add(num('q','Полных рейсов',q),num('r','В неполном рейсе (0, если его нет)',r),num('total','Всего рейсов',q+(r?1:0)));break}
+ case'divisors':facts='Запас: '+p.n+' яблок';add(set('selection','Сколько яблок в одной коробке?',M.divisors(p.n),arr(p.n)));break;
+ case'multiples':facts='В одну коробку входит '+p.d+' предметов.';add(set('selection','Размеры запасов',p.ns.filter(n=>n%p.d===0),p.ns));break;
+ case'firstMultiples':facts='Число: '+p.d;[1,2,3].forEach(i=>add(num('m'+i,i+'-е кратное',p.d*i,1)));break;
+ case'divmod':facts='Печенье: '+p.n+' шт. В коробку входит '+p.d+'.';divfields(p.n,p.d);break;
+ case'accum':{const a=M.divmod(p.n,p.d),b=M.divmod(a.r+p.more,p.d);facts='Было полных коробок: '+a.q+'. Осталось: '+a.r+' шт. печенья. Добавили: '+p.more+' шт. В одну коробку входит '+p.d+'.';add(num('q','Сколько новых полных коробок?',b.q),num('r','Сколько предметов останется теперь?',b.r),num('total','Сколько полных коробок всего?',a.q+b.q));break}
+ case'trips':{const {q,r}=M.divmod(p.n,p.d);facts='Приглашений: '+p.n+'. В сумку входит '+p.d+'.';add(num('q','Поездок с полной сумкой',q),num('r','Приглашений в последней неполной поездке (0, если её нет)',r),num('total','Всего поездок',q+(r?1:0)));break}
  case'rules':M.rules.forEach(d=>add(pick('rule'+d,'Делимость на '+d,({2:'lastEven',3:'sum3',5:'last05',9:'sum9',10:'last0'})[d],rules)));break;
  case'marks':{let ns=p.ns;if(id==='C2'&&track==='short'){if(variant==='main')ns=ns.slice(0,4);else if(p.explain)ns=ns.slice(0,1)}
- ns.forEach(n=>add(set('n'+n,'Бирка '+n,M.marks(n),M.rules)));if(p.explain)add(pick('why','Почему '+ns[0]+' делится или не делится на 3 и 9?',M.digitSum(ns[0])%9===0?'sum9':'sum3', [{value:'last',label:'Последняя цифра'},{value:'sum3',label:'Сумма цифр кратна 3, но не 9'},{value:'sum9',label:'Сумма цифр кратна и 3, и 9'},{value:'count',label:'Количество цифр'}]));break}
- case'order':{const pairs=p.pairs.concat(p.strict&&variant==='main'&&track==='full'?[[25,5],[14,2]]:[]);facts=p.strict?'Строгая инструкция действует для всех партий. После настройки проверим 1…90.':'Манифест: '+pairs.map(([n,d])=>n+' → '+D.channels[d]).join('; ');add(field('order','Порядок ворот','order',p.strict?[10,9,5,3,2]:[10,9,3,5,2],null,{pairs,strict:p.strict}));pairs.forEach(([n,d])=>add(pick('route'+n,'Бирка '+n,d,channels)));if(p.strict)add(pick('priorityWhy','Почему новый порядок строго один?','instruction',[{value:'instruction',label:'Это инструкция станции; старый манифест не проверял все пересечения'},{value:'mathlaw',label:'Любой сортировщик обязан работать только в таком порядке'},{value:'random',label:'Порядок не влияет на пересечения'}]));break}
+ ns.forEach(n=>add(set('n'+n,'Номер посылки '+n,M.marks(n),M.rules)));if(p.explain)add(pick('why','Как сумма цифр числа '+ns[0]+' помогает проверить делимость на 3 и на 9?',M.digitSum(ns[0])%9===0?'sum9':'sum3', [{value:'last',label:'Последняя цифра'},{value:'sum3',label:'Сумма цифр делится на 3, но не на 9'},{value:'sum9',label:'Сумма цифр делится и на 3, и на 9'},{value:'count',label:'Количество цифр'}]));break}
+ case'order':{const pairs=p.pairs.concat(p.strict&&variant==='main'&&track==='full'?[[25,5],[14,2]]:[]);facts=p.strict?'Эта инструкция действует для всех посылок. Проверим номера от 1 до 90.':'Куда должны попасть посылки: '+pairs.map(([n,d])=>n+' → '+D.channels[d]).join('; ');add(field('order','Порядок ворот (сверху вниз)','order',p.strict?[10,9,5,3,2]:[10,9,3,5,2],null,{pairs,strict:p.strict}));pairs.forEach(([n,d])=>add(pick('route'+n,'Номер посылки '+n,d,channels)));if(p.strict)add(pick('priorityWhy','Почему здесь подходит только один порядок ворот?','instruction',[{value:'instruction',label:'Так требует новая инструкция станции; в старом списке были не все возможные случаи'},{value:'mathlaw',label:'Любая сортировка всегда должна работать только в этом порядке'},{value:'random',label:'Порядок ворот не имеет значения'}]));break}
  case'six':p.ns.forEach(n=>add(pick('n'+n,n+' делится на 6?',n%6===0?'yes':'no',[{value:'yes',label:'Да'},{value:'no',label:'Нет'}])));break;
- case'classify':p.ns.forEach(n=>add(pick('n'+n,'Число '+n,M.classify(n),[{value:'prime',label:'Простое'},{value:'composite',label:'Составное'},{value:'one',label:'Единица'}])));p.composite.forEach(n=>add(field('rect'+n,'Прямоугольник для '+n,'pair',M.splits(n)[0],null,{n})));p.prime.forEach(n=>add(set('test'+n,'Какие меньшие стороны проверить для '+n+' (a × a ≤ '+n+')?',M.candidates(n),arr(Math.max(4,Math.floor(Math.sqrt(n))+2)).slice(1))));break;
+ case'classify':p.ns.forEach(n=>add(pick('n'+n,'Число '+n,M.classify(n),[{value:'prime',label:'Простое'},{value:'composite',label:'Составное'},{value:'one',label:'Единица'}])));p.composite.forEach(n=>add(field('rect'+n,'Две стороны прямоугольника из '+n+' клеток','pair',M.splits(n)[0],null,{n})));p.prime.forEach(n=>add(set('test'+n,'Какие числа нужно проверить как меньшую сторону? Выбери a от 2, если a × a не больше '+n+'.',M.candidates(n),arr(Math.max(4,Math.floor(Math.sqrt(n))+2)).slice(1))));break;
  case'sieve':add(set('selection','Оставь простые',arr(p.n).filter(M.isPrime),arr(p.n)));break;
  case'tree':facts='Всего '+p.n+' семян';add(field('tree','Дерево множителей','tree',M.makeTree(p.n),null,{n:p.n}));break;
  case'kits':facts='Яблоки: '+p.a+'; пакетики ягод: '+p.b;kitfields(p.a,p.b);break;
- case'commonFactors':facts=p.a+' = '+M.factorize(p.a).join(' × ')+'; '+p.b+' = '+M.factorize(p.b).join(' × ');add(field('factors','Общие простые множители (с повторениями)','factors',M.commonFactors(p.a,p.b),options([2,3,5,7,11,13,17,19])));add(num('gcd','НОД',M.gcd(p.a,p.b),1));break;
- case'sync':facts='Периоды: '+p.periods.join(' и ')+' тактов';add(num('t','Первая положительная встреча, такт',syncTime(p.periods),0,100000000));break;
- case'encode':facts='Адрес '+p.n+(address(p.n)?' — '+address(p.n).name:' — лаборатория (нет домика)');add(bits('bits','Панель адреса',p.n));if(track==='full'&&variant==='main')add(bits('bits31','Свободный адрес 31',31));break;
- case'decode':{const n=M.decodeBits(p.bits);facts='Сигнал: '+p.bits;add(num('n','Десятичное значение',n,0,31),pick('addr','Пункт',address(n)?n:-1,addresses));if(track==='full'&&variant==='main')add(num('freeN','Декодируй 11111',31,0,31),pick('freeAddr','Доставка по 11111?',-1,addresses));break}
- case'route':facts='Рейс в '+address(p.from).name+'. Следующий адрес: '+p.to+' — '+address(p.to).name;add(bits('home','Код возвращения',0),bits('next','Следующий адрес',p.to));if(variant==='main')add(pick('free','Код 11111 — возможна доставка?', 'no',[{value:'yes',label:'Да'},{value:'no',label:'Нет, домика нет'}]));break;
- case'binaryDivision':facts='Число '+p.n;M.sequence(p.n).forEach(({q,r},i)=>{add(num('q'+i,'Шаг '+(i+1)+': частное',q,0,31),num('r'+i,'Шаг '+(i+1)+': остаток',r,0,1))});add(bits('bits','Пять разрядов',p.n));break;
+ case'commonFactors':facts=p.a+' = '+M.factorize(p.a).join(' × ')+'; '+p.b+' = '+M.factorize(p.b).join(' × ');add(field('factors','Общие простые множители (добавляй повторно, если нужно)','factors',M.commonFactors(p.a,p.b),options([2,3,5,7,11,13,17,19])));add(num('gcd','НОД',M.gcd(p.a,p.b),1));break;
+ case'sync':facts='Механизмы срабатывают через '+p.periods.join(' и ')+' шагов времени (тактов).';add(num('t','На каком шаге после 0 все механизмы впервые встретятся?',syncTime(p.periods),0,100000000));break;
+ case'encode':facts='Адрес '+p.n+(address(p.n)?' — '+address(p.n).name:' — проверка кода (домика пока нет)');add(bits('bits','Включи фонари для адреса',p.n));if(track==='full'&&variant==='main')add(bits('bits31','Свободный адрес 31',31));break;
+ case'decode':{const n=M.decodeBits(p.bits);facts='Сигнал: '+p.bits;add(num('n','Какое число показывает сигнал?',n,0,31),pick('addr','Куда отправится робот?',address(n)?n:-1,addresses));if(track==='full'&&variant==='main')add(num('freeN','Какое число показывает 11111?',31,0,31),pick('freeAddr','Доставка по 11111?',-1,addresses));break}
+ case'route':facts='Робот сейчас здесь: '+address(p.from).name+'. Следующий адрес: '+p.to+' — '+address(p.to).name;add(bits('home','Код станции (домой)',0),bits('next','Код следующего адреса',p.to));if(variant==='main')add(pick('free','Есть ли домик с кодом 11111?', 'no',[{value:'yes',label:'Да'},{value:'no',label:'Нет, домика нет'}]));break;
+ case'binaryDivision':facts='Число '+p.n;M.sequence(p.n).forEach(({q,r},i)=>{add(num('q'+i,'Шаг '+(i+1)+': частное',q,0,31),num('r'+i,'Шаг '+(i+1)+': остаток',r,0,1))});add(bits('bits','Код из пяти цифр',p.n));break;
  case'freeBits':p.ns.forEach(n=>add(bits('b'+n,'Код '+n,n)));add(num('max','Наибольшее значение',31,0,31));break;
- case'debug':facts=p.n+' яблок. Вместимость '+p.d+'. Выполнено '+p.wrong+' итераций, упаковано '+p.wrong*p.d+', остаток '+(p.n-p.wrong*p.d)+'.';add(num('repeats','Исправленное число повторов',M.divmod(p.n,p.d).q),field('rule','Общее правило','choice','q',options(ruleChoices),{accept:['q','while']}));if(track==='full'&&variant==='main'){add(num('q16','16 по 8: коробок',2),num('r16','16 по 8: остаток',0),num('q3','3 по 8: коробок',0),num('r3','3 по 8: остаток',3))}break;
- case'bug':facts=p.n+' предметов, вместимость '+p.d;add(field('rule','Общее правило','choice','q',options(ruleChoices),{accept:['q','while']}));divfields(p.n,p.d);break;
- case'archive':{const d=M.decodeBits(p.bits),{q,r}=M.divmod(p.n,d);facts='Старая панель: '+p.bits+' · '+p.n+' яблок';add(num('d','Гнёзд (вместимость)',d,1,15),num('q','Полных групп',q),num('r','Остаток',r),bits('bits','Код новой панели',d),pick('meaning','Что означает остаток?','remainder',[{value:'remainder',label:'Оставшиеся предметы, из которых уже нельзя собрать полную группу'},{value:'lost',label:'Предметы, исчезнувшие из учёта'},{value:'boxes',label:'Число полных групп'}]));if(track==='full'&&variant==='main')add(num('r99','99 яблок: остаток',99%d),num('r101','101 яблоко: остаток',101%d));break}
- case'chain':facts=p.a+' салфеток, '+p.b+' ложек. Периоды '+p.periods.join(' и ')+'. Адрес '+p.addr+' — '+address(p.addr).name;add(set('tools','Нужные инструменты',['gcd','lcm','code'],[{value:'gcd',label:'Комплектовщик (НОД)'},{value:'lcm',label:'Синхронизатор (НОК)'},{value:'code',label:'Световой контроллер'},{value:'sort',label:'Сортировщик'}]));kitfields(p.a,p.b);add(num('t','Первое совпадение, такт',syncTime(p.periods),0,9999),bits('bits','Код пункта',p.addr));break;
- case'mixed':facts=p.n+' печений, вместимость '+p.d;divfields(p.n,p.d);p.pairs.forEach(([n,d])=>add(pick('route'+n,'Бирка '+n,d,channels)));break;
+ case'debug':facts='Яблок: '+p.n+'. В коробку входит '+p.d+'. Упаковку повторили '+p.wrong+' раз. Упаковали '+p.wrong*p.d+' яблок, осталось '+(p.n-p.wrong*p.d)+'.';add(num('repeats','Сколько раз нужно повторить упаковку?',M.divmod(p.n,p.d).q),field('rule','Правило для любого запаса','choice','q',options(ruleChoices),{accept:['q','while']}));if(track==='full'&&variant==='main'){add(num('q16','16 яблок по 8: сколько коробок?',2),num('r16','16 яблок по 8: сколько останется?',0),num('q3','3 яблока по 8: сколько коробок?',0),num('r3','3 яблока по 8: сколько останется?',3))}break;
+ case'bug':facts='Запас: '+p.n+' предметов. В коробку входит '+p.d+'.';add(field('rule','Правило для любого запаса','choice','q',options(ruleChoices),{accept:['q','while']}));divfields(p.n,p.d);break;
+ case'archive':{const d=M.decodeBits(p.bits),{q,r}=M.divmod(p.n,d);facts='Старая панель: '+p.bits+' · '+p.n+' яблок';add(num('d','Сколько яблок входит в одну группу?',d,1,15),num('q','Сколько полных групп?',q),num('r','Остаток',r),bits('bits','То же число на пяти фонарях',d),pick('meaning','Что означает остаток?','remainder',[{value:'remainder',label:'Предметы, которые остались после упаковки: полную группу из них уже не собрать'},{value:'lost',label:'Предметы, которые пропали'},{value:'boxes',label:'Количество полных групп'}]));if(track==='full'&&variant==='main')add(num('r99','99 яблок: остаток',99%d),num('r101','101 яблоко: остаток',101%d));break}
+ case'chain':facts='Салфеток: '+p.a+'. Ложек: '+p.b+'. Механизмы срабатывают через '+p.periods.join(' и ')+' шагов времени. Адрес '+p.addr+' — '+address(p.addr).name;add(set('tools','Нужные инструменты',['gcd','lcm','code'],[{value:'gcd',label:'Сборщик наборов (НОД)'},{value:'lcm',label:'Поиск первой встречи (НОК)'},{value:'code',label:'Фонари для записи адреса'},{value:'sort',label:'Сортировщик'}]));kitfields(p.a,p.b,'салфеток','ложек');add(num('t','На каком шаге впервые встретятся механизмы?',syncTime(p.periods),0,9999),bits('bits','Код адреса доставки',p.addr));break;
+ case'mixed':facts='Печенье: '+p.n+' шт. В коробку входит '+p.d+'.';divfields(p.n,p.d);p.pairs.forEach(([n,d])=>add(pick('route'+n,'Номер посылки '+n,d,channels)));break;
  }
  return {id,variant,v,k,p,fields:f,facts,instruction}
 }
@@ -164,7 +164,7 @@ function validateAnswers(s,a,previousTree=null){const errors=[];const details=[]
  }}catch(e){ok=false}
  if(!ok)errors.push(f.label);
  }
- if(s.k==='order'&&Array.isArray(a.order)&&!validateOrder(a.order)){for(const [n] of s.p.pairs)if(a['route'+n]!==sortRoute(n,a.order)&&!errors.includes('Бирка '+n))errors.push('Прогноз не совпал с порядком: '+n)}
+ if(s.k==='order'&&Array.isArray(a.order)&&!validateOrder(a.order)){for(const [n] of s.p.pairs)if(a['route'+n]!==sortRoute(n,a.order)&&!errors.includes('Номер посылки '+n))errors.push('Выбранное место не совпало с порядком ворот: '+n)}
  return {ok:errors.length===0,errors,details}
 }
 function fresh(){return {schemaVersion:2,gameId:GAME,track:'short',currentScene:'P',tasksById:{},drafts:{},completedRoutes:{short:false,full:false},settings:{sound:false,volume:.5,reducedMotion:false},updatedAt:new Date().toISOString()}}
