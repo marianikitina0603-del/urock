@@ -1,0 +1,828 @@
+[
+  {
+    "path": "assets/bg/archive.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 288676,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/forest-map.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 335596,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/north-terrace.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 327394,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/station.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 276074,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/tea-clearing.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 341468,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/workbench.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 266738,
+    "alpha": false
+  },
+  {
+    "path": "assets/bg/workshop.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 285798,
+    "alpha": false
+  },
+  {
+    "path": "assets/characters/arctic-fox/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 49716,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/arctic-fox/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 46624,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/arctic-fox/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 44796,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/arctic-fox/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59628,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/arctic-fox/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 44136,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bayun/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 74928,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bayun/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 72650,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bayun/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 77982,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bayun/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 72794,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/gift.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 57702,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 48262,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 42974,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 46690,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 42498,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/bear/wave.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 49980,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/black-cat/gesture.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 42196,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/black-cat/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 47990,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/black-cat/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 42166,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/black-cat/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 41150,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/black-cat/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 40434,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/fox/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 56226,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/fox/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 54732,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/fox/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59682,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/fox/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 66788,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/fox/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 53334,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/giraffe/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59678,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/giraffe/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 56180,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/giraffe/photo.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 61586,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/panda/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 57392,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/panda/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 54848,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/panda/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 58342,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/panda/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 67208,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/panda/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 55730,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/rabbit/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 37702,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/rabbit/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 29388,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/rabbit/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 33000,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/rabbit/wave.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 33156,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/raccoon/gesture.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 70836,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/raccoon/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 61694,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/raccoon/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 64022,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/raccoon/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 51990,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/raccoon/work.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59728,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sheep/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 53148,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sheep/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 58904,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sheep/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 74834,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sheep/work.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 64226,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/snow-leopard/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 58266,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/snow-leopard/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 60882,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/snow-leopard/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59884,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/snow-leopard/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 66998,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/snow-leopard/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 58936,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sonya/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 74338,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sonya/sleep.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 76174,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/sonya/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 90288,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/tigress/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 64580,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/tigress/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 65276,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/tigress/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 90160,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/tigress/work.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 98264,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/gesture.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 68722,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/happy.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 55132,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 54240,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/read.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 51210,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/tea.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 57172,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/think.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 47576,
+    "alpha": true
+  },
+  {
+    "path": "assets/characters/wolf/work.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 50808,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/apple.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 23228,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/bell.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 18518,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/berry-packet.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 25976,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/blank-sign.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 20650,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/box-closed.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 22798,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/box-open.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 23218,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/cookie.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 20064,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/gate.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 24970,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/gear-decor.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 21388,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/lamp.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 12554,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/lever.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 14858,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-bear.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 64096,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-fox.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 60174,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-panda.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 58720,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-rabbit.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 57246,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-raccoon.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 59464,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/map-station.webp",
+    "width": 384,
+    "height": 384,
+    "bytes": 63274,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-kit.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 58924,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-pack.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 47636,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-platform.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 37576,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-prime.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 51146,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-signal.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 41184,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/module-sort.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 46238,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/napkin.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 23112,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/remainder-tray.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 21594,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/seed-packet.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 25506,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/spoon.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 13550,
+    "alpha": true
+  },
+  {
+    "path": "assets/props/switch.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 15870,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-celebrate.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 64580,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-idle.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 53964,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-left.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 54084,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-loaded.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 56994,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-loading.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 57040,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-ready.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 53670,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-right.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 53788,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-unloading.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 59524,
+    "alpha": true
+  },
+  {
+    "path": "assets/robot/robot-wait.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 54330,
+    "alpha": true
+  },
+  {
+    "path": "assets/story/archive-legend.webp",
+    "width": 1534,
+    "height": 864,
+    "bytes": 321132,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/close-laptop.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 358020,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/debug.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 296796,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/first-delivery.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 371904,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/intro.webp",
+    "width": 1534,
+    "height": 864,
+    "bytes": 293308,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/one-apple.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 379698,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/robot-reveal.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 306122,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/tea-friends.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 390258,
+    "alpha": false
+  },
+  {
+    "path": "assets/story/tea-main.webp",
+    "width": 1535,
+    "height": 864,
+    "bytes": 383774,
+    "alpha": false
+  }
+]

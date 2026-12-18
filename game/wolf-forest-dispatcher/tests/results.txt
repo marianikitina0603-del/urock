@@ -1,0 +1,40 @@
+✔ T02/T52: divisor lists, order independent, missing 1/24 rejected (5.301681ms)
+✔ T03: wrong selected/omitted multiples detected individually (0.529828ms)
+✔ T04/T05/T59: exact inventory for B1+B2 (2.220597ms)
+✔ T06: full and remainder journeys, no empty trip (1.842307ms)
+✔ T07/T08/T57: division domains, remainder invariant (0.829951ms)
+✔ T09/T10/T51: independent marks and five rules (0.911413ms)
+✔ T11/T12/T49: eight valid orders, 112 invalid; shifted manifest (8.864049ms)
+✔ T13/T14/T50: unique strict order, exhaustive residues and periodicity (11.79119ms)
+✔ T15/T62: order diagnostics separated (1.050874ms)
+✔ T16/T17/T52: unit, prime, rectangle, sieve (0.667436ms)
+✔ T18/T19/T20: different complete trees and local validation (0.691612ms)
+✔ T21/T22/T53/T54: max kits vs first positive meeting (0.500114ms)
+✔ T23–T27/T55: bit domains, assigned and unassigned destinations, remainders (0.904853ms)
+✔ T28/T29: faulty iteration, generalized rule, boundaries (1.209964ms)
+✔ T30/T56/T69: archive old/new panels and 99/101 (0.230427ms)
+✔ T31/T48/T64/T65: synchronized shipment, two balances, replay idempotent (1.49255ms)
+✔ T32/T52: additional cases H4 and B4 (0.282466ms)
+✔ T58: formal AST, limits, while progress, one-tick stepping, event aggregation (1.782997ms)
+✔ T01/T37: prologue is three atomic commands, no mutation or extra delivery (0.382927ms)
+✔ T61: all authored variants, independently checked shape and mathematics (30.903285ms)
+✔ T66/T68: import rejects unknown keys, unsafe data and incorrect configs (18.293911ms)
+✔ T63: large quantities use compact arithmetic with explicit remainder (0.984163ms)
+✔ DOM adapter: complete short route, all controls, final, valid save (668.78628ms)
+✔ DOM adapter: full route + all 7 extras + final (908.744647ms)
+✔ DOM adapter: reload prologue, undo, double play, pause (9.409323ms)
+✔ DOM adapter: corrupted and unavailable storage usable (5.52387ms)
+✔ DOM adapter: incorrect answer, hints, new independent reserve (21.923623ms)
+✔ DOM adapter: short → full after final retains all core progress and completes extensions (1064.930168ms)
+✔ DOM adapter: reload mid B2 and restore without repeating arrival (50.499666ms)
+✔ Dialogue: exact prologue, active speaker, bubble click, back and reload (4.472006ms)
+✔ Dialogue: keyboard arrows, route buttons, first chapter shown once and persisted (16.22246ms)
+✔ Dialogue: final exact speech, reverse/forward, review and no repeated data changes (345.603273ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3283.271951
