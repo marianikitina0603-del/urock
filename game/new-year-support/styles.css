@@ -4,3 +4,17 @@
 
 /* A closed native dialog must stay hidden even when it also carries .stack. */
 dialog:not([open]){display:none}
+
+/* Chat portraits: crop each existing illustration to its face without altering the artwork. */
+.avatar{position:relative}
+.avatar img{position:absolute;left:50%;top:50%;width:var(--portrait-width,190%);height:auto;max-width:none;transform:translate(var(--portrait-x,-50%),var(--portrait-y,-27%));object-fit:initial}
+.avatar img[src$="/bear.webp"]{--portrait-width:192%;--portrait-x:-54%;--portrait-y:-25%}
+.avatar img[src$="/panda.webp"]{--portrait-width:158%;--portrait-x:-58%;--portrait-y:-26%}
+.avatar img[src$="/raccoon.webp"]{--portrait-width:150%;--portrait-x:-57%;--portrait-y:-36%}
+.avatar img[src$="/fox.webp"]{--portrait-width:164%;--portrait-x:-58%;--portrait-y:-26%}
+.avatar img[src$="/wolf.webp"]{--portrait-width:158%;--portrait-x:-51%;--portrait-y:-27%}
+.avatar img[src$="/sheep.webp"]{--portrait-width:145%;--portrait-x:-57%;--portrait-y:-26%}
+.avatar img[src$="/black-cat.webp"]{--portrait-width:163%;--portrait-x:-48%;--portrait-y:-27%}
+.avatar img[src$="/snow-leopard.webp"]{--portrait-width:163%;--portrait-x:-60%;--portrait-y:-26%}
+.avatar img[src$="/arctic-fox.webp"]{--portrait-width:178%;--portrait-x:-64%;--portrait-y:-26%}
+.avatar img[src$="/sonya.webp"]{--portrait-width:174%;--portrait-x:-35%;--portrait-y:-54%}
