@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const filename=process.argv[2]||'bear-algebra-v1.1.html';
+const filename=process.argv[2]||'bear-algebra-v1.2.html';
 const html=fs.readFileSync(filename,'utf8');
 const parts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]);assert.equal(parts.length,5,'All scripts are embedded');
 assert(!/<script[^>]+src=/.test(html),'No external scripts');
@@ -12,7 +12,7 @@ assert(els.get('#ui').innerHTML.includes('Тайна квадратного са
 assert(els.get('#nav').innerHTML.includes('Учителю'));
 assert(els.get('#backdrop').style.backgroundImage.startsWith('url("data:image/webp;base64,'));
 assert((els.get('#characters').innerHTML.match(/data:image\/webp;base64,/g)||[]).length===3);
-let r=ctx.__testEval;r("act('route');act('start');act('skipIntro');act('loc:0');act('nextLine');act('nextLine')");
+let r=ctx.__testEval;r("act('route');act('start')");assert(els.get('#ui').innerHTML.includes('data-speaker="bear"'));assert(els.get('#characters').innerHTML.includes('data-character="panda" data-facing="left"'));assert((els.get('#characters').innerHTML.match(/data:image\/webp;base64,/g)||[]).length===3);r("act('skipIntro');act('loc:0');act('nextLine');act('nextLine')");
 assert.equal(r('S.scene'),'task');assert(els.get('#ui').innerHTML.includes('area-grid'));for(let i=0;i<4;i++)r("act('tile:"+i+"');act('cell:"+i+"')");r("act('check');act('nextTask')");assert.equal(r('S.current'),'A2');
 r("S.draft='9x^2-30xy+25y^2';act('check')");assert.equal(r('S.feedback.ok'),true);
 console.log('PASS actual standalone HTML scripts, restricted Window.top, home/nav/rendered embedded backgrounds and characters, route, A1 and A2 interaction.');

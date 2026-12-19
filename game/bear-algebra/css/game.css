@@ -5,3 +5,64 @@ main{position:relative;z-index:2;min-height:calc(100dvh - 120px);padding:10px 4v
 @media(max-width:950px){.locations{grid-template-columns:repeat(3,1fr)}.location{min-height:0}.location img{aspect-ratio:2}.location h3{min-height:0}.task-layout{grid-template-columns:minmax(185px,.65fr) minmax(400px,1.4fr);gap:2vw}.task{padding:18px}.world-label{padding:11px}.cover{width:49vw;padding:25px 22px}.task h2{font-size:22px}.area-wrap{flex-direction:column;gap:4px}.area-help{max-width:none}.area-grid{width:174px;height:174px}}@media(max-width:660px){body[data-view=home],body[data-view=intro],body[data-view=talk],body[data-view=reward],body[data-view=finale]{overflow:auto}header{padding:8px 10px;flex-wrap:wrap;min-height:50px;gap:6px}nav{flex:1}.brand,nav button{font-size:12px;padding:6px 9px;min-height:33px}.top-progress{order:3;max-width:none;width:100%;flex-basis:100%}main{padding:12px 10px 24px;min-height:calc(100dvh - 99px);align-items:flex-start}.cover{margin:0 auto;width:100%;padding:22px 19px;max-width:450px;margin-top:9vh}.cover h1{font-size:37px}body[data-view=home] #characters{left:10%;right:10%;height:29vh;bottom:2vh}.speech{top:12%;padding:16px 19px;min-height:90px}.words{font-size:21px}.scene-title{font-size:19px;top:0;left:10px;padding:9px 12px}.dialog-controls{bottom:0}.character img{max-height:100%}#characters{left:2%;right:2%;height:31vh;bottom:12vh;gap:5px}body[data-view=task] #characters{display:none}.task-layout{display:flex;flex-direction:column;align-items:stretch;gap:8px}.task-world{margin:0;display:grid;grid-template-columns:1fr;gap:5px}.world-label{max-width:100%;padding:8px 12px}.world-label h2{font-size:18px}.world-label p{display:none}.restore{max-width:100%;padding:6px 10px;display:flex;align-items:center;gap:10px}.tokens{margin:0}.token{width:24px;height:24px}.task{max-height:none;padding:17px;border-radius:19px}.task h2{font-size:21px}.formula{font-size:23px;margin:7px 0}.map{padding:16px}.map-heading{display:block}.locations{grid-template-columns:repeat(2,1fr);gap:9px}.location img{aspect-ratio:1.7}.location h3{font-size:18px}.location>div{padding:8px}.report{max-height:none;padding:19px}.report-grid{grid-template-columns:repeat(2,1fr)}.route-list,.checkboxes{grid-template-columns:1fr}.final-art{margin-top:5vh}.cube-layer{width:115px;height:115px}.restore .road i{width:22px;height:15px}.restore b{font-size:12px}.area-wrap{flex-direction:row}.area-grid{width:150px;height:150px;flex-shrink:0}.area-help{font-size:12px}.actions button{min-height:39px;font-size:14px;padding:7px 12px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}body.still *,body.still *::before,body.still *::after{animation:none!important;transition:none!important}@media print{body{background:white!important}#world,header,footer,.actions,dialog{display:none!important}main{display:block;padding:0}.paper{box-shadow:none;background:white;border:0;max-height:none;overflow:visible}.report{width:100%}}
 #after{transition:opacity .7s ease,clip-path .65s ease}
 [hidden]{display:none!important}
+
+/* v1.2: Wide, grounded dialogue staging. In the dialogue triangle the characters
+   share a world rather than fill the camera. Sprite boxes explicitly constrain
+   intrinsic image size, including browsers with large grid min-content sizes. */
+#characters .character{display:block;min-width:0;min-height:0}
+#characters .character img{position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;object-position:center bottom;transform:scaleX(var(--face,1));transform-origin:50% 92%}
+#characters .character.jump img{animation:facing-hop .65s ease-out}
+@keyframes facing-hop{0%,100%{transform:translateY(0) scaleX(var(--face,1))}45%{transform:translateY(-13px) scaleX(var(--face,1))}}
+#characters.conversation{display:block;position:absolute;inset:0;width:100%;height:100%;gap:0;pointer-events:none}
+#characters.conversation .character{position:absolute;left:var(--stage-x);bottom:var(--ground);width:min(20vw,30vh);height:var(--sprite-height);transform:translateX(-50%);filter:none;transition:filter .25s,opacity .25s}
+#characters.conversation .character-bear{--stage-x:24%;--ground:14%;--sprite-height:32vh;z-index:3}
+#characters.conversation .character-raccoon{--stage-x:50%;--ground:18%;--sprite-height:27vh;z-index:2}
+#characters.conversation .character-panda{--stage-x:76%;--ground:14%;--sprite-height:30vh;z-index:3}
+#characters.conversation .character.quiet{filter:brightness(.97)}
+#characters.conversation .character.speaking{filter:brightness(1.045);transform:translateX(-50%);z-index:4}
+#characters.conversation .character:before{left:23%;right:23%;height:4%;bottom:0;background:#252e2170;filter:blur(4px)}
+/* Speech follows the speaker's fixed stage position. The arrow remains directly
+   above their centre, and the navigation lives below everyone's feet. */
+.speech{--speech-x:50%;--tail:50%;left:var(--speech-x);top:13%;width:min(42vw,610px);max-width:calc(100vw - 32px);min-height:0;padding:16px 22px;transform:translateX(-50%);border-radius:20px}
+.speech-bear{--speech-x:24%}
+.speech-raccoon{--speech-x:50%}
+.speech-panda{--speech-x:76%}
+.speech:after{left:calc(var(--tail) - 12px);bottom:-12px;height:20px;width:20px}
+.dialog-controls{bottom:1.5%;z-index:3}
+body[data-view=home] #characters:not(.conversation){height:32vh;bottom:10vh}
+body[data-view=task] #characters:not(.conversation){height:24vh;bottom:8vh}
+@media(max-height:650px) and (min-width:661px){
+ #characters.conversation .character-bear{--sprite-height:29vh}
+ #characters.conversation .character-raccoon{--sprite-height:24vh}
+ #characters.conversation .character-panda{--sprite-height:27vh}
+ .speech{top:12%;padding:13px 18px;font-size:16px}
+}
+@media(max-width:660px){
+ #characters.conversation .character{width:26vw}
+ #characters.conversation .character-bear{--stage-x:18%;--ground:16%;--sprite-height:min(28vh,38vw)}
+ #characters.conversation .character-raccoon{--stage-x:50%;--ground:20%;--sprite-height:min(24vh,32vw)}
+ #characters.conversation .character-panda{--stage-x:82%;--ground:16%;--sprite-height:min(26vh,35vw)}
+ .speech{left:50%;top:13%;width:92vw;min-height:0;padding:13px 16px}
+ .speech-bear{--tail:15.2%}
+ .speech-raccoon{--tail:50%}
+ .speech-panda{--tail:84.8%}
+ .dialog-controls{bottom:1%}
+ body[data-view=home] #characters:not(.conversation){height:23vh;bottom:3vh}
+}
+@media(prefers-reduced-motion:reduce){#characters .character.jump img{animation:none}}
+.still #characters .character.jump img{animation:none}
+/* Position the bubbles above the heads, instead of an unrelated fixed row. */
+.speech{position:fixed;top:auto;bottom:var(--speech-floor,48.5vh)}
+.speech-bear{--speech-floor:48.6vh}
+.speech-raccoon{--speech-floor:47.6vh}
+.speech-panda{--speech-floor:46.6vh}
+@media(max-height:650px) and (min-width:661px){
+ .speech-bear{--speech-floor:45.6vh}
+ .speech-raccoon{--speech-floor:44.6vh}
+ .speech-panda{--speech-floor:43.6vh}
+}
+@media(max-width:660px){
+ .speech-bear{--speech-floor:calc(18.5vh + min(28vh,38vw))}
+ .speech-raccoon{--speech-floor:calc(22.5vh + min(24vh,32vw))}
+ .speech-panda{--speech-floor:calc(18.5vh + min(26vh,35vw))}
+}

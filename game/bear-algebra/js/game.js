@@ -22,9 +22,32 @@ function startTask(id,practice=null){S.practice=practice;clearTask(id);setScene(
 function currentLoc(){return LOC[S.loc]||LOC[0]}
 function placeName(i){return i===2&&S.noCube?'Оранжерея · квадратные модули':LOC[i].name}
 function formatTime(){return Math.floor(S.active/60)+' мин '+S.active%60+' с'}
-function bg(i,after=false){return 'assets/backgrounds/'+(after?'after-':'before-')+i+'.webp'}
+function assetPath(p){return p}
+function bg(i,after=false){return assetPath('assets/backgrounds/'+(after?'after-':'before-')+i+'.webp')}
 function art(i,restored=false){$('#backdrop').style.backgroundImage='url("'+bg(i)+'")';$('#after').style.backgroundImage='url("'+bg(i,true)+'")';$('#after').style.opacity=restored?'1':'0';$('#after').style.clipPath='inset(0 0 0 0)'}
-function characters(line,poseMap={}){let speaker=line?.[0];$('#characters').innerHTML=['bear','panda','raccoon'].map(c=>'<div class="character '+(speaker?(speaker===c?'speaking':'quiet'):'')+' '+(poseMap[c]===4?'jump':'')+'"><img alt="" src="assets/characters/'+c+'-'+(speaker===c?line[1]:poseMap[c]??0)+'.webp"></div>').join('')}
+const stageX={bear:24,raccoon:50,panda:76};
+function dialogueTarget(line){
+ if(!line)return null;
+ const speaker=line[0];
+ let lines=S.scene==='intro'?intro:S.scene==='talk'?currentLoc().talk:S.scene==='finale'?finale:[];
+ if(S.scene==='talk'&&S.noCube&&S.loc===2)lines=[['panda'],['raccoon']];
+ const following=lines.slice(S.line+1).find(l=>l[0]!==speaker);
+ const previous=lines.slice(0,S.line).reverse().find(l=>l[0]!==speaker);
+ return following?.[0]||previous?.[0]||(speaker==='bear'?'panda':'bear');
+}
+function characters(line,poseMap={}){
+ const speaker=line?.[0],talking=!!speaker,target=dialogueTarget(line);
+ const stage=$('#characters');
+ stage.className=talking?'conversation':'';
+ stage.innerHTML=['bear','raccoon','panda'].map(c=>{
+  const listening=talking&&c!==speaker;
+  const lookAt=talking?(c===speaker?target:speaker):(c==='panda'?'raccoon':'panda');
+  const facing=stageX[lookAt]<stageX[c]?-1:1;
+  const pose=c===speaker?line[1]:poseMap[c]??(listening&&c===target?1:0);
+  return '<div class="character character-'+c+' '+(talking?(c===speaker?'speaking':'quiet'):'')+' '+(pose===4?'jump':'')+'" data-character="'+c+'" data-facing="'+(facing<0?'left':'right')+'" style="--face:'+facing+'"><img alt="" src="'+assetPath('assets/characters/'+c+'-'+pose+'.webp')+'"></div>';
+ }).join('');
+}
+
 function effects(on){$('#effects').innerHTML=on?Array.from({length:18},(_,i)=>'<i class="spark" style="left:'+(9+(i*37)%85)+'%;top:'+(15+(i*17)%57)+'%;animation-delay:-'+(i*.31)+'s"></i>').join(''):''}
 function updateWorld(){let sc=S.scene;document.body.dataset.view=sc==='cube'?'task':sc;document.body.classList.toggle('still',S.reduce);
  const loc=S.loc+1;let line=null,poses={};
@@ -32,9 +55,9 @@ function updateWorld(){let sc=S.scene;document.body.dataset.view=sc==='cube'?'ta
  else if(sc==='intro'){art(0);line=intro[S.line]||intro[0]}
  else if(sc==='talk'){art(loc,locComplete(S.loc));line=currentLoc().talk[S.line]||currentLoc().talk[0];if(S.noCube&&S.loc===2)line=S.line===0?['panda',2,'Сегодня строим квадратные модули вместо объёмных.']:['raccoon',7,'Проверим формулы второй степени ещё раз.']}
  else if(sc==='reward'){art(loc,true);line=currentLoc().end;poses={bear:4,panda:4,raccoon:4};if(S.noCube&&S.loc===2)line=['bear',4,'Все квадратные детали на месте!']}
- else if(sc==='finale'){art(5,allDone());$('#backdrop').style.backgroundImage='url(assets/backgrounds/finale.webp)';$('#after').style.opacity='0';line=finale[S.line]||finale[0];poses={bear:8,panda:8,raccoon:8}}
+ else if(sc==='finale'){art(5,allDone());$('#backdrop').style.backgroundImage='url("'+assetPath('assets/backgrounds/finale.webp')+'")';$('#after').style.opacity='0';line=finale[S.line]||finale[0];poses={bear:8,panda:8,raccoon:8}}
  else if(sc==='task'||sc==='cube'){art(loc,locComplete(S.loc));let ratio=locDone(S.loc)/Math.max(1,S.plan[S.loc].length);if(ratio>0){$('#after').style.opacity='1';$('#after').style.clipPath='inset(0 '+(100-100*ratio)+'% 0 0)'}poses={bear:S.feedback?.ok?4:1,panda:S.feedback?.ok?7:2,raccoon:0}}
- else {art(0,allDone());if(allDone()){$('#backdrop').style.backgroundImage='url(assets/backgrounds/finale.webp)';$('#after').style.opacity='0'}}
+ else {art(0,allDone());if(allDone()){$('#backdrop').style.backgroundImage='url("'+assetPath('assets/backgrounds/finale.webp')+'")';$('#after').style.opacity='0'}}
  characters(line,poses);effects(sc==='reward'||sc==='finale'&&allDone());
 }
 function renderTop(){const n=assigned().length,d=completed();$('#progress').innerHTML=S.started?'<span>'+d+' / '+n+'</span><div class="track" role="progressbar" aria-valuenow="'+d+'" aria-valuemax="'+n+'"><i style="width:'+100*d/Math.max(1,n)+'%"></i></div><span>'+Math.floor(S.active/60)+' мин</span>':'';
@@ -42,7 +65,7 @@ function renderTop(){const n=assigned().length,d=completed();$('#progress').inne
  $('#footer').textContent=S.scene==='task'?'Пиши степени через ^, умножение через * или слитно: 3xy.':S.scene==='home'?'Углублённое закрепление · 7–8 класс · 60 минут':'Тайна квадратного сада · UROCK';
 }
 function home(){return '<section class="paper cover"><div class="eyebrow">Алгебра · 7–8 класс</div><h1><span>Мишка.</span>Тайна квадратного сада</h1><p class="subtitle">Не всё, что возведено в квадрат, становится квадратнее.</p><div class="line"></div><p>Пять объектов сада. Семь формул. Одна очень упрямая машина.</p>'+ (S.started?'<p class="muted">Сохранено: '+completed()+' из '+assigned().length+' заданий</p><div class="actions">'+button('resume',S.finished?'Вернуться в сад':'Продолжить →','primary')+button('route','Новый маршрут')+'</div>':'<div class="actions">'+button('route','Выбрать маршрут →','primary')+'</div>')+'</section>'}
-function speech(line,title,prev,next,skip=''){let tail={bear:20,panda:50,raccoon:80}[line[0]];return '<div class="scene-title">'+esc(title)+'</div><section class="speech" style="--tail:'+tail+'%"><div class="speaker">'+names[line[0]]+'</div><div class="words">'+esc(line[2])+'</div>'+(S.scene==='intro'&&S.line===2?'<div style="font-size:20px;margin-top:8px;color:#a34831">'+math('(a+b)^2=a^2+b^2')+' <small>— ошибка Мишки</small></div>':'')+'</section><div class="dialog-controls">'+(prev?button('prevLine','← Назад'):'')+button('nextLine',next,'primary')+(skip?button(skip,'Пропустить','small'):'')+'</div>'}
+function speech(line,title,prev,next,skip=''){return '<div class="scene-title">'+esc(title)+'</div><section class="speech speech-'+line[0]+'" data-speaker="'+line[0]+'"><div class="speaker">'+names[line[0]]+'</div><div class="words">'+esc(line[2])+'</div>'+(S.scene==='intro'&&S.line===2?'<div style="font-size:20px;margin-top:8px;color:#a34831">'+math('(a+b)^2=a^2+b^2')+' <small>— ошибка Мишки</small></div>':'')+'</section><div class="dialog-controls">'+(prev?button('prevLine','← Назад'):'')+button('nextLine',next,'primary')+(skip?button(skip,'Пропустить','small'):'')+'</div>'}
 function mapView(){let total=assigned().length;return '<section class="paper map"><div class="map-heading"><div><div class="eyebrow">Карта сада</div><h2>Пять объектов ждут тебя</h2><p class="muted">Восстановлено '+LOC.filter((_,i)=>locComplete(i)).length+' из '+S.plan.filter(a=>a.length).length+' объектов · '+completed()+' из '+total+' заданий</p></div>'+button('finish',allDone()?'К финалу →':'Завершить занятие','primary')+'</div><div class="locations">'+LOC.map((l,i)=>{let n=S.plan[i].length,d=locDone(i),full=locComplete(i);return '<button class="location '+(full?'completed':'')+'" data-act="loc:'+i+'" '+(!n?'disabled':'')+'><img src="'+bg(i+1,full)+'" alt=""><div><h3>'+esc(placeName(i))+'</h3><div class="muted">'+esc(i===2&&S.noCube?'Вторая степень':l.skill)+'</div><div class="mini">'+Array.from({length:n},(_,j)=>'<i class="'+(j<d?'done':'')+'"></i>').join('')+'</div><div class="status">'+(!n?'Не назначено':full?'✓ Восстановлено':d+'/'+n+' · '+(d?'Продолжить':'Начать'))+'</div></div></button>'}).join('')+'</div><div class="actions">'+button('report','Посмотреть результаты')+button('review','Повторить ошибки')+'</div></section>'}
 function restoration(){const l=currentLoc(),n=S.plan[S.loc].length,d=locDone(S.loc),tokens=Array.from({length:n},(_,i)=>'<span class="token '+(i<d?'done':'')+'">'+(i<d?l.icon:'·')+'</span>').join('');return '<aside class="task-world"><div class="world-label"><div class="eyebrow" style="color:#e4e6b9">Локация '+(S.loc+1)+' из 5</div><h2>'+esc(placeName(S.loc))+'</h2><p>'+esc(S.loc===2&&S.noCube?'Квадратные модули':l.skill)+'</p></div><div class="restore"><b>'+['Секции клумбы','Сегменты дорожки','Детали оранжереи','Водяные каналы','Открытые замки'][S.loc]+': '+d+' / '+n+'</b>'+(S.loc===1?'<div class="road">'+Array.from({length:n},(_,i)=>'<i class="'+(i<d?'done':'')+'"></i>').join('')+'</div>':'<div class="tokens">'+tokens+'</div>')+'</div></aside>'}
 const labels=['a²','ab','ab','b²'], tileIds=['a^2','ab','ab','b^2'];
