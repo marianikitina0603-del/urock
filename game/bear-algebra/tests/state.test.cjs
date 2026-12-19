@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const mem=new Map(),els=new Map();
+const el=()=>({innerHTML:'',textContent:'',style:{},open:false,focus(){},showModal(){this.open=true},close(){this.open=false}});
+const ctx={console,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:{querySelector(s){if(!els.has(s))els.set(s,el());return els.get(s)},body:{dataset:{},classList:{toggle(){}}},addEventListener(){}},localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},addEventListener(){}};
+ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['katex.js','math.js','bank.js','game.js'])vm.runInContext(fs.readFileSync(require.resolve('../js/'+f),'utf8'),ctx,{filename:f});
+const run=s=>vm.runInContext(s,ctx);assert(run("katex.renderToString('x^2',{output:'mathml'})").includes('<msup>'));
+for(let i=0;i<56;i++)assert(run('katex.renderToString(ALL['+i+'].expr,{output:"mathml",throwOnError:true})').includes('<math'));
+for(const t of run('ALL')){if(!/[=\\]/.test(t.expr)&&['expand','factor','square','number'].includes(t.type)&&!['R20','R22'].includes(t.id)){
+ const m=ctx.MathCore;assert(m.same(m.pol(m.parse(t.expr)),m.pol(m.parse(t.answer))),t.id+' independent expression expansion')}}
+run("act('route');act('start');act('skipIntro')");
+for(let loc=0;loc<5;loc++){
+ run("act('loc:"+loc+"');act('nextLine');act('nextLine')");
+ if(loc===2){for(let j=0;j<8;j++)run("act('cube:"+j+"')");run("act('cubeNext')")}
+ const ids=run('S.plan['+loc+'].slice()');
+ for(const id of ids){
+ assert.equal(run('S.current'),id);
+ if(id==='A1'){run("act('tile:0');act('cell:1')");for(let j=0;j<4;j++)run("act('tile:"+j+"');act('cell:"+j+"')")}
+ else {
+ if(id==='A2')run("S.draft='9x^2+30xy+25y^2';act('check');act('hint')");
+ if(id==='B1'){run("S.draft='(x^2-9)(x^2+9)';act('step')");assert.equal(run('S.chain.length'),1)}
+ run("S.draft=BY[S.current].answer;S.choice=BY[S.current].correct??null");
+ }
+ run("act('check')");assert(run('S.feedback.ok'),id+' '+run('S.feedback.msg'));
+ run("act('nextTask')");
+ }
+ assert.equal(run('S.scene'),'reward');run("act('nextLine')");
+}
+assert.equal(run('completed()'),32);run("act('finish')");for(let i=0;i<5;i++)run("act('nextLine')");assert.equal(run('S.scene'),'report');assert.equal(run('S.finished'),true);assert.equal(run("S.records.A2.status"),'help');
+assert.equal(JSON.parse(mem.get('urock-bear-algebra-v1')).finished,true);
+run("act('route');routeCube=true;routeMode='short';act('start');act('skipIntro')");assert.equal(run('assigned().length'),15);assert.equal(run('S.plan[2][0]'),'R01');
+console.log('PASS KaTeX MathML (all 56), symbolic source/answer cross-check, 32-task state route, area, cube, step, error, hint, save, report, short no-cube route.');
