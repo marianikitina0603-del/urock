@@ -1,4 +1,5 @@
 import {cases,endings,cast,chapters,clues,wishes} from '../data/story.js';
+import {clientPortraits,aliases,caseIllustrations,choiceIllustrations,eastIllustration,endingIllustrations} from '../data/visuals.js';
 import {TYPES,emptyBank,newTask,validateBank,bankFromTable,check} from './task-engine.js';
 import {createSession,validateSession,chapter,joined,activeTask,completeCase,advanceChat,finish,clone} from './state.js';
 import {read,write} from './storage.js';
@@ -12,7 +13,9 @@ function persist(){
  const b=clone(bank),ss=clone(sessions);storageChain=storageChain.catch(()=>{}).then(async()=>{await write('bank',b);await write('sessions',ss);await write('active',s?.id||null)}).catch(()=>warn('Не удалось сохранить данные. Выгрузите сессию или банк через меню.'));
 }
 function save(){if(s)sessions[s.id]=s;persist()}
-function avatar(name){const c=cast[name];return div('avatar',c?el('img',{src:'assets/'+c[0]+'.webp',alt:'',loading:'lazy',onerror:e=>{e.target.replaceWith(document.createTextNode(name.slice(0,2)))}}):name==='Система'?'2.0':name.slice(0,2).toUpperCase())}
+const artPath='assets/visuals/';
+function avatar(name){const c=cast[name],portrait=clientPortraits[aliases[name]||name],fallback=()=>document.createTextNode(name==='Система 2.0'?'2.0':name.slice(0,2).toUpperCase());return div('avatar'+(portrait?' client-portrait':''),c||portrait?el('img',{src:portrait?artPath+portrait:'assets/'+c[0]+'.webp',alt:'',loading:'lazy',onerror:e=>{e.target.replaceWith(fallback())}}):fallback())}
+function artwork(art){if(!art)return null;return el('figure',{class:'story-art'},el('img',{src:artPath+art.src,alt:art.alt,loading:'lazy',decoding:'async',onerror:e=>e.target.closest('figure')?.remove()}),art.caption?el('figcaption',{},art.caption):null)}
 function chatMessage(name,text,operator=false){if(name==='Система'&&!operator)return p(text,'system');return div('message '+(operator?'operator':''),operator?null:avatar(name),div('bubble',el('strong',{},name),text))}
 function modalOpen(title,...children){modal.replaceChildren(h(2,title),...children);modal.firstChild.id='modal-title';modal.className='stack';if(!modal.open)modal.showModal()}
 function modalClose(){if(modal.open)modal.close();viewImage=null}
@@ -26,7 +29,7 @@ function renderTop(){
  top.replaceChildren(a,b)
 }
 function render(){
- clearTimeout(timer);const prior=$('team-scroll');if(prior)scrollState={top:prior.scrollTop,bottom:prior.scrollHeight-prior.clientHeight-prior.scrollTop<45};renderTop();main.replaceChildren();
+ clearTimeout(timer);document.body.dataset.screen=screen;const prior=$('team-scroll');if(prior)scrollState={top:prior.scrollTop,bottom:prior.scrollHeight-prior.clientHeight-prior.scrollTop<45};renderTop();main.replaceChildren();
  if(screen==='home')home();
  if(screen==='game')game();
  if(screen==='final')finalPage();
@@ -52,7 +55,7 @@ function game(){
  return btn('',()=>{tab='cases';selectedCase=c.id;mobile='case';render()},'queue-item',!(done||available),{'aria-pressed':tab==='cases'&&activeId===c.id,'aria-label':c.id+' '+c.client+' '+(done?'закрыто':available?'текущая':'в очереди')})
  })));
  const side=left.querySelector('.queue');
- for(const [i,n] of [...side.children].entries()){const c=cases[i];n.append(div('queue-id',c.id),div('',el('strong',{},c.client),p(i<s.pos?'Закрыто':i===s.pos?'Открыто':'В очереди','muted')))}
+ for(const [i,n] of [...side.children].entries()){const c=cases[i];n.append(div('queue-id',c.id),...(clientPortraits[c.client]?[avatar(c.client)]:[]),div('',el('strong',{},c.client),p(i<s.pos?'Закрыто':i===s.pos?'Открыто':'В очереди','muted')))}
 
  const center=el('section',{class:'pane '+(mobile==='case'?'mobile-active':''),'aria-label':'Рабочая область'});
  const body=div('scroll casebody');
@@ -60,7 +63,8 @@ function game(){
   let c=cases.find(x=>x.id===activeId),old=s.history.find(x=>x.id===c.id);if(!old&&c!==cases[s.pos])c=cases[Math.min(s.pos,19)];
   center.append(paneHead('Заявка №'+c.id,c.client,el('span',{class:'chip '+(old?'':'alert')},old?'Закрыта':'В работе')));
   body.append(p('Входящее обращение','case-no'),chatMessage(c.client,c.prompt));
-  if(old){body.append(chatMessage('Оператор',old.action,true),chatMessage(c.client,old.reply),btn('К текущей заявке',()=>{selectedCase=null;render()},'primary'))}
+  const scene=artwork(caseIllustrations[c.id]);if(scene)body.append(scene);
+  if(old){body.append(chatMessage('Оператор',old.action,true),chatMessage(c.client,old.reply),...(choiceIllustrations[s.caseChoices[c.id]]?[artwork(choiceIllustrations[s.caseChoices[c.id]])]:[]),btn('К текущей заявке',()=>{selectedCase=null;render()},'primary'))}
   else if(pending){body.append(div('note',p('Дождитесь сообщения коллег или прочитайте их сразу.','muted')),btn('Прочитать все сообщения',()=>nextChat(true)))}
   else if(activeTask(s)){body.append(div('note','Сначала требуется подтверждение допуска.'),btn('Открыть проверку',showTask,'primary'))}
   else if(c.id==='20'){body.append(h(2,'Выберите решение'),p('Любое из решений приведёт к своему финалу. Правильного или неправильного ответа здесь нет.','muted'),div('ending-grid',endings.map((e,i)=>btn(e.label,()=>chooseEnding(i),'primary'))))}
@@ -82,7 +86,7 @@ function game(){
   body.append(h(3,'Закрытые обращения'),...s.history.map(x=>div('doc',h(3,x.id+' · '+x.client),p(x.action),p(x.reply,'muted'))))
  }else{
   center.append(paneHead('Восточный филиал','Межфилиальная связь',el('span',{class:'chip alert'},'Март × 2')));
-  body.append(div('doc',h(3,'Песец'),p('Коллеги, наш календарь тоже сломан. Сопоставьте журналы.')),div('row',btn('Консультация Барса',()=>consult('Снежный барс')),btn('Консультация Песца',()=>consult('Песец'))),s.clues.includes(1)?div('doc',h(3,'Совпадение журналов'),...wishes.map(w=>p(w[0]+' · '+w[1]+' → '+w[2]))):null)
+  body.append(...(eastIllustration?[artwork(eastIllustration)]:[]),div('doc',h(3,'Песец'),p('Коллеги, наш календарь тоже сломан. Сопоставьте журналы.')),div('row',btn('Консультация Барса',()=>consult('Снежный барс')),btn('Консультация Песца',()=>consult('Песец'))),s.clues.includes(1)?div('doc',h(3,'Совпадение журналов'),...wishes.map(w=>p(w[0]+' · '+w[1]+' → '+w[2]))):null)
  }
  center.append(body);
  const roster=Object.keys(cast).slice(0,joined(s));
@@ -96,7 +100,7 @@ function chooseEnding(i){if(finish(s,i)){screen='final';save();render()}}
 function finalPage(){
  const e=endings[s.viewEnding],notes={latin:'Аркадий поздравляет коллег на латыни.',tree_down:'Геннадий отчитался о демонтаже ёлки.',salad_share:'Весь подъезд Зинаиды с салатом.',future_album:'Фотограф подготовил альбом возможного будущего.',reverse_show:'Аркадий теперь отвечает за задний ход.',snow_show:'Праздничная витрина со снегом вверх сохранена.',mandarin_share:'Филиалы получили запас мандаринов.',bonus_chime:'Семья Петровых запомнит бонусный удар курантов.'};
  const n=s.plan.filter(x=>s.results[x.id]?.solved).length;
- main.append(div('page final',p('00:00 · Календарь восстановлен','eyebrow'),el('img',{src:'assets/bear.webp',alt:'Мишка'}),h(1,'Почётный спасатель Нового года'),h(2,e.label),p(e.description),...s.flags.filter(f=>notes[f]).map(f=>p(notes[f],'muted')),div('stats',div('',el('strong',{},20),'Обращений'),div('',el('strong',{},n+'/'+s.plan.length),'Заданий'),div('',el('strong',{},s.clues.length),'Улик')),p('Допущен к самостоятельной работе с новогодними чудесами.\nПодпись: Соня 🐾'),h(3,'Посмотреть другой финал'),div('ending-grid',endings.map((x,i)=>btn(x.label,()=>{finish(s,i);save();render()},'',false,{'aria-pressed':i===s.viewEnding}))),div('row',btn('Отчёт преподавателя',()=>openReport('final')),btn('На главную',()=>{screen='home';render()},'primary'))))
+ main.append(div('page final',p('00:00 · Календарь восстановлен','eyebrow'),h(1,'Почётный спасатель Нового года'),h(2,e.label),endingIllustrations[s.viewEnding]?el('img',{class:'ending-art',src:artPath+endingIllustrations[s.viewEnding].src,alt:endingIllustrations[s.viewEnding].alt,decoding:'async',onerror:ev=>{ev.target.src='assets/bear.webp';ev.target.classList.remove('ending-art')}}):el('img',{src:'assets/bear.webp',alt:'Мишка'}),p(e.description),...s.flags.filter(f=>notes[f]).map(f=>p(notes[f],'muted')),div('stats',div('',el('strong',{},20),'Обращений'),div('',el('strong',{},n+'/'+s.plan.length),'Заданий'),div('',el('strong',{},s.clues.length),'Улик')),p('Допущен к самостоятельной работе с новогодними чудесами.\nПодпись: Соня 🐾'),h(3,'Посмотреть другой финал'),div('ending-grid',endings.map((x,i)=>btn(x.label,()=>{finish(s,i);save();render()},'',false,{'aria-pressed':i===s.viewEnding}))),div('row',btn('Отчёт преподавателя',()=>openReport('final')),btn('На главную',()=>{screen='home';render()},'primary'))))
 }
 function mathText(text){
  const node=div('task-text');const re=/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
