@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const filename=process.argv[2]||'bear-algebra-v1.1.html';
+const html=fs.readFileSync(filename,'utf8');
+const parts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]);assert.equal(parts.length,5,'All scripts are embedded');
+assert(!/<script[^>]+src=/.test(html),'No external scripts');
+const mem=new Map(),els=new Map(),el=()=>({innerHTML:'',textContent:'',style:{},open:false,focus(){},showModal(){this.open=true},close(){this.open=false}});
+const ctx={console,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:{compatMode:'CSS1Compat',documentElement:{dataset:{}},querySelector(s){if(!els.has(s))els.set(s,el());return els.get(s)},body:{dataset:{},classList:{toggle(){}}},addEventListener(){}},localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},addEventListener(){}};
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext('Object.defineProperty(globalThis,"top",{value:globalThis,writable:false,enumerable:true,configurable:false});',ctx);
+parts.forEach((code,i)=>{if(i===4)code=code.replace(/\}\)\(\);\s*$/,'window.__testEval=s=>eval(s);})();');vm.runInContext(code,ctx,{filename:filename+':script'+i})});
+assert.equal(ctx.document.documentElement.dataset.gameReady,'true');
+assert(els.get('#ui').innerHTML.includes('Тайна квадратного сада'));
+assert(els.get('#nav').innerHTML.includes('Учителю'));
+assert(els.get('#backdrop').style.backgroundImage.startsWith('url("data:image/webp;base64,'));
+assert((els.get('#characters').innerHTML.match(/data:image\/webp;base64,/g)||[]).length===3);
+let r=ctx.__testEval;r("act('route');act('start');act('skipIntro');act('loc:0');act('nextLine');act('nextLine')");
+assert.equal(r('S.scene'),'task');assert(els.get('#ui').innerHTML.includes('area-grid'));for(let i=0;i<4;i++)r("act('tile:"+i+"');act('cell:"+i+"')");r("act('check');act('nextTask')");assert.equal(r('S.current'),'A2');
+r("S.draft='9x^2-30xy+25y^2';act('check')");assert.equal(r('S.feedback.ok'),true);
+console.log('PASS actual standalone HTML scripts, restricted Window.top, home/nav/rendered embedded backgrounds and characters, route, A1 and A2 interaction.');

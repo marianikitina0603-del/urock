@@ -1,6 +1,20 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#315c43"><title>Мишка. Тайна квадратного сада · UROCK</title><link rel="icon" href="assets/characters/bear-0.webp"><link rel="stylesheet" href="css/game.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#315c43"><title>Мишка. Тайна квадратного сада · UROCK</title><link rel="icon" href="assets/characters/bear-0.webp"><link rel="stylesheet" href="css/game.css?v=1.1"></head>
 <body><div id="world" aria-hidden="true"><div id="backdrop"></div><div id="after"></div><div id="shade"></div><div id="characters"></div><div id="effects"></div></div>
 <header><a class="brand" href="../" aria-label="Каталог игр UROCK">‹ UROCK</a><div class="top-progress" id="progress"></div><nav id="nav" aria-label="Меню"></nav></header>
-<main id="ui" aria-live="polite"></main><footer id="footer"></footer><dialog id="modal"></dialog><div id="toast" role="status"></div>
-<script src="js/katex.js"></script><script src="js/math.js"></script><script src="js/bank.js"></script><script src="js/game.js"></script></body></html>
+<main id="ui" aria-live="polite"><section class="paper cover" id="startup"><div class="eyebrow">Алгебра · 7–8 класс</div><h1><span>Мишка.</span>Тайна квадратного сада</h1><p id="startup-message">Загружаем сад…</p><p id="startup-detail" class="muted"></p><button id="startup-reload" type="button" class="primary" hidden onclick="location.reload()">Перезагрузить игру</button><noscript><p>Для игры необходимо разрешить JavaScript в браузере.</p></noscript></section></main><footer id="footer"></footer><dialog id="modal"></dialog><div id="toast" role="status"></div>
+<script>
+(function(){
+ function failed(message){
+  if(document.documentElement.dataset.gameReady==='true')return;
+  var panel=document.getElementById('startup');
+  if(!panel){panel=document.createElement('section');panel.className='paper cover';panel.id='startup';panel.innerHTML='<h2>Не удалось запустить игру</h2><p id="startup-message"></p><p id="startup-detail" class="muted"></p><button id="startup-reload" type="button" class="primary" onclick="location.reload()">Перезагрузить игру</button>';document.getElementById('ui').replaceChildren(panel);}
+  document.getElementById('startup-message').textContent='Не удалось запустить игру. Попробуйте перезагрузить страницу.';
+  document.getElementById('startup-detail').textContent=String(message||'Проверьте, что файл скачан полностью.');
+  document.getElementById('startup-reload').hidden=false;
+ }
+ window.addEventListener('error',function(e){if(e.message||e.target&&e.target.tagName==='SCRIPT')failed(e.message||'Не удалось загрузить игровой модуль.');},true);
+ window.addEventListener('unhandledrejection',function(e){failed(e.reason&&e.reason.message||e.reason);});
+ setTimeout(function(){failed('Игровой модуль не завершил запуск.');},4500);
+})();
+</script><script src="js/katex.js"></script><script src="js/math.js"></script><script src="js/bank.js"></script><script src="js/game.js?v=1.1"></script></body></html>

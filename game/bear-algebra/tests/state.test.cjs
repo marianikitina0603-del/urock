@@ -1,10 +1,11 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const mem=new Map(),els=new Map();
 const el=()=>({innerHTML:'',textContent:'',style:{},open:false,focus(){},showModal(){this.open=true},close(){this.open=false}});
-const ctx={console,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:{querySelector(s){if(!els.has(s))els.set(s,el());return els.get(s)},body:{dataset:{},classList:{toggle(){}}},addEventListener(){}},localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},addEventListener(){}};
-ctx.window=ctx;vm.createContext(ctx);
-for(const f of ['katex.js','math.js','bank.js','game.js'])vm.runInContext(fs.readFileSync(require.resolve('../js/'+f),'utf8'),ctx,{filename:f});
-const run=s=>vm.runInContext(s,ctx);assert(run("katex.renderToString('x^2',{output:'mathml'})").includes('<msup>'));
+const ctx={console,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,document:{documentElement:{dataset:{}},querySelector(s){if(!els.has(s))els.set(s,el());return els.get(s)},body:{dataset:{},classList:{toggle(){}}},addEventListener(){}},localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},addEventListener(){}};
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext('Object.defineProperty(globalThis,"top",{value:globalThis,writable:false,enumerable:true,configurable:false});',ctx);
+for(const f of ['katex.js','math.js','bank.js','game.js']){let code=fs.readFileSync(require.resolve('../js/'+f),'utf8');if(f==='game.js')code=code.replace(/\}\)\(\);\s*$/, 'window.__testEval=s=>eval(s);})();');vm.runInContext(code,ctx,{filename:f});}
+assert.equal(ctx.document.documentElement.dataset.gameReady,'true');assert(els.get('#ui').innerHTML.includes('Тайна квадратного сада'));assert(els.get('#nav').innerHTML.includes('Учителю'));assert(els.get('#backdrop').style.backgroundImage.includes('before-0.webp'));assert(els.get('#characters').innerHTML.includes('bear-7.webp'));
+const run=s=>ctx.__testEval(s);assert(run("katex.renderToString('x^2',{output:'mathml'})").includes('<msup>'));
 for(let i=0;i<56;i++)assert(run('katex.renderToString(ALL['+i+'].expr,{output:"mathml",throwOnError:true})').includes('<math'));
 for(const t of run('ALL')){if(!/[=\\]/.test(t.expr)&&['expand','factor','square','number'].includes(t.type)&&!['R20','R22'].includes(t.id)){
  const m=ctx.MathCore;assert(m.same(m.pol(m.parse(t.expr)),m.pol(m.parse(t.answer))),t.id+' independent expression expansion')}}
