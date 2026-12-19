@@ -1,5 +1,5 @@
 import {cases,endings,cast,chapters,clues,wishes} from '../data/story.js';
-import {clientPortraits,aliases,caseIllustrations,choiceIllustrations,eastIllustration,endingIllustrations} from '../data/visuals.js?v=visual-preview-2';
+import {employeePortraits,clientPortraits,aliases,caseIllustrations,choiceIllustrations,eastIllustration,endingIllustrations} from '../data/visuals.js?v=avatars-2';
 import {TYPES,emptyBank,newTask,validateBank,bankFromTable,check} from './task-engine.js';
 import {createSession,validateSession,chapter,joined,activeTask,completeCase,advanceChat,finish,clone} from './state.js';
 import {read,write} from './storage.js';
@@ -14,7 +14,15 @@ function persist(){
 }
 function save(){if(s)sessions[s.id]=s;persist()}
 const artPath='assets/visuals/';
-function avatar(name){const c=cast[name],portrait=clientPortraits[aliases[name]||name],fallback=()=>document.createTextNode(name==='Система 2.0'?'2.0':name.slice(0,2).toUpperCase());return div('avatar'+(portrait?' client-portrait':''),c||portrait?el('img',{src:portrait?artPath+portrait:'assets/'+c[0]+'.webp',alt:'',loading:'lazy',onerror:e=>{e.target.replaceWith(fallback())}}):fallback())}
+function avatar(name){
+ const canonical=cast[name],staff=employeePortraits[name],client=clientPortraits[aliases[name]||name],portrait=staff||client;
+ const fallback=()=>document.createTextNode(name==='Система 2.0'?'2.0':name.slice(0,2).toUpperCase());
+ const result=div('avatar'+(portrait?' portrait-avatar '+(staff?'staff-portrait':'client-portrait'):''));
+ if(!portrait&&!canonical){result.append(fallback());return result}
+ const img=el('img',{src:portrait?artPath+portrait:'assets/'+canonical[0]+'.webp',alt:'',loading:'lazy',decoding:'async'});
+ img.addEventListener('error',()=>{if(canonical&&portrait&&result.classList.contains('portrait-avatar')){result.classList.remove('portrait-avatar','staff-portrait');img.src='assets/'+canonical[0]+'.webp'}else img.replaceWith(fallback())});
+ result.append(img);return result
+}
 function artwork(art){if(!art)return null;return el('figure',{class:'story-art'},el('img',{src:artPath+art.src,alt:art.alt,loading:'lazy',decoding:'async',onerror:e=>e.target.closest('figure')?.remove()}),art.caption?el('figcaption',{},art.caption):null)}
 function chatMessage(name,text,operator=false){if(name==='Система'&&!operator)return p(text,'system');return div('message '+(operator?'operator':''),operator?null:avatar(name),div('bubble',el('strong',{},name),text))}
 function modalOpen(title,...children){modal.replaceChildren(h(2,title),...children);modal.firstChild.id='modal-title';modal.className='stack';if(!modal.open)modal.showModal()}
