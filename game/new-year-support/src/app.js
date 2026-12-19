@@ -1,5 +1,5 @@
 import {cases,endings,cast,chapters,clues,wishes} from '../data/story.js';
-import {clientPortraits,aliases,caseIllustrations,choiceIllustrations,eastIllustration,endingIllustrations} from '../data/visuals.js';
+import {clientPortraits,aliases,caseIllustrations,choiceIllustrations,eastIllustration,endingIllustrations} from '../data/visuals.js?v=visual-preview-2';
 import {TYPES,emptyBank,newTask,validateBank,bankFromTable,check} from './task-engine.js';
 import {createSession,validateSession,chapter,joined,activeTask,completeCase,advanceChat,finish,clone} from './state.js';
 import {read,write} from './storage.js';
@@ -41,7 +41,17 @@ function start(b){validateBank(b);if(s&&s.pos<20&&!confirm('Начать нов�
 function home(){
  const list=Object.values(sessions).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  const visual=div('landing-visual',el('img',{src:'assets/bear.webp',alt:'Мишка, начальник смены'}),div('stamp','31 ДЕКАБРЯ · СЕВЕРНАЯ ЛИНИЯ'));
- const copy=div('landing-copy',p('Математическое приключение · 5–11 классы','eyebrow'),h(1,'Служба поддержки Нового года'),p('Ошибка 404. Завтра не найдено.'),p('Первая смена в новогодней службе поддержки. У оленей сломалась навигация, часы живут своей жизнью — а до полуночи осталось совсем немного. Помогите коллегам выяснить, куда исчезло 1 января.','muted'),btn('Начать смену'+(bank.settings.count?' · задания: '+bank.settings.count:' без заданий'),()=>start(bank),'primary'),btn('Редактор заданий преподавателя',()=>openEditor('home')),bank.settings.count?btn('Свободная игра без математики',()=>start(emptyBank())):null,btn('Загрузить сохранение',importSession),list.length?h(3,'Сохранённые смены'):null,...list.slice(0,8).map(x=>btn((x.pos===20?'Завершена':'Продолжить')+' · '+x.pos+'/20 · '+new Date(x.createdAt).toLocaleString('ru-RU'),()=>{s=x;paused=false;tab='cases';selectedCase=null;screen=x.pos===20?'final':'game';save();render()})));
+ const secondary=div('landing-secondary'+(bank.settings.count?' three':''),
+   btn('Редактор заданий преподавателя',()=>openEditor('home')),
+   bank.settings.count?btn('Свободная игра без математики',()=>start(emptyBank())):null,
+   btn('Загрузить сохранение',importSession));
+ let saved=null;
+ if(list.length){
+  const picker=el('select',{'aria-label':'Выберите сохранённую смену'},...list.map(x=>el('option',{value:x.id},(x.pos===20?'Завершена':'Продолжить')+' · '+x.pos+'/20 · '+new Date(x.createdAt).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}))));
+  const open=()=>{const x=sessions[picker.value];if(!x)return;s=x;paused=false;tab='cases';selectedCase=null;mobile='case';screen=x.pos===20?'final':'game';save();render()};
+  saved=div('saved-sessions',h(3,'Сохранённые смены'),div('saved-session-line',picker,btn('Открыть',open)));
+ }
+ const copy=div('landing-copy',p('Математическое приключение · 5–11 классы','eyebrow'),h(1,'Служба поддержки Нового года'),p('Ошибка 404. Завтра не найдено.','landing-tagline'),p('Олени летают не туда, часы живут своей жизнью, а 1 января пропало. Помогите коллегам восстановить Новый год.','muted landing-description'),div('landing-actions',btn('Начать смену'+(bank.settings.count?' · задания: '+bank.settings.count:' без заданий'),()=>start(bank),'primary'),secondary),saved);
  main.append(div('page landing',copy,visual))
 }
 function nextChat(all=false){if(!s?.pending.length)return;const chat=$('team-scroll'),atBottom=!chat||chat.scrollHeight-chat.scrollTop-chat.clientHeight<45;if(all)while(advanceChat(s)){}else advanceChat(s);save();render();const pane=$('team-scroll');if(pane&&atBottom)pane.scrollTop=pane.scrollHeight}
