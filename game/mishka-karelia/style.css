@@ -157,3 +157,22 @@
 .monument-photo{position:relative;width:min(100%,543px);margin:0 auto 8px;container-type:inline-size}
 .monument-photo img{width:100%;height:auto}
 .monument-photo figcaption{position:absolute;left:65.5%;width:29%;top:48.6%;transform:translateY(-50%) rotate(-7deg);color:#4d2e17;font:800 clamp(9px,2.5cqw,15px)/1.04 Georgia,serif;text-align:center;text-shadow:0 1px 0 #f4d0a6;pointer-events:none}
+
+/* Ground registration: all sprites and animation canvases share the same
+   measured sole anchor. The backdrop crop and dry-ground lane are linked. */
+.dialogue-mode #heroes{inset:0;width:100%;height:100%;max-width:none}
+#heroes:not(.task-cast){bottom:0}
+#heroes.task-cast{bottom:0;height:55%}
+#heroes .hero.grounded{left:var(--ground-left)!important;top:var(--ground-top)!important;bottom:auto!important;width:var(--ground-width)!important;height:var(--ground-height)!important;transform:none!important;filter:none;transition:none}
+#heroes .hero.grounded .hero-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;filter:none}
+#heroes .hero.grounded canvas{position:absolute;inset:auto;left:var(--ground-walk-left);top:var(--ground-walk-top);width:var(--ground-walk-width);height:var(--ground-walk-height);object-fit:fill}
+#heroes .hero.grounded::before{content:"";position:absolute;z-index:-1;left:var(--ground-anchor-x);top:var(--ground-anchor-y);translate:-50% -38%;width:var(--ground-shadow-w);height:var(--ground-shadow-h);border-radius:50%;background:radial-gradient(ellipse,#39445760 0%,#46586939 45%,transparent 73%);pointer-events:none}
+#heroes .hero.grounded.stepping::before{opacity:.42}
+#heroes .hero.grounded.snowdrift::before{opacity:.75}
+#heroes .snowman-art{object-fit:fill;filter:none}
+.dialogue-mode .talk-controls{z-index:4}
+@media(max-width:980px){#heroes.task-cast{height:200px;bottom:0}.dialogue-mode #heroes{height:100%;bottom:0}}
+@media(max-width:550px){#heroes.task-cast{height:160px}}
+/* Don't cover the paws on the lowest foreground with the navigation button. */
+.dialogue-mode .talk-controls{left:auto;right:2.4vw;translate:none}
+@media(max-width:980px) and (orientation:portrait){.dialogue-mode .talk-controls{right:auto;left:50%;translate:-50% 0}}

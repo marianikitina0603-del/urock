@@ -51,7 +51,7 @@ function syncWeather(){
 function setWeather(background){weatherBackground=background;initSnowfall();syncWeather()}
 if(typeof matchMedia==='function'){
  const mq=matchMedia('(prefers-reduced-motion: reduce)');
- mq.addEventListener?.('change',syncWeather);
+ mq.addEventListener?.('change',()=>{syncWeather();if(mq.matches)window.KareliaWalk?.stop()});
 }
 function msg(t){let n=$('#notice');n.textContent=t;n.classList.add('show');clearTimeout(msg.t);msg.t=setTimeout(()=>n.classList.remove('show'),7000)}
 function save(){try{localStorage.setItem(key,JSON.stringify(s));saveError=false}catch{if(!saveError)msg('Хранилище недоступно. Экспортируйте JSON в настройках.');saveError=true}}
@@ -72,13 +72,153 @@ function review(id,kind='original',session=null){tick();close();s.review={id,kin
 function monumentMarkup(home=false){
  return '<figure class="monument-sign'+(home?' wall-sign':' planted-sign')+'" role="img" aria-label="Памятник терпеливому медведю"><img src="assets/props-blank-sign.webp" alt=""><figcaption>Памятник<br>терпеливому<br>медведю</figcaption></figure>';
 }
+// Feet and snow bases are registered against the actual opaque artwork,
+// not against the bottom of its transparent WebP canvas. Lanes were
+// measured on the original ten painted backgrounds.
+const GROUND_PROFILES=Object.freeze({
+ 'scenery-a-0.webp':[836,471,0,.025,.59,.956],
+ 'scenery-a-1.webp':[836,471,.5,.035,.965,.925],
+ 'scenery-a-2.webp':[836,470,0,.015,.47,.964],
+ 'scenery-a-3.webp':[836,470,0,.015,.43,.960],
+ 'scenery-b-0.webp':[836,471,.5,.12,.87,.94],
+ 'bg-north-forest.webp':[1672,473,.5,.06,.88,.94],
+ 'scenery-b-1.webp':[836,471,.5,.08,.91,.94],
+ 'scenery-b-2.webp':[836,470,.5,.10,.9,.962],
+ 'scenery-b-3.webp':[836,470,.5,.10,.9,.962],
+ 'bg-cabin.webp':[1672,468,.5,.04,.89,.93]
+});
+ // [canvas width, canvas height, opaque left, top, right, contact x, contact y]
+const CONTACT_ART=Object.freeze({
+ 'bear-logarithms-walk.webp':[418,398,82,11,340,209,381],
+ 'bear-think.webp':[512,512,103,27,409,267,477],
+ 'bear-idle.webp':[512,512,99,27,412,268,477],
+ 'snow-leopard-idle.webp':[512,512,53,15,458,310,478],
+ 'snow-leopard-read.webp':[512,512,40,31,471,310,477],
+ 'snow-leopard-think.webp':[512,512,57,20,455,310,478],
+ 'arctic-fox-idle.webp':[512,512,70,16,443,310,479],
+ 'arctic-fox-think.webp':[512,512,79,20,433,310,477],
+ 'arctic-fox-happy.webp':[512,512,58,63,455,254,476],
+ 'tigress-idle.webp':[512,512,71,34,440,315,480],
+ 'tigress-work.webp':[512,512,18,33,493,310,477],
+ 'panda-read.webp':[512,512,63,18,449,300,477],
+ 'panda-idle.webp':[512,512,83,16,428,315,480],
+ 'snow-0.webp':[512,512,99,48,441,278,489],
+ 'snow-1.webp':[512,512,66,49,409,247,489],
+ 'snow-2.webp':[512,512,34,28,481,259,469],
+ 'snow-3.webp':[512,512,15,27,477,254,471],
+ 'snow-5.webp':[512,512,0,212,493,253,429]
+});
+function groundLane(name,W,H){
+ const [iw,ih,defaultAlign,lo,hi,gy]=GROUND_PROFILES[name]||GROUND_PROFILES['bg-cabin.webp'];
+ const scale=Math.max(W/iw,H/ih),sw=iw*scale,sh=ih*scale,ratio=W/sw;
+ // A portrait crop must still reveal the landmark alongside its safe shore.
+ const align=defaultAlign===0&&W<H&&ratio<.65?Math.max(0,Math.min(.5,(hi+Math.min(.035,ratio*.12)-ratio)/(1-ratio))):defaultAlign;
+ const ox=(W-sw)*align;
+ const left=Math.max(W*.025,ox+lo*sw),right=Math.min(W*.975,ox+hi*sw);
+ return {left,right,base:H-(1-gy)*sh,align};
+}
+let heroBackground='bg-cabin.webp', heroCastKey='', heroSceneKey='', heroMovementKey='';
+const PARTY=['bear','snow-leopard','arctic-fox','tigress'];
+function actorCast(r,line){
+ if(r.id==='P00')return line<7?['bear','panda']:[...PARTY,'panda'];
+ if(r.id==='D05-B'&&line<2)return ['bear','snow-leopard','tigress'];
+ if(r.id==='D06-INTRO'&&line>=1)return ['bear'];
+ if(r.id==='D06-A'&&line<4)return ['bear','snow-leopard'];
+ return [...PARTY,...((r.day===0||r.day===8||r.type==='home')?['panda']:[])];
+}
+function movementActors(r,line,entered){
+ if(r.type==='scene'){
+  if(r.id==='P00'&&line===7)return PARTY.slice(1);
+  if(r.id==='D05-B'&&line===2)return ['arctic-fox'];
+  if(r.id==='D06-INTRO'&&line===1)return ['bear'];
+  if(r.id==='D06-A'&&line===4)return ['arctic-fox','tigress'];
+  if(r.id==='D07-INTRO'&&line===4)return PARTY;
+  if(r.id==='D07-END'&&line===2)return PARTY;
+  if(r.id==='D01-INTRO'&&line===0)return PARTY;
+  if(entered&&line===0&&/^D0[2-5]-INTRO$/.test(r.id))return PARTY;
+ }
+ if(entered&&r.type==='q')return PARTY;
+ return [];
+}
+function groundLayout({background,W,H,gx,gy,gw,gh,dialogue,task,names,paths,compact,home}){
+ const lane=groundLane(background,W,H), left=Math.max(lane.left,gx+gw*.025),right=Math.min(lane.right,gx+gw*.975);
+ const width=Math.max(1,right-left), party=home?[...PARTY,'panda']:PARTY;
+ const grouped=!dialogue&&task&&!compact;
+ const slots=dialogue?party:names, count=slots.length;
+ const items=names.map((name,i)=>{
+  const artwork=CONTACT_ART[paths[i]]||CONTACT_ART[name+'-idle.webp'];
+  const [aw,ah,al,at,ar,ax,ay]=artwork;
+  const walkArt=CONTACT_ART[name==='bear'?'bear-logarithms-walk.webp':name+'-idle.webp'];
+  const [ww,wh,wl,wt,wr,wx,wy]=walkArt;
+  const index=Math.max(0,slots.indexOf(name));
+  const pos=grouped?({bear:.20,'snow-leopard':.49,'arctic-fox':.40,tigress:.79}[name]??.84):(index+.5)/count;
+  const depth=grouped?({bear:0,'snow-leopard':0,'arctic-fox':.08,tigress:.065}[name]??0):0;
+  // Limit sprite by visible extent, including asymmetric tails, so nothing
+  // is clipped or placed beyond the painted walking lane.
+  const available=grouped?width*.43:width/count*.96;
+  const targetH=dialogue?Math.min(H*.385,gh*.42):gh*(grouped?.67:.82);
+  const size=({bear:1,'snow-leopard':.94,'arctic-fox':.75,tigress:.95,panda:.76}[name]||1);
+  const sc=Math.min(available/(ar-al),targetH*size/(ay-at));
+  const wc=Math.min(available/(wr-wl),targetH*size/(wy-wt));
+  const extL=Math.max((ax-al)*sc,(wx-wl)*wc),extR=Math.max((ar-ax)*sc,(wr-wx)*wc);
+  const x=Math.min(right-extR,Math.max(left+extL,left+width*pos+(extL-extR)*.35));
+  const baseline=dialogue&&compact&&H>W?Math.min(lane.base,H-76):lane.base;
+  const y=Math.min(H-9,Math.max(gy+8,baseline-H*depth));
+  return {name,x,y,left:x-gx-ax*sc,top:y-gy-ay*sc,width:aw*sc,height:ah*sc,
+   anchorX:ax*sc,anchorY:ay*sc,walkLeft:ax*sc-wx*wc,walkTop:ay*sc-wy*wc,walkWidth:ww*wc,walkHeight:wh*wc,
+   shadowWidth:Math.min((ar-al)*sc*.73,(ar-al)*sc*.95),shadowHeight:Math.max(5,Math.min(18,targetH*.055)),scale:sc};
+ });
+ return {items,lane,width};
+}
+let lastGround=null;
+function placeHeroes(){
+ const h=$('#heroes'),stage=$('#stage');if(!h?.getBoundingClientRect||!stage?.getBoundingClientRect)return;
+ const rect=stage.getBoundingClientRect(),box=h.getBoundingClientRect(),r=cur(),dialogue=r.type==='scene'&&!s.paused;
+ if(!rect.width||!rect.height||!box.width||!box.height)return;
+ const actors=Array.from(h.querySelectorAll('.hero')),names=actors.map(a=>a.dataset.character),paths=actors.map(a=>a.dataset.art);
+ const result=groundLayout({background:heroBackground,W:rect.width,H:rect.height,gx:box.left-rect.left,gy:box.top-rect.top,gw:box.width,gh:box.height,dialogue,task:r.type==='q',names,paths,compact:rect.width<=980,home:r.day===0||r.day===8||r.type==='home'});
+ lastGround=result;
+ $('#backdrop').style.backgroundPosition=(result.lane.align*100).toFixed(2)+'% bottom';
+ const px=v=>v.toFixed(2)+'px';
+ result.items.forEach((g,i)=>{
+  const a=actors[i];a.classList.add('grounded');
+  for(const [k,v] of Object.entries({left:g.left,top:g.top,width:g.width,height:g.height,'anchor-x':g.anchorX,'anchor-y':g.anchorY,'walk-left':g.walkLeft,'walk-top':g.walkTop,'walk-width':g.walkWidth,'walk-height':g.walkHeight,'shadow-w':g.shadowWidth,'shadow-h':g.shadowHeight}))a.style.setProperty('--ground-'+k,px(v));
+ });
+ // The little snowman also has a transparent base. Keep him planted on
+ // the same foreground instead of using the empty bottom of the canvas.
+ const snowman=h.querySelector('.snowman-art');
+ if(snowman){
+  const g=result.items.at(-1),by=Math.min(rect.height-8,Math.max(box.top-rect.top+5,result.lane.base));
+  if(g){const w=Math.min(box.width*.21,box.height*.32);snowman.style.width=px(w);snowman.style.height=px(w);snowman.style.left=px(Math.min(Math.min(result.lane.right,box.right-rect.left)-w*.95,g.x+w*.05)-(box.left-rect.left));snowman.style.top=px(by-(box.top-rect.top)-w*458/512);snowman.style.bottom='auto'}
+ }
+ const sign=h.querySelector('.planted-sign');
+ if(sign){sign.style.bottom='auto';sign.style.top=px(result.lane.base-(box.top-rect.top)-sign.offsetHeight)}
+}
+function startHeroMovement(names,dialogue){
+ const h=$('#heroes'),actors=Array.from(h.querySelectorAll('.hero')).filter(a=>names.includes(a.dataset.character));
+ if(!actors.length||!lastGround||!window.KareliaWalk||!s.settings.animation||s.paused||typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const rect=$('#stage').getBoundingClientRect();
+ const quiet=isQuiet(cur()),distance=Math.min(lastGround.width*.42,Math.max(45,rect.height*(dialogue?.27:.16)));
+ const starting=lastGround.items.filter(g=>names.includes(g.name));
+ // Enter from the left on the same dry ground. On an interior/forest
+ // portrait crop a shorter approach keeps the paws inside the visible lane.
+ const safeFromLeft=lastGround.lane.left<rect.width*.085;
+ const allowed=safeFromLeft?distance:Math.max(14,Math.min(distance,...starting.map(g=>g.x-lastGround.lane.left)));
+ window.KareliaWalk.start({hero:actors[0],actors,src:asset('assets/bear-logarithms-walk.webp'),sources:Object.fromEntries(names.filter(c=>c!=='bear').map(c=>[c,asset('assets/'+c+'-walk-atlas.webp')])),direction:1,distance:allowed,duration:quiet?2300:dialogue?1750:1200,onFrame:dialogue?placeSpeech:()=>{},active:()=>!s.paused&&!document.hidden&&!modal.open&&s.settings.animation});
+}
 function renderHeroes(){
  const r=cur(),quiet=isQuiet(r), home=r.day===0||r.day===8||r.type==='home', dialogue=r.type==='scene'&&!s.paused;
  const n=s.settings.snow&&r.type==='q'&&!quiet?E.snowStage(snowMs):0;
  if(r.type==='q')currentSnow=n;
- const currentLine=dialogue?SCENES[r.id].lines[visit?.line??s.line]:null,speaker=currentLine?.speaker?.split(' (')[0];
- const list=r.id==='P00'&&(visit?.line??s.line)<8?['bear','panda']:['bear','snow-leopard','arctic-fox','tigress',...(home?['panda']:[])];
- const h=$('#heroes');h.classList.toggle('task-cast',r.type==='q');h.dataset.snowStage=String(n);window.KareliaWalk?.stop();
+ const line=visit?.line??s.line,list=actorCast(r,line);
+ const h=$('#heroes');h.classList.toggle('task-cast',r.type==='q');h.dataset.snowStage=String(n);
+ const sceneKey=r.id+':'+(visit?'visit':'route'),entered=walk||sceneKey!==heroSceneKey;
+ const moveKey=sceneKey+':'+line,movers=(moveKey!==heroMovementKey||entered)?movementActors(r,line,entered):[];
+ const castKey=[sceneKey,heroBackground,dialogue,n,...list].join('|');
+ heroSceneKey=sceneKey;heroMovementKey=moveKey;walk=false;
+ if(castKey===heroCastKey){if(!s.settings.animation)window.KareliaWalk?.stop();placeHeroes();if(movers.length)startHeroMovement(movers,dialogue);return}
+ heroCastKey=castKey;
+ window.KareliaWalk?.stop();
  let html='';
  for(let i=0;i<list.length;i++){
   const c=list[i];let pose='idle';
@@ -91,18 +231,13 @@ function renderHeroes(){
   const drift=r.type==='q'&&((c==='bear'&&n>=3)||(c==='snow-leopard'&&n>=5));
   const roleName=Object.keys(roles).find(k=>roles[k]===c);
   const position=list.length===2?[31,70][i]:((i+.5)/list.length*100);
-  html+='<div class="hero '+c+(drift?' snowdrift':'')+'" data-character="'+c+'" style="--cx:'+position+'%;--count:'+list.length+'"><img class="hero-art" src="assets/'+path+'" alt="'+(drift?'Сугроб — '+roleName:roleName)+'">'+(c==='bear'?'<canvas id="bear-gait" width="418" height="398" aria-hidden="true"></canvas>':'<canvas class="companion-gait" width="512" height="512" aria-hidden="true"></canvas>')+'</div>';
+  html+='<div class="hero '+c+(drift?' snowdrift':'')+'" data-character="'+c+'" data-art="'+path+'" style="--cx:'+position+'%;--count:'+list.length+'"><img class="hero-art" src="assets/'+path+'" alt="'+(drift?'Сугроб — '+roleName:roleName)+'">'+(c==='bear'?'<canvas id="bear-gait" width="418" height="398" aria-hidden="true"></canvas>':'<canvas class="companion-gait" width="512" height="512" aria-hidden="true"></canvas>')+'</div>';
  }
  if(r.type==='q'&&!quiet){for(let i=0;i<4;i++)for(let j=0;j<5;j++)html+='<i class="foot" style="left:'+(5+i*19+j*2.7)+'%;bottom:'+(i*5+j%2*2)+'%;background:'+['#7c715879','#55728880','#a4bed278','#8e6e5d77'][i]+'"></i>';if(n>=7)html+=monumentMarkup();html+='<img class="snowman-art" src="assets/snow-4.webp" alt="Снеговик Тигрицы">'}
  if(r.id==='E00')html+=monumentMarkup(true);
  h.innerHTML=embedMarkup(html);
- const animate=walk&&s.settings.animation&&!s.paused&&!quiet&&(r.type==='q'||r.type==='scene');
- walk=false;
- if(animate&&window.KareliaWalk&&typeof h.getBoundingClientRect==='function'){
-  const actors=Array.from(h.querySelectorAll('.hero')),bear=actors[0],canvas=$('#bear-gait'),w=h.getBoundingClientRect().width;
-  const direction=dialogue?1:-1,distance=Math.max(22,Math.min(dialogue?142:94,w*.11));
-  window.KareliaWalk.start({hero:bear,canvas,actors,src:asset('assets/bear-logarithms-walk.webp'),sources:Object.fromEntries(list.filter(c=>c!=='bear').map(c=>[c,asset('assets/'+c+'-walk-atlas.webp')])),direction,distance,onFrame:dialogue?placeSpeech:()=>{},active:()=>!s.paused&&!document.hidden&&!modal.open&&s.settings.animation});
- }
+ placeHeroes();
+ if(movers.length&&!s.paused){startHeroMovement(movers,dialogue)}
 }
 // Presentation-only index of the approved remote exchanges. The exact
 // scenario lines, route cursor, rewards and save schema remain unchanged.
@@ -212,7 +347,8 @@ function placeSpeech(){
  const pin=Math.max(15,Math.min(w-15,anchor-left));bubble.style.setProperty('--pin',pin+'px');
  bubble.classList.toggle('flip-tail',pin<w*.48);bubble.dataset.placed='1';
 }
-window.addEventListener('resize',()=>{placeSpeech();placePhone();syncWeather()});
+window.addEventListener('resize',()=>{placeHeroes();placeSpeech();placePhone();syncWeather()});
+if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>{placeHeroes();placeSpeech();placePhone()});observer.observe($('#stage'))}
 function card(content,cls=''){return '<section class="card '+cls+'">'+content+'</section>'}
 function progress(d,id){return '<div class="progress" aria-label="Ход дня">'+BANK.filter(q=>q.part===1&&q.day===d).map(q=>'<span title="'+q.id+': '+statusLabel[s.tasks[q.id].status]+'" class="'+s.tasks[q.id].status+(id===q.id?' current':'')+'"></span>').join('')+'</div>'}
 function condition(q){return '<button class="condition '+(q.statement.length>250?'tall':'')+'" data-zoom="'+q.id+'" aria-label="Увеличить точное условие и чертёж"><img src="'+q.diagrams[0].path+'" alt="'+esc(q.statement)+'"><span class="sub">Увеличить условие и чертёж ↗</span></button>'}
@@ -224,13 +360,13 @@ function qCard(q){let t=tFor(q.id), solved=t.status==='solved', count=BANK.filte
 }
 function artInfo(d){return SCENES[E.sid(d,'END')].art}
 function artTile(d,editable=true){let a=artInfo(d);return '<article class="tile"><img class="watercolor" src="assets/picture-'+(d-1)+'.webp" alt="'+esc(a.title)+'"><h3>'+esc(a.title)+'</h3><p>'+esc(a.caption)+'</p><p><strong>Совет Барса:</strong> '+artAdvice[d-1]+'</p>'+(editable?'<label>Твоя подпись<textarea data-caption="'+d+'" maxlength="500">'+esc(s.captions[d]||'')+'</textarea></label>':(s.captions[d]?'<p>'+esc(s.captions[d])+'</p>':''))+'</article>'}
-function render(){const r=cur(),quiet=isQuiet(r);let b=bg[r.day]||bg[0];if(['P00','E00'].includes(r.id)||r.type==='home'||['D03-END','D06-INTRO','D07-B'].includes(r.id))b='bg-cabin.webp';if(r.id==='D06-A')b='scenery-b-1.webp';if(r.id==='D07-END')b=((visit?.line??s.line)===0?'bg-cabin.webp':'scenery-b-3.webp');if(r.type==='q'&&s.review?.kind==='repeat')b='bg-cabin.webp';$('#backdrop').style.backgroundImage='url("'+asset('assets/'+b)+'")';$('#aurora').classList.toggle('on',r.id==='D07-END'&&(visit?.line??s.line)>1);$('#stage').classList.toggle('quiet',quiet);$('#stage').classList.toggle('dialogue-mode',r.type==='scene'&&!s.paused);document.body.classList.toggle('reduced',!s.settings.animation);$('#pause').textContent=s.paused?'Продолжить':'Пауза';renderHeroes();let html='';
+function render(){const r=cur(),quiet=isQuiet(r);let b=bg[r.day]||bg[0];if(['P00','E00'].includes(r.id)||r.type==='home'||['D03-END','D06-INTRO','D07-B'].includes(r.id))b='bg-cabin.webp';if(r.id==='D06-INTRO'&&(visit?.line??s.line)>=1)b='bg-north-forest.webp';if(r.id==='D07-INTRO'&&(visit?.line??s.line)<4)b='bg-cabin.webp';if(r.id==='D06-A')b='scenery-b-1.webp';if(r.id==='D07-END')b=((visit?.line??s.line)<2?'bg-cabin.webp':'scenery-b-3.webp');if(r.type==='q'&&s.review?.kind==='repeat')b='bg-cabin.webp';heroBackground=b;$('#backdrop').style.backgroundPosition=(GROUND_PROFILES[b]?.[2]===0?'left':'center')+' bottom';$('#backdrop').style.backgroundImage='url("'+asset('assets/'+b)+'")';$('#aurora').classList.toggle('on',r.id==='D07-END'&&(visit?.line??s.line)>1);$('#stage').classList.toggle('quiet',quiet);$('#stage').classList.toggle('dialogue-mode',r.type==='scene'&&!s.paused);document.body.classList.toggle('reduced',!s.settings.animation);$('#pause').textContent=s.paused?'Продолжить':'Пауза';renderHeroes();let html='';
  if(s.paused)html=card('<h1>Пауза</h1><p style="text-align:center">Путешествие подождёт.</p><div class="actions"><button id="resume" class="primary">Продолжить</button></div>');
  else if(r.type==='q')html=qCard(Q[r.id]);
  else if(r.type==='scene'){const sc=SCENES[r.id],i=visit?.line??s.line;html=dialogueMarkup(r,sc,i,sc.lines[i])}
  else if(r.type==='art'){if(!s.arts.includes(r.day)){E.uniq(s.arts,r.day);save()}html=card('<div class="eyebrow">Акварель '+r.day+' из 7</div>'+artTile(r.day)+'<div class="actions"><button id="next-q" class="primary">'+(r.day===7?'Вернуться домой':'Следующий день')+'</button></div>')}
  else html=card('<div class="eyebrow">Путешествие завершено</div><h1>Мишка дома</h1><p>Две мечты исполнены. Все акварели остаются в альбоме.</p><div class="actions"><button data-open="album">Альбом</button><button data-open="repeat" class="primary">Повторение</button><button data-open="teacher">Учителю</button></div>');
- $('#scene').innerHTML=embedMarkup(html);placeSpeech();placePhone();scrollPhone();setWeather(b);
+ $('#scene').innerHTML=embedMarkup(html);placeHeroes();placeSpeech();placePhone();scrollPhone();setWeather(b);
  let f=$('#answer-form');if(f){let a=$('#answer');a.addEventListener('input',()=>{tFor(cur().id).draft=a.value;save()});f.addEventListener('submit',ev=>{ev.preventDefault();tick();let q=Q[cur().id],t=tFor(q.id);let result=E.check(q,t,a.value);if(result==='correct'){feedback='';snowMs=0;save();render();$('#next-q')?.focus()}else{feedback=({empty:'Введи ответ.',format:'Запиши ответ без незначащих нулей, знаков действий и единиц.',wrong:'Пока не получилось. Попробуй ещё раз.'})[result]||'';$('#feedback').innerHTML='<div class="feedback error">'+esc(feedback)+'</div>';save()}})}
  $('#scene-next')?.addEventListener('click',sceneNext);$('#speech-click')?.addEventListener('click',sceneNext);$('#next-q')?.addEventListener('click',go);$('#defer')?.addEventListener('click',()=>{tick();let t=tFor(cur().id);if(t.status!=='solved')t.status='deferred';save();go()});$('#hint')?.addEventListener('click',showHint);$('#minus')?.addEventListener('click',()=>{let a=$('#answer');a.value='−'+a.value.replace(/^[-−]/,'');a.dispatchEvent(new Event('input'));a.focus()});$('#resume')?.addEventListener('click',pause);bindContent($('#scene'))
 }
@@ -262,4 +398,5 @@ function reportBody(){let c=summary();return '<h1>Мишка. Акварели �
 function reportHtml(){return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Отчёт учителю</title><style>body{font:16px/1.5 system-ui;max-width:1200px;margin:auto;padding:20px;color:#314642;background:#fffdf6}table{border-collapse:collapse;font-size:12px}td,th{border:1px solid #acb8b2;padding:5px}details{padding:10px;border-bottom:1px solid #ddd}summary{cursor:pointer}@media print{input,label{display:none}details{break-inside:avoid}}</style>'+reportBody()+'<script>document.getElementById("filter").oninput=e=>document.querySelectorAll("details").forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(e.target.value.toLowerCase()))<\/script></html>'}
 function printDoc(title,body){let w=window.open('','_blank');if(!w){msg('Разрешите всплывающее окно печати.');return}w.document.write('<!doctype html><meta charset="utf-8"><base href="'+esc(location.href)+'"><title>'+esc(title)+'</title><style>body{font:16px/1.5 Georgia;color:#35291d}img{max-width:100%;max-height:180mm;object-fit:contain}article{break-after:page;text-align:center}td,th{border:1px solid #aaa;padding:4px}table{border-collapse:collapse;font-size:11px}details{break-inside:avoid}label{display:none}</style><h1>'+esc(title)+'</h1>'+embedMarkup(body));w.document.close();let printed=false;const once=()=>{if(!printed){printed=true;w.print()}};w.onload=once;setTimeout(once,1500)}
 $('#import').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>20e6)throw Error('Размер файла слишком велик');let o=JSON.parse(await f.text());if(!E.validate(o))throw Error('Несовместимый или повреждённый JSON');if(confirm('Скачать резервную копию текущего прогресса?'))backup();if(confirm('Заменить текущий прогресс импортированным?')){s=o;resetSnow();close();save();render()}}catch(err){msg(err.message+' — текущий прогресс сохранён.')}finally{e.target.value=''}};
-bindContent($('#top'));render();if(saveError)msg('Не удалось восстановить или прочитать сохранение. Проверьте резервную копию.');window.gameDebug={get state(){return s},get current(){return cur()},get snowMs(){return snowMs}};
+window.KareliaWalk?.preload([asset('assets/bear-logarithms-walk.webp'),...['snow-leopard','arctic-fox','tigress'].map(c=>asset('assets/'+c+'-walk-atlas.webp'))]);
+bindContent($('#top'));render();if(saveError)msg('Не удалось восстановить или прочитать сохранение. Проверьте резервную копию.');window.gameDebug={get state(){return s},get current(){return cur()},get snowMs(){return snowMs},get ground(){return lastGround}};

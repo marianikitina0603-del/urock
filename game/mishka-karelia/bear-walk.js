@@ -234,45 +234,53 @@ function loadWalkImage(src){
 }
 let current=null;
 function stop(){if(current){current();current=null}}
+// Preload tiny original sprites and compact atlases before the first exit.
+function preload(srcs){return Promise.all(srcs.map(loadWalkImage))}
 function start({hero,canvas,actors,src,sources={},direction=1,distance=95,duration=1500,active=()=>true,onFrame=()=>{}}){
  stop();
- if(!hero||!canvas||typeof Image==='undefined'||typeof requestAnimationFrame!=='function')return;
+ if(!hero||typeof Image==='undefined'||typeof requestAnimationFrame!=='function')return;
  let cancelled=false,frame=0,last=null,elapsed=0;
  const clean=()=>{
   cancelled=true;cancelAnimationFrame(frame);
   for(const a of actors){a.classList.remove('stepping');a.style.removeProperty('--travel-x');a.style.removeProperty('--travel-y');a.classList.remove('traveling')}
  };
  current=clean;
+ // Place at the entrance immediately, before decoding; no stationary flash.
+ for(const a of actors){a.classList.add('traveling');a.style.setProperty('--travel-x',(-distance*direction)+'px');a.style.setProperty('--travel-y','0px')}
  Promise.all(actors.map(async(a,i)=>{
-  const name=a.dataset.character||'bear',c=name==='bear'?canvas:a.querySelector('canvas'),image=await loadWalkImage(name==='bear'?src:sources[name]);
+  const name=a.dataset.character||'bear',c=name==='bear'?(canvas||a.querySelector('canvas')):a.querySelector('canvas'),image=await loadWalkImage(name==='bear'?src:sources[name]);
   return {a,i,name,c,image,ctx:c?.getContext('2d')||null};
  })).then(items=>{
-  if(cancelled||!active()||!hero.isConnected){clean();return}
+  if(cancelled||!hero.isConnected){clean();return}
   for(const item of items){
    const {a,c,ctx,image,name}=item;
-   a.classList.add('traveling');
    if(!ctx||!image)continue;
    c.width=name==='bear'?418:512;c.height=name==='bear'?398:512;
-   a.classList.add('stepping');
-   item.h=Math.max(1,Math.min(c.clientHeight||230,c.clientWidth*c.height/c.width||230));
    item.lastDraw=-Infinity;
+   // Paint the fully grounded first frame before exposing the canvas.
+   if(name==='bear')sample(ctx,image,0,0,direction);
+   else drawCompanionAtlas(ctx,image,0,0,direction);
+   a.classList.add('stepping');
   }
   const animate=now=>{
-   if(cancelled||!hero.isConnected||!active()){clean();onFrame();return}
+   if(cancelled||!hero.isConnected){clean();return}
+   // Map, phone, and background tabs freeze the walking clock rather than
+   // cancelling the entrance or jumping straight to the destination.
+   if(!active()){last=null;frame=requestAnimationFrame(animate);return}
    if(last!==null)elapsed+=Math.min(50,Math.max(0,now-last));last=now;
    const t=Math.min(1,elapsed/duration),travel=t*distance;
    const gait=Math.min(1,t*12,(1-t)*12);
    for(const item of items){
-    const {a,ctx,image,name,h,i}=item;
+    const {a,c,ctx,image,name,i}=item;
     a.style.setProperty('--travel-x',((travel-distance)*direction)+'px');
-    // No whole-sprite bounce: the independent leg and body rigs set rise.
+    // Keep the planted sole on the same ground; only the moving paw and
+    // torso articulate, not a floating whole-sprite hop.
     a.style.setProperty('--travel-y','0px');
     if(!ctx||!image)continue;
+    const h=Math.max(1,c.clientHeight||230);
     if(name==='bear'){sample(ctx,image,travel*398/h/stride,gait,direction);continue}
     const rig=companionRigs[name];
     if(!rig)continue;
-    // The same travelled distance drives everyone. Faster, shorter steps
-    // and slight phase offsets keep the group natural instead of marching.
     const phase=travel*512/h/rig.stride+i*.19;
     if(now-item.lastDraw>=32||t===0||t===1){
      drawCompanionAtlas(ctx,image,phase,gait,direction);item.lastDraw=now;
@@ -283,5 +291,5 @@ function start({hero,canvas,actors,src,sources={},direction=1,distance=95,durati
   frame=requestAnimationFrame(animate)
  });
 }
-root.KareliaWalk={sample,start,stop,stride,drawCompanion,drawCompanionAtlas,companionRigs};
+root.KareliaWalk={sample,start,stop,preload,stride,drawCompanion,drawCompanionAtlas,companionRigs};
 })(typeof window==='undefined'?globalThis:window);
