@@ -140,22 +140,29 @@ function movementActors(r,line,entered){
  if(entered&&r.type==='q')return PARTY;
  return [];
 }
+// One independent decorative snowman per question. Question identity, not
+// the snow timer or a rerender, determines where he appears.
+const SNOWMAN_PLACES=Object.freeze(['foreground','card-right','ground-left','card-left','ground-right']);
+function snowmanPlacement(q){return SNOWMAN_PLACES[((q.number-1)+2*(q.day-1))%SNOWMAN_PLACES.length]||SNOWMAN_PLACES[0]}
+function snowmanMarkup(place,card=false){
+ return '<span class="snowman-prop '+(card?'snowman-on-card':'snowman-on-ground')+'" data-snowman-placement="'+place+'" aria-hidden="true"><img class="snowman-art" src="assets/snow-4.webp" alt="" draggable="false"></span>';
+}
 function groundLayout({background,W,H,gx,gy,gw,gh,dialogue,task,names,paths,compact,home}){
  const lane=groundLane(background,W,H), left=Math.max(lane.left,gx+gw*.025),right=Math.min(lane.right,gx+gw*.975);
  const width=Math.max(1,right-left), party=home?[...PARTY,'panda']:PARTY;
  const grouped=!dialogue&&task&&!compact;
- const slots=dialogue?party:names, count=slots.length;
+ const slots=dialogue?party:task?['bear','snow-leopard','tigress','arctic-fox']:names, count=slots.length;
  const items=names.map((name,i)=>{
   const artwork=CONTACT_ART[paths[i]]||CONTACT_ART[name+'-idle.webp'];
   const [aw,ah,al,at,ar,ax,ay]=artwork;
   const walkArt=CONTACT_ART[name==='bear'?'bear-logarithms-walk.webp':name+'-idle.webp'];
   const [ww,wh,wl,wt,wr,wx,wy]=walkArt;
   const index=Math.max(0,slots.indexOf(name));
-  const pos=grouped?({bear:.20,'snow-leopard':.49,'arctic-fox':.40,tigress:.79}[name]??.84):(index+.5)/count;
-  const depth=grouped?({bear:0,'snow-leopard':0,'arctic-fox':.08,tigress:.065}[name]??0):0;
+  const pos=grouped?({bear:.18,'snow-leopard':.44,'arctic-fox':.87,tigress:.70}[name]??.84):(index+.5)/count;
+  const depth=grouped?({bear:0,'snow-leopard':0,'arctic-fox':0,tigress:.08}[name]??0):0;
   // Limit sprite by visible extent, including asymmetric tails, so nothing
   // is clipped or placed beyond the painted walking lane.
-  const available=grouped?width*.43:width/count*.96;
+  const available=grouped?width*(name==='arctic-fox'?.30:.42):width/count*.96;
   const targetH=dialogue?Math.min(H*.385,gh*.42):gh*(grouped?.67:.82);
   const size=({bear:1,'snow-leopard':.94,'arctic-fox':.75,tigress:.95,panda:.76}[name]||1);
   const sc=Math.min(available/(ar-al),targetH*size/(ay-at));
@@ -170,13 +177,27 @@ function groundLayout({background,W,H,gx,gy,gw,gh,dialogue,task,names,paths,comp
  });
  return {items,lane,width};
 }
+// Position by the opaque drawing's contact point, not the transparent canvas.
+function snowmanGroundLayout(result,box,W,H,place){
+ const {lane}=result,left=Math.max(lane.left,box.x),right=Math.min(lane.right,box.x+box.w);
+ const width=Math.max(1,right-left);
+ const w=Math.min(118,box.h*.31,width*.225);
+ const fraction=({foreground:.53,'ground-left':.26,'ground-right':.88})[place]??.53;
+ const x=Math.min(right-w*255/512,Math.max(left+w*154/512,left+width*fraction));
+ const y=Math.min(H-6,Math.max(box.y+8,lane.base+Math.min(22,H*.028)));
+ return {x,y,w,left:x-box.x-w*257/512,top:y-box.y-w*458/512};
+}
 let lastGround=null;
 function placeHeroes(){
  const h=$('#heroes'),stage=$('#stage');if(!h?.getBoundingClientRect||!stage?.getBoundingClientRect)return;
  const rect=stage.getBoundingClientRect(),box=h.getBoundingClientRect(),r=cur(),dialogue=r.type==='scene'&&!s.paused;
  if(!rect.width||!rect.height||!box.width||!box.height)return;
+ // Long conditions use a wider parchment. Keep the fox and wandering prop
+ // entirely to its left; on mobile the cast instead occupies the footer.
+ const cardRect=r.type==='q'&&!s.paused&&rect.width>980?$('#scene .card.task')?.getBoundingClientRect():null;
+ const usableW=cardRect?Math.min(box.width,Math.max(100,cardRect.left-box.left-12)):box.width;
  const actors=Array.from(h.querySelectorAll('.hero')),names=actors.map(a=>a.dataset.character),paths=actors.map(a=>a.dataset.art);
- const result=groundLayout({background:heroBackground,W:rect.width,H:rect.height,gx:box.left-rect.left,gy:box.top-rect.top,gw:box.width,gh:box.height,dialogue,task:r.type==='q',names,paths,compact:rect.width<=980,home:r.day===0||r.day===8||r.type==='home'});
+ const result=groundLayout({background:heroBackground,W:rect.width,H:rect.height,gx:box.left-rect.left,gy:box.top-rect.top,gw:usableW,gh:box.height,dialogue,task:r.type==='q',names,paths,compact:rect.width<=980,home:r.day===0||r.day===8||r.type==='home'});
  lastGround=result;
  $('#backdrop').style.backgroundPosition=(result.lane.align*100).toFixed(2)+'% bottom';
  const px=v=>v.toFixed(2)+'px';
@@ -184,12 +205,11 @@ function placeHeroes(){
   const a=actors[i];a.classList.add('grounded');
   for(const [k,v] of Object.entries({left:g.left,top:g.top,width:g.width,height:g.height,'anchor-x':g.anchorX,'anchor-y':g.anchorY,'walk-left':g.walkLeft,'walk-top':g.walkTop,'walk-width':g.walkWidth,'walk-height':g.walkHeight,'shadow-w':g.shadowWidth,'shadow-h':g.shadowHeight}))a.style.setProperty('--ground-'+k,px(v));
  });
- // The little snowman also has a transparent base. Keep him planted on
- // the same foreground instead of using the empty bottom of the canvas.
- const snowman=h.querySelector('.snowman-art');
+ // The ground positions remain in front of the cast and within safe lanes.
+ const snowman=h.querySelector('.snowman-on-ground');
  if(snowman){
-  const g=result.items.at(-1),by=Math.min(rect.height-8,Math.max(box.top-rect.top+5,result.lane.base));
-  if(g){const w=Math.min(box.width*.21,box.height*.32);snowman.style.width=px(w);snowman.style.height=px(w);snowman.style.left=px(Math.min(Math.min(result.lane.right,box.right-rect.left)-w*.95,g.x+w*.05)-(box.left-rect.left));snowman.style.top=px(by-(box.top-rect.top)-w*458/512);snowman.style.bottom='auto'}
+  const g=snowmanGroundLayout(result,{x:box.left-rect.left,y:box.top-rect.top,w:usableW,h:box.height},rect.width,rect.height,snowman.dataset.snowmanPlacement);
+  snowman.style.width=px(g.w);snowman.style.height=px(g.w);snowman.style.left=px(g.left);snowman.style.top=px(g.top);
  }
  const sign=h.querySelector('.planted-sign');
  if(sign){sign.style.bottom='auto';sign.style.top=px(result.lane.base-(box.top-rect.top)-sign.offsetHeight)}
@@ -214,7 +234,7 @@ function renderHeroes(){
  const h=$('#heroes');h.classList.toggle('task-cast',r.type==='q');h.dataset.snowStage=String(n);
  const sceneKey=r.id+':'+(visit?'visit':'route'),entered=walk||sceneKey!==heroSceneKey;
  const moveKey=sceneKey+':'+line,movers=(moveKey!==heroMovementKey||entered)?movementActors(r,line,entered):[];
- const castKey=[sceneKey,heroBackground,dialogue,n,...list].join('|');
+ const castKey=[sceneKey,heroBackground,dialogue,s.paused,n,...list].join('|');
  heroSceneKey=sceneKey;heroMovementKey=moveKey;walk=false;
  if(castKey===heroCastKey){if(!s.settings.animation)window.KareliaWalk?.stop();placeHeroes();if(movers.length)startHeroMovement(movers,dialogue);return}
  heroCastKey=castKey;
@@ -233,7 +253,7 @@ function renderHeroes(){
   const position=list.length===2?[31,70][i]:((i+.5)/list.length*100);
   html+='<div class="hero '+c+(drift?' snowdrift':'')+'" data-character="'+c+'" data-art="'+path+'" style="--cx:'+position+'%;--count:'+list.length+'"><img class="hero-art" src="assets/'+path+'" alt="'+(drift?'Сугроб — '+roleName:roleName)+'">'+(c==='bear'?'<canvas id="bear-gait" width="418" height="398" aria-hidden="true"></canvas>':'<canvas class="companion-gait" width="512" height="512" aria-hidden="true"></canvas>')+'</div>';
  }
- if(r.type==='q'&&!quiet){for(let i=0;i<4;i++)for(let j=0;j<5;j++)html+='<i class="foot" style="left:'+(5+i*19+j*2.7)+'%;bottom:'+(i*5+j%2*2)+'%;background:'+['#7c715879','#55728880','#a4bed278','#8e6e5d77'][i]+'"></i>';if(n>=7)html+=monumentMarkup();html+='<img class="snowman-art" src="assets/snow-4.webp" alt="Снеговик Тигрицы">'}
+ if(r.type==='q'&&!quiet){for(let i=0;i<4;i++)for(let j=0;j<5;j++)html+='<i class="foot" style="left:'+(5+i*19+j*2.7)+'%;bottom:'+(i*5+j%2*2)+'%;background:'+['#7c715879','#55728880','#a4bed278','#8e6e5d77'][i]+'"></i>';if(n>=7)html+=monumentMarkup();const place=snowmanPlacement(Q[r.id]);if(!s.paused&&!place.startsWith('card-'))html+=snowmanMarkup(place)}
  if(r.id==='E00')html+=monumentMarkup(true);
  h.innerHTML=embedMarkup(html);
  placeHeroes();
@@ -352,7 +372,7 @@ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>{pl
 function card(content,cls=''){return '<section class="card '+cls+'">'+content+'</section>'}
 function progress(d,id){return '<div class="progress" aria-label="Ход дня">'+BANK.filter(q=>q.part===1&&q.day===d).map(q=>'<span title="'+q.id+': '+statusLabel[s.tasks[q.id].status]+'" class="'+s.tasks[q.id].status+(id===q.id?' current':'')+'"></span>').join('')+'</div>'}
 function condition(q){return '<button class="condition '+(q.statement.length>250?'tall':'')+'" data-zoom="'+q.id+'" aria-label="Увеличить точное условие и чертёж"><img src="'+q.diagrams[0].path+'" alt="'+esc(q.statement)+'"><span class="sub">Увеличить условие и чертёж ↗</span></button>'}
-function qCard(q){let t=tFor(q.id), solved=t.status==='solved', count=BANK.filter(x=>x.day===q.day&&x.part===1&&s.tasks[x.id].status==='solved').length, blocked=q.auditStatus==='issue';let html='<div class="eyebrow">День '+q.day+' · '+DAYS[q.day-1]+' · вариант '+q.variant+' · № '+q.number+'</div>'+progress(q.day,q.id)+'<div class="sub" style="text-align:center">Решено '+count+'/12 · '+TOPICS[q.number-1]+(s.review?' · '+(s.review.kind==='repeat'?'Тренировка':'Возврат к отложенному'):'')+'</div>'+condition(q);
+function qCard(q){let t=tFor(q.id), solved=t.status==='solved', count=BANK.filter(x=>x.day===q.day&&x.part===1&&s.tasks[x.id].status==='solved').length, blocked=q.auditStatus==='issue';const place=snowmanPlacement(q),onCard=place.startsWith('card-');let html='<div class="task-heading'+(onCard?' task-heading-snowman '+place:'')+'">'+(onCard?snowmanMarkup(place,true):'')+'<div class="task-heading-copy"><div class="eyebrow">День '+q.day+' · '+DAYS[q.day-1]+' · вариант '+q.variant+' · № '+q.number+'</div>'+progress(q.day,q.id)+'<div class="sub" style="text-align:center">Решено '+count+'/12 · '+TOPICS[q.number-1]+(s.review?' · '+(s.review.kind==='repeat'?'Тренировка':'Возврат к отложенному'):'')+'</div></div></div>'+condition(q);
  if(blocked)html+='<div class="feedback error">Карточка заблокирована для проверки: обнаружено расхождение авторского ключа и условия. Условие не изменено. Можно отложить и продолжить маршрут.</div><div class="actions"><button id="defer" class="primary">Отложить</button></div>';
  else if(solved)html+='<div class="feedback"><strong>Верно! Молодец!</strong><p>'+esc(q.solution)+'</p></div><div class="actions"><button class="primary" id="next-q">Продолжить</button></div>';
  else html+='<form id="answer-form"><div class="answer-area"><label for="answer">Ответ</label><br><input id="answer" inputmode="decimal" autocomplete="off" maxlength="10000" value="'+esc(t.draft)+'"><button type="button" class="minus" id="minus" aria-label="Вставить минус">−</button><div class="sub">Целое число или конечная десятичная дробь без лишних нулей.</div></div><div id="feedback" aria-live="polite">'+(feedback?'<div class="feedback error">'+esc(feedback)+'</div>':'')+'</div><div class="actions"><button class="primary" type="submit">Проверить</button><button type="button" id="hint">Подсказка '+t.hint+'/3</button><button type="button" id="defer">Отложить</button></div></form>';

@@ -176,3 +176,23 @@
 /* Don't cover the paws on the lowest foreground with the navigation button. */
 .dialogue-mode .talk-controls{left:auto;right:2.4vw;translate:none}
 @media(max-width:980px) and (orientation:portrait){.dialogue-mode .talk-controls{right:auto;left:50%;translate:-50% 0}}
+
+/* The fox takes the former snowman's foreground spot on question screens.
+   Dialogue cast and walking poses are left untouched. */
+#heroes.task-cast .hero.arctic-fox{z-index:8}
+#heroes.task-cast .hero.tigress{z-index:2}
+/* One independent snowman per question. In the landscape the same opaque
+   base is registered to the snow; on parchment he sits in a reserved slot. */
+.snowman-prop{display:block;position:relative;pointer-events:none;user-select:none;isolation:isolate}
+.snowman-prop .snowman-art{display:block;position:absolute;inset:0!important;width:100%!important;height:100%!important;object-fit:contain;filter:none!important;pointer-events:none}
+.snowman-prop::before{content:"";position:absolute;z-index:-1;left:50%;top:89%;width:57%;height:8%;translate:-50% -38%;border-radius:50%;background:radial-gradient(ellipse,#3f4c655b 0%,#4d597532 48%,transparent 73%)}
+#heroes.task-cast .snowman-on-ground{position:absolute;z-index:10;bottom:auto}
+.task-heading{display:block}
+.task-heading-copy{min-width:0}
+.task-heading-snowman{display:grid;grid-template-columns:clamp(56px,5.5vw,86px) minmax(0,1fr);align-items:center;gap:8px}
+.task-heading-snowman.card-right{grid-template-columns:minmax(0,1fr) clamp(56px,5.5vw,86px)}
+.task-heading-snowman.card-right .snowman-on-card{grid-column:2;grid-row:1}
+.task-heading-snowman.card-right .task-heading-copy{grid-column:1;grid-row:1}
+.snowman-on-card{width:100%;aspect-ratio:1;align-self:end;margin-bottom:1px}
+.snowman-on-card::before{background:radial-gradient(ellipse,#85644550 0%,#a9834d2d 48%,transparent 73%)}
+@media(max-width:550px){.task-heading-snowman{grid-template-columns:48px minmax(0,1fr);gap:5px}.task-heading-snowman.card-right{grid-template-columns:minmax(0,1fr) 48px}.task-heading-snowman .eyebrow{letter-spacing:.07em}}
