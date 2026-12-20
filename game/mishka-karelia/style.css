@@ -196,3 +196,20 @@
 .snowman-on-card{width:100%;aspect-ratio:1;align-self:end;margin-bottom:1px}
 .snowman-on-card::before{background:radial-gradient(ellipse,#85644550 0%,#a9834d2d 48%,transparent 73%)}
 @media(max-width:550px){.task-heading-snowman{grid-template-columns:48px minmax(0,1fr);gap:5px}.task-heading-snowman.card-right{grid-template-columns:minmax(0,1fr) 48px}.task-heading-snowman .eyebrow{letter-spacing:.07em}}
+
+/* Mathematics in hints and explanations: the native MathML layout supplies
+   true fraction bars, radical vincula, scripts and scalable delimiters. */
+.formula-inline{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;padding:.12em .025em .18em;scrollbar-width:thin}
+.urock-math{font-family:"Cambria Math","STIX Two Math","DejaVu Math TeX Gyre",math;font-size:1.10em;color:inherit;white-space:nowrap;math-style:normal}
+.math-explanation{line-height:1.65;overflow-wrap:normal}
+.math-explanation p{margin:.5em 0;line-height:1.65}
+#modal:has(.hint-steps){max-width:min(760px,94vw);background:linear-gradient(145deg,#fffdf0,#f6ead0);border:2px solid #b68b53;box-shadow:0 12px 45px #40342270}
+.hint-guide{display:flex;align-items:center;gap:12px;padding:8px 12px 4px;min-height:84px;color:#4d3929}
+.hint-guide img{flex:none;width:100px;height:100px;object-fit:contain;filter:drop-shadow(0 3px 4px #5a483223)}
+.hint-guide p{font-size:clamp(17px,2.1vw,22px);margin:0;line-height:1.4}
+.hint-steps{display:grid;gap:12px;margin:6px 0 16px}
+.hint-step{background:linear-gradient(145deg,#fffcf0,#fbf2da);border:1px solid #c8a772;border-radius:17px;padding:14px 18px;box-shadow:0 3px 6px #73563412,inset 0 0 0 3px #fffaf0;min-width:0}
+.hint-step>strong{font:700 .77rem/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#386b5a}
+.hint-step>p{margin:.45em 0 0;font-size:clamp(17px,1.8vw,22px);color:#4d3929}
+.hint-actions{display:flex;justify-content:center;margin:10px 0 2px}
+@media(max-width:550px){.hint-guide{padding:3px 0;gap:7px}.hint-guide img{width:76px;height:76px}.hint-step{padding:12px 13px}.urock-math{font-size:1.05em}}
