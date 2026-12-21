@@ -19,3 +19,4 @@ main:has(#stage)>.paper{width:100%;margin:7px auto}
 #stage .speech{width:31%;left:34.5%;font-size:clamp(14px,1.15vw,19px)}
 }
 @media(max-width:680px){#stage .unit{width:45%;max-width:45%}#stage{height:clamp(185px,56vw,340px)}}
+.katex{display:inline-block;vertical-align:baseline;white-space:nowrap;margin:.18em .06em;line-height:normal;font-size:1.13em}.katex math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math}.paper .mfrac{line-height:1.22;margin:.18em 0}
