@@ -54,37 +54,42 @@ let mountedSession=null
 let audioCtx,raf=0,nextScene=0,nextSolo=0,lastInput=0,sceneIndex=0,playing=false,captionTimer,played={}
 function unlock(){if(pref.sound&&window.AudioContext){audioCtx??=new AudioContext();audioCtx.resume()}}
 document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock)
-function sound(f,cat=false){
- if(!audioCtx||!pref.sound||!pref.volume||document.hidden||cat&&!pref.cat)return
+function sound(f){
+ if(!audioCtx||!pref.sound||!pref.volume||document.hidden)return
  const c=audioCtx,t=c.currentTime,o=c.createOscillator(),g=c.createGain()
- o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*(cat?1.6:.4),t+.12)
- g.gain.value=pref.volume*.14;g.gain.exponentialRampToValueAtTime(.0001,t+(cat?.48:.16));o.connect(g).connect(c.destination);o.start();o.stop(t+.5)
+ o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.4,t+.12)
+ g.gain.value=pref.volume*.14;g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g).connect(c.destination);o.start();o.stop(t+.5)
 }
-// One shared clip, so successive strokes never stack or restart the purr.
-const purrAudio=$('purr')
-function stopPurr(){
- if(!purrAudio.paused)purrAudio.pause()
+// A tap and a stroke are mutually exclusive. Repeated strokes keep one continuous purr.
+const purrAudio=$('purr'),meowAudio=$('meow')
+function stopCatAudio(){
+ for(const clip of [purrAudio,meowAudio])if(!clip.paused)clip.pause()
 }
-function syncPurr(){
+function syncCatAudio(){
  const on=pref.sound&&pref.cat&&pref.volume>0&&!document.hidden
- const preview=$('try-purr')
- if(preview)preview.disabled=!on
- if(!on)stopPurr()
- purrAudio.volume=pref.volume
+ for(const clip of [purrAudio,meowAudio]){
+  const preview=$('try-'+clip.id)
+  if(preview)preview.disabled=!on
+  clip.volume=pref.volume
+ }
+ if(!on)stopCatAudio()
  return on
 }
-function purr(){
- if(!syncPurr()||!purrAudio.paused)return
- const note=$('purr-note')
+function playCatAudio(clip){
+ if(!syncCatAudio()||!clip.paused)return
+ stopCatAudio()
+ const note=$('cat-note')
  if(note)note.textContent=''
- purrAudio.currentTime=0
- purrAudio.play().catch(err=>{
+ clip.currentTime=0
+ clip.play().catch(err=>{
   if(err.name==='AbortError')return
-  const msg='Мурчание не загрузилось. Попробуйте ещё раз.'
+  const msg='Звук Сони не загрузился. Попробуйте ещё раз.'
   if(note?.isConnected)note.textContent=msg
   else say(msg)
  })
 }
+function purr(){playCatAudio(purrAudio)}
+function meow(){playCatAudio(meowAudio)}
 function say(msg){const n=document.querySelector('.caption');if(n){clearTimeout(captionTimer);n.textContent=msg;captionTimer=setTimeout(()=>n.textContent='',3000)}}
 function pose(k,i,x,y,angle=0){
  const a=$(k);if(!a)return
@@ -127,7 +132,7 @@ function pet(good=true){
  if(!pref.calm&&!playing&&!s?.ended){pose('cat',good?2:0);const node=$('cat');petTimer=setTimeout(()=>{if(node===$('cat')&&!playing)pose('cat')},good?4800:1700)}
  say(good?'Соня — Мур-р-р. Папка теперь наша.':'Соня — Мяу! Я здесь работаю.')
  if(good)purr()
- else{stopPurr();sound(420,true)}
+ else meow()
 }
 // These sheets first appear in motion. Fetch them after the room is visible.
 let warmed=false
