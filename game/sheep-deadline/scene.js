@@ -60,6 +60,31 @@ function sound(f,cat=false){
  o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*(cat?1.6:.4),t+.12)
  g.gain.value=pref.volume*.14;g.gain.exponentialRampToValueAtTime(.0001,t+(cat?.48:.16));o.connect(g).connect(c.destination);o.start();o.stop(t+.5)
 }
+// One shared clip, so successive strokes never stack or restart the purr.
+const purrAudio=$('purr')
+function stopPurr(){
+ if(!purrAudio.paused)purrAudio.pause()
+}
+function syncPurr(){
+ const on=pref.sound&&pref.cat&&pref.volume>0&&!document.hidden
+ const preview=$('try-purr')
+ if(preview)preview.disabled=!on
+ if(!on)stopPurr()
+ purrAudio.volume=pref.volume
+ return on
+}
+function purr(){
+ if(!syncPurr()||!purrAudio.paused)return
+ const note=$('purr-note')
+ if(note)note.textContent=''
+ purrAudio.currentTime=0
+ purrAudio.play().catch(err=>{
+  if(err.name==='AbortError')return
+  const msg='Мурчание не загрузилось. Попробуйте ещё раз.'
+  if(note?.isConnected)note.textContent=msg
+  else say(msg)
+ })
+}
 function say(msg){const n=document.querySelector('.caption');if(n){clearTimeout(captionTimer);n.textContent=msg;captionTimer=setTimeout(()=>n.textContent='',3000)}}
 function pose(k,i,x,y,angle=0){
  const a=$(k);if(!a)return
@@ -96,9 +121,13 @@ function resetRoom(){
  move('paw',0,0);move('pencil',311,369);fruit('whole',408,354);$('proof')?.setAttribute('hidden','');move('copies',0,0);move('stool',0,0)
 }
 function stop(){cancelAnimationFrame(raf);playing=false;resetRoom();say('')}
+let petTimer
 function pet(good=true){
- if(!pref.calm&&!playing&&!s?.ended){pose('cat',good?2:0);const node=$('cat');setTimeout(()=>{if(node===$('cat')&&!playing)pose('cat')},1700)}
- say(good?'Соня — Мур-р-р. Папка теперь наша.':'Соня — Мяу! Я здесь работаю.');sound(good?89:420,true)
+ clearTimeout(petTimer)
+ if(!pref.calm&&!playing&&!s?.ended){pose('cat',good?2:0);const node=$('cat');petTimer=setTimeout(()=>{if(node===$('cat')&&!playing)pose('cat')},good?4800:1700)}
+ say(good?'Соня — Мур-р-р. Папка теперь наша.':'Соня — Мяу! Я здесь работаю.')
+ if(good)purr()
+ else{stopPurr();sound(420,true)}
 }
 // These sheets first appear in motion. Fetch them after the room is visible.
 let warmed=false
@@ -119,9 +148,26 @@ function mount(){
  studioSize.observe(viewport)
  resetRoom();folders()
  if(screen==='game'||screen==='free')warmScenes()
- let x
- $('cat').onpointerdown=e=>{x=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}
- $('cat').onpointerup=e=>pet(Math.abs(e.clientX-x)>12)
+ let stroke
+ $('cat').onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  stroke={x:e.clientX,y:e.clientY,moved:false}
+  e.currentTarget.setPointerCapture(e.pointerId)
+ }
+ function track(e){
+  if(e.isPrimary&&stroke&&!stroke.moved&&Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)>12){
+   stroke.moved=true
+   pet()
+  }
+ }
+ $('cat').onpointermove=track
+ $('cat').onpointerup=e=>{
+  if(!e.isPrimary||!stroke)return
+  track(e)
+  if(!stroke.moved)pet(false)
+  stroke=null
+ }
+ $('cat').onpointercancel=e=>{if(e.isPrimary)stroke=null}
  if(!s||s!==mountedSession){nextScene=Date.now()+12000;nextSolo=Date.now()+22000}
  mountedSession=s
  if(s?.ended&&screen==='game')finishPose()

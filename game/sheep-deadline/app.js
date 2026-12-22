@@ -55,13 +55,13 @@ function tick(){
 }
 function flush(){tick();clock=0;if(s&&screen==='game'&&!s.ended)save()}
 window.addEventListener('beforeunload',e=>{if(failure||dirty||draftTimer){e.preventDefault();e.returnValue=''}})
-window.addEventListener('pagehide',flush)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();stop();if(s?.ended&&screen==='game'&&!playing)finishPose();audioCtx?.suspend()}else{tick();nextScene=Date.now()+15000;nextSolo=Date.now()+22000}})
+window.addEventListener('pagehide',()=>{stopPurr();flush()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPurr();flush();stop();if(s?.ended&&screen==='game'&&!playing)finishPose();audioCtx?.suspend()}else{tick();nextScene=Date.now()+15000;nextSolo=Date.now()+22000}})
 setInterval(()=>{if(clock){tick();save()}},10000)
 function modalClose(){modal.close()}
-function modalOpen(title,...children){stop();tick();clock=0;modal.replaceChildren(div('split',h(2,title),btn('Закрыть ×',modalClose)),...children);modal.showModal()}
-modal.onclose=()=>{tick();if(s?.ended&&screen==='game'&&!playing)finishPose()}
-function enter(name){flush();stop();modalClose();screen=name;render();window.scrollTo(0,0)}
+function modalOpen(title,...children){stopPurr();stop();tick();clock=0;modal.replaceChildren(div('split',h(2,title),btn('Закрыть ×',modalClose)),...children);modal.showModal()}
+modal.onclose=()=>{stopPurr();tick();if(s?.ended&&screen==='game'&&!playing)finishPose()}
+function enter(name){stopPurr();flush();stop();modalClose();screen=name;render();window.scrollTo(0,0)}
 function home(){flush();s=null;enter('home')}
 function guard(fn){return ()=>{if(!pref.pin||prompt('PIN преподавателя')===pref.pin)fn()}}
 function openEditor(){editBank=clone(bank);editing=0;editError='';enter('editor')}
@@ -87,15 +87,27 @@ function start(b,demo=false){
  const x=create(b,ver,demo);banks.set(ver,b);sessions.set(x.id,x)
  commit([['banks',ver,b],['sessions',x.id,x]]);resume(x)
 }
-function resume(x){flush();s=x;storyState(s);screen='game';sceneIndex=[0,1,2,3,4,5,6].find(i=>!s.events.some(e=>e.key==='scene'+i))??0;played={};modalClose();render();scrollTo(0,0)}
+function resume(x){stopPurr();flush();s=x;storyState(s);screen='game';sceneIndex=[0,1,2,3,4,5,6].find(i=>!s.events.some(e=>e.key==='scene'+i))??0;played={};modalClose();render();scrollTo(0,0)}
 function free(){flush();s=null;enter('free')}
 function toggle(){pref.calm=!pref.calm;settings();stop();if(s?.ended&&screen==='game')finishPose();navigation()}
 function navigation(){
  $('nav').replaceChildren(...(screen==='game'?[btn('Пауза',()=>modalOpen('Пауза',p('Время открытого задания остановлено.'),primary('Продолжить',modalClose))),btn('Учителю',guard(()=>enter('teacher')))]:[]),btn(pref.calm?'Включить движения':'Без движения',toggle),btn('Настройки',options))
  if(screen==='home'&&location.protocol.startsWith('http')&&location.pathname.includes('/game/sheep-deadline/'))$('nav').prepend(el('a',{class:'catalog-link',href:'../'},'← Все игры'))
 }
-function checkbox(t,k){return el('label',{class:'option'},el('input',{type:'checkbox',checked:pref[k],onchange:e=>{pref[k]=e.target.checked;settings();unlock()}}),t)}
-function options(){modalOpen('Настройки',checkbox('Включить звук','sound'),checkbox('Звуки Сони','cat'),field('Громкость',input(pref.volume,v=>{pref.volume=+v;settings()},{type:'range',min:0,max:1,step:.05})),checkbox('Больше фоновых сценок','fast'),btn('Изменить PIN учителя',guard(()=>{let pin=prompt('Новый PIN или пустая строка для отключения. Защищает только от случайного открытия.');if(pin!==null){pref.pin=pin;settings()}})),muted('Ответы и PIN хранятся на устройстве. Игра не предназначена для защищённого экзамена.'))}
+function checkbox(t,k){return el('label',{class:'option'},el('input',{type:'checkbox',checked:pref[k],onchange:e=>{pref[k]=e.target.checked;settings();unlock();syncPurr()}}),t)}
+function options(){
+ const source='https://bruniafx.ru/noise/spokoynyy-zvuk-zasypayuschey-murlykayuschey-koshki'
+ const link=(href,text)=>el('a',{href,target:'_blank',rel:'noopener noreferrer'},text)
+ modalOpen('Настройки',
+  checkbox('Включить звук','sound'),checkbox('Звуки Сони','cat'),
+  field('Громкость',el('input',{type:'range',min:0,max:1,step:.05,value:pref.volume,oninput:e=>{pref.volume=+e.target.value;settings();syncPurr()}})),
+  row(btn('Послушать мурчание',purr,'',false,{id:'try-purr'}),el('span',{id:'purr-note',role:'status'})),
+  el('p',{class:'muted'},'Мурчание Сони — фрагмент записи ',link(source,'«Bruni AFX Base: Животные»'),'. Дистрибьютор — ',link('https://bruniafx.ru/','Bruni AFX'),'. Звук обработан. Лицензия записи и фрагмента — ',link('https://creativecommons.org/licenses/by-sa/4.0/deed.ru','CC BY-SA'),'.'),
+  checkbox('Больше фоновых сценок','fast'),
+  btn('Изменить PIN учителя',guard(()=>{let pin=prompt('Новый PIN или пустая строка для отключения. Защищает только от случайного открытия.');if(pin!==null){pref.pin=pin;settings()}})),
+  muted('Ответы и PIN хранятся на устройстве. Игра не предназначена для защищённого экзамена.'))
+ syncPurr()
+}
 function render(){
  stop();navigation();main.replaceChildren()
  if(screen==='home'){
