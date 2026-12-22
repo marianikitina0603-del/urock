@@ -1,0 +1,11 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const albumEvents = Function(require('node:fs').readFileSync(require('node:path').join(__dirname,'../album.js'),'utf8')+';return albumEvents')()
+const keys = (ended,...list) => albumEvents({ended,events:list.map(key=>({key}))}).map(e=>e.key)
+test('До первого события альбом пуст',()=>assert.deepEqual(keys(false),[]))
+test('Порядок событий сохраняется без повторов',()=>assert.deepEqual(keys(false,'sent','scene6','sent','unknown','accepted'),['sent','scene6','accepted']))
+test('Финал доступен только после завершения',()=>{
+ assert.deepEqual(keys(false,'finish','scene7'),[])
+ assert.deepEqual(keys(true,'finish'),['finish'])
+ assert.deepEqual(keys(true,'finish','scene7','scene7'),['finish','scene7'])
+})
