@@ -27,3 +27,17 @@ test('new six-target fixture keeps legacy mapping compatible',()=>{
  assert.equal(a.algorithm,'p0-fixture-2');assert.equal(a.parts.length,1);assert.equal(new Set(a.parts[0].docs.map(d=>d.bugId)).size,6);
  assert(a.parts[0].docs.some(d=>d.bugId==='S07'));assert(old.parts.flatMap(p=>p.docs).every(d=>d.bugId!=='S07'));
 });
+test('park art footprints block trunks, benches and rides without moving the P01/P07 anchors',()=>{
+ assert(R.parkObjects.length>=10);
+ const rides=R.parkObjects.filter(o=>['carousel','ferris-wheel'].includes(o.id));
+ assert.equal(rides.length,2);
+ for(const o of rides){
+  const center={x:o.foot.x+o.foot.w/2,y:o.foot.y+o.foot.h/2};
+  assert(!R.free(center.x,center.y));
+  const saved=R.safePosition(center);assert(R.free(saved.x,saved.y));assert(R.dist(saved,center)<100);
+  const from={x:center.x,y:o.foot.y+o.foot.h+40};
+  assert(R.free(from.x,from.y));assert(R.free(R.move(from,0,-200).x,R.move(from,0,-200).y));
+ }
+ for(const id of ['P01','P07']){const a=R.anchors[id];assert(R.free(a.x,a.y));assert(R.route({x:330,y:470},a).length)}
+ const p={x:330,y:470};assert.deepEqual(R.safePosition(p),p);
+});

@@ -49,6 +49,50 @@ function garden(){
  function sign(x,y,t){line(g,[[x,y],[x,y-58]],'#795b43',6);rounded(g,x-86,y-75,172,26,6,'#eee0bc','#886745');g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText(t,x,y-57)}
  sign(164,525,'Парк имени Кирова');sign(1080,585,'Александровский сад');sign(1585,585,'Спасская улица →');
 }
+// Watercolor ground and pond art share the original geometry. Paths are
+// painted with the gravel material, not flattened into a perspective photo.
+function parkBackdrop(){
+ const pw=970, layer=canvas(pw,H),g=layer.getContext('2d'),im=images['park-terrain'],hw=im.width/2;
+ g.drawImage(im,0,0,hw,im.height,0,0,pw,H);
+ g.fillStyle='rgba(216,218,180,.13)';g.fillRect(0,0,pw,H);
+ const gravel=canvas(420,420),pg=gravel.getContext('2d');
+ pg.drawImage(im,hw,0,hw,im.height,0,0,420,420);
+ const material=g.createPattern(gravel,'repeat');
+ // Paint the union of paths in successive passes so their borders vanish
+ // at junctions instead of tracing old outlines through the intersections.
+ const trails=[
+  [[[55,500],[280,458],[520,450],[785,502],[982,470]],115],
+  [[[340,807],[345,630],[370,465],[270,397],[115,276]],69],
+  [[[129,350],[147,403],[212,470]],64],
+  [[[845,350],[837,410],[785,502]],62],
+  [[[300,625],[197,640],[162,661]],57],
+  [[[575,468],[599,579],[682,650]],57]
+ ];
+ for(const [pts,w] of trails)line(g,pts,'rgba(91,106,65,.19)',w+9);
+ for(const [pts,w] of trails)line(g,pts,'#c9b68a',w+2);
+ for(const [pts,w] of trails)line(g,pts,material,w);
+ // The pond outline is aligned to the stable model, with the rim outside
+ // the water clipping ellipse so the duck can never drift onto the shore.
+ g.drawImage(images['park-pond'],210,89,560,293);
+ // Walking orientations are labelled on the same accessible HUD and map.
+ const signX=132,signY=589;
+ line(g,[[signX,signY],[signX,signY-43]],'#806146',6);
+ rounded(g,signX-84,signY-61,168,26,6,'#eee0bc','#886745');
+ g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText('Парк имени Кирова',signX,signY-43);
+ // Fade the last few metres into the existing Alexandrovsky garden.
+ const blend=g.createLinearGradient(885,0,pw,0);
+ blend.addColorStop(0,'rgba(0,0,0,1)');blend.addColorStop(1,'rgba(0,0,0,0)');
+ g.globalCompositeOperation='destination-in';g.fillStyle=blend;g.fillRect(0,0,pw,H);
+ G.drawImage(layer,0,0);
+}
+function parkSprite(g,o){
+ const im=images[o.asset]; if(!im)return;
+ const h=o.w*im.height/im.width;
+ // Shadow stays under the ground socket; tall canopies depth-sort by trunk.
+ const isTree=o.asset==='park-tree',isFlowers=o.asset==='park-flowers';
+ shadow(g,o.x,o.y,isTree?o.w*.24:isFlowers?o.w*.40:o.w*.40,isTree?8:7,isFlowers?.12:.17);
+ g.drawImage(im,o.x-o.w/2,o.y-h,o.w,h);
+}
 // A contiguous third district. Its painted building row is pre-rendered once;
 // the pedestrian street shares the same world coordinates and collision grid.
 function streetBackdrop(){
@@ -167,7 +211,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses'].map(loadImage));prepareGaits();garden();streetBackdrop()}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck'].map(loadImage));prepareGaits();garden();parkBackdrop();streetBackdrop()}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
@@ -183,7 +227,7 @@ function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;pl
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
 function navigate(id){return navigatePoint(R.anchors[id])}
 function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){repair=null;propVisual=null;player.x=R.free(p?.x,p?.y)?p.x:330;player.y=R.free(p?.x,p?.y)?p.y:470;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -214,15 +258,19 @@ function drawMascot(g,n,e,h=111,opts={}){
  }
  const im=mov?gait.fox[phase]:images.fox;g.save();g.translate(x,y);g.scale(flip?-1:1,1);g.drawImage(im,-h*.61,-h*.94,h,h);g.restore()
 }
-function duck(g,x,y,dir,mirror=false){g.save();g.translate(x,y);g.scale(dir,mirror?-.55:.84);if(mirror)g.globalAlpha=.38;
- ellipse(g,-5,0,24,11,'#e7d8b8');ellipse(g,13,-13,10,12,'#637e67');ellipse(g,15,-18,11,10,'#6d8974');ellipse(g,25,-17,9,3,'#cca45d');ellipse(g,18,-20,1.8,1.8,'#2d2c23');ellipse(g,-7,-1,15,7,'#b49d79');line(g,[[-25,0],[-34,-3]],'#b39a75',4);g.restore()}
+function duck(g,x,y,dir,mirror=false){
+ const im=images['park-duck'],w=58,h=w*im.height/im.width;
+ g.save();g.translate(x,y);g.scale(dir,mirror?-.55:.96);
+ if(mirror)g.globalAlpha=.36;
+ g.drawImage(im,-w/2,-h+3,w,h);g.restore();
+}
 function duckPosition(t){return 490+Math.sin(t*.75)*137}
 function drawPond(g){
  const p=R.world.pond;g.save();g.beginPath();g.ellipse(p.x,p.y,p.rx-1,p.ry-1,0,0,Math.PI*2);g.clip();
- const layers=R.pondLayers(active('P01'),p03Fixture);if(layers.textureSwapped){const m=layers.textureMask;ellipse(g,m.x,m.y,m.rx,m.ry,'#95ad86');ellipse(g,m.x+12,m.y-4,9,4,'#aabb89')}let f=fraction('P01'),delay=(1-f),t=reduced?1.5:clock,d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
- if(reduced&&active('P01')){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,300]],'#394b47',2);g.setLineDash([])}
+ const layers=R.pondLayers(active('P01'),p03Fixture);if(layers.textureSwapped){const m=layers.textureMask,grass=images['park-terrain'];g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.drawImage(grass,0,0,grass.width/2,grass.height,m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=fraction('P01'),delay=(1-f),t=reduced?1.5:clock,d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
+ if(reduced&&active('P01')){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,281]],'#394b47',2);g.setLineDash([])}
  for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
- duck(g,r,299,dir,true);duck(g,d,267,dir);g.restore();
+ duck(g,r,274,dir,true);duck(g,d,267,dir);g.restore();
 }
 // Four painted poses of one rabbit. Feet share a ground socket; only during
 // the ballistic flight phase do they leave it. Ears are independently layered
@@ -294,11 +342,13 @@ function paintProp(g,v){if(!v.carried)shadow(g,v.x,v.y,27*v.scale,7*v.scale,.24)
 function resize(){const rect=C.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);renderDpr=dpr;C.width=Math.round(rect.width*dpr);C.height=Math.round(rect.height*dpr);vw=rect.width;vh=rect.height;scale=Math.max(.56,vw/1250,Math.min(1.12,vw/1000,vh/570));ctx.setTransform(dpr,0,0,dpr,0,0)}
 function draw(){
  if(!ready)return;const g=ctx,dpr=renderDpr;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#b0b996';g.fillRect(0,0,vw,vh);
- const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),ty=R.clamp(player.y-th*(.54+.26*streetLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
+ const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-R.clamp((player.x-780)/180,0,1),ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
  if(visible(490,235,290))drawPond(g);if(visible(1240,425))drawLeaves(g);if(visible(1185,305,220))fox(g);
  const p=autoPose(),list=[],pv=visuallyPlaceProp(p);
+ // Separate props are sorted by ground contact, not by painted top edge.
+ for(const o of R.parkObjects)if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>parkSprite(g,o)});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});if(visible(1490,401))list.push({y:401,id:'bench',draw:()=>bench(g,1490,401)});
  if(visible(2260,493,150))list.push({y:495,id:'bayun',draw:()=>bayun(g)});
  if(visible(1875,754,70))list.push({y:754,id:'planter-west',draw:()=>streetPlanter(g,1875,754,85)});

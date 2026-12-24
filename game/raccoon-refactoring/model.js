@@ -58,7 +58,29 @@ const districts=[
 ];
 function districtAt(x){return districts[x>=1700?2:x>=930?1:0]}
 function districtForBug(id){return districts.find(d=>d.id===(id==='M01'?'A':id[0]))}
-const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},{x:810,y:550,w:82,h:70},
+// Decor's ground footprint is independent from its painted height. All park
+// props remain normal scenery until their individual P1 controllers exist.
+const parkObjects=[
+ {id:'carousel',asset:'park-carousel',x:128,y:345,w:184,foot:{x:59,y:310,w:138,h:35}},
+ {id:'ferris-wheel',asset:'park-wheel',x:845,y:350,w:183,foot:{x:775,y:315,w:140,h:35}},
+ {id:'birch-nw',asset:'park-tree',x:77,y:139,w:132,foot:{x:63,y:125,w:27,h:18}},
+ {id:'birch-north',asset:'park-tree',x:215,y:113,w:119,foot:{x:203,y:101,w:24,h:16}},
+ {id:'birch-ne',asset:'park-tree',x:760,y:124,w:142,foot:{x:744,y:110,w:28,h:18}},
+ {id:'birch-east',asset:'park-tree',x:899,y:160,w:118,foot:{x:887,y:148,w:24,h:17}},
+ {id:'birch-sw',asset:'park-tree',x:77,y:765,w:154,foot:{x:62,y:749,w:28,h:20}},
+ {id:'birch-s',asset:'park-tree',x:500,y:779,w:143,foot:{x:486,y:764,w:28,h:21}},
+ {id:'birch-se',asset:'park-tree',x:890,y:773,w:142,foot:{x:875,y:758,w:29,h:20}},
+ {id:'birch-side',asset:'park-tree',x:850,y:620,w:151,foot:{x:810,y:550,w:82,h:70}},
+ {id:'bench-west',asset:'park-bench',x:174,y:640,w:158,foot:{x:107,y:608,w:134,h:32}},
+ {id:'bench-east',asset:'park-bench',x:682,y:650,w:156,foot:{x:619,y:618,w:133,h:32}},
+ {id:'flowers-west',asset:'park-flowers',x:84,y:535,w:83,foot:{x:49,y:518,w:70,h:17}},
+ {id:'flowers-pond-west',asset:'park-flowers',x:230,y:396,w:76,foot:{x:204,y:381,w:55,h:15}},
+ {id:'flowers-pond-east',asset:'park-flowers',x:749,y:395,w:73,foot:{x:723,y:380,w:52,h:15}},
+ {id:'flowers-north',asset:'park-flowers',x:413,y:88,w:102,foot:{x:373,y:69,w:79,h:19}},
+ {id:'flowers-south',asset:'park-flowers',x:414,y:704,w:104,foot:{x:372,y:683,w:84,h:21}},
+ {id:'flowers-east',asset:'park-flowers',x:851,y:699,w:88,foot:{x:815,y:680,w:72,h:19}}
+];
+const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},...parkObjects.map(o=>o.foot),
  // The storefronts are visual scenery, not traversable interiors.
  {x:1730,y:35,w:870,h:335},{x:2630,y:125,w:170,h:243},{x:2245,y:461,w:114,h:33},
  {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42}]};
@@ -66,6 +88,17 @@ const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
+function safePosition(p){
+ if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return {x:330,y:470};
+ if(free(p.x,p.y))return {x:p.x,y:p.y};
+ // Existing saves may lie beneath newly drawn props. Search nearby in
+ // increasing radius rather than moving the player back to the start.
+ for(let radius=5;radius<=180;radius+=5){
+  const n=Math.max(16,Math.ceil(radius*.4));
+  for(let i=0;i<n;i++){const a=i*2*Math.PI/n,x=p.x+radius*Math.cos(a),y=p.y+radius*Math.sin(a);if(free(x,y))return {x,y}}
+ }
+ return {x:330,y:470};
+}
 function move(a,dx,dy,r=17){let n={x:a.x,y:a.y};const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8));for(let i=0;i<steps;i++){if(free(n.x+dx/steps,n.y,r))n.x+=dx/steps;if(free(n.x,n.y+dy/steps,r))n.y+=dy/steps}return n}
 function segment(a,b,r=17){let n=Math.max(1,Math.ceil(dist(a,b)/7));for(let i=0;i<=n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r))return false;return true}
 function route(a,b,r=17){if(segment(a,b,r))return [b];const step=35, key=(x,y)=>x+','+y, start={x:Math.round(a.x/step),y:Math.round(a.y/step)}, end={x:Math.round(b.x/step),y:Math.round(b.y/step)},q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
@@ -86,5 +119,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};s.x=s.origin.x+s.side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6));if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,algorithms,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
+g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
 })(globalThis);
