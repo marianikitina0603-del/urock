@@ -354,7 +354,7 @@ function reviewQuestions(lesson){return lessonSet(lesson).review;}
 function renderReview(lesson,target){
  const items=reviewQuestions(lesson);
  const section=document.createElement('section');section.className='review-opening';
- section.innerHTML=`<div class="tag">ПОВТОРЕНИЕ · ${timing().review||0} МИНУТ</div><h3>Разминка и повторение</h3><p class="muted">Повтори необходимые вычисления и правила. Ответы и черновики сохраняются отдельно.</p><div class="review-card-grid">${items.map(q=>questionCard(q,false)).join('')}</div>`;
+ section.innerHTML=`<div class="tag">ПОВТОРЕНИЕ · ${timing().review||0} МИНУТ</div><h3>Разминка и повторение</h3><p class="muted">Повтори необходимые вычисления и правила. Ответы и черновики сохраняются отдельно.</p><div class="review-card-grid">${items.map((q,i)=>questionCard(q,false,i)).join('')}</div>`;
  target.append(section);typesetMath(section);
  items.forEach(q=>attachCard(q,qkey(q.id),section.querySelector('[data-question="'+q.id+'"]'),false));
 }
@@ -567,11 +567,11 @@ const hint=host.querySelector('.hint-question');if(hint)hint.onclick=()=>{host.q
 const random=host.querySelector('.shuffle-question');if(random)random.onclick=()=>{reshuffle(id,q.type==='order'?q.options.map(x=>x[0]):q.options);if(['match','groups'].includes(q.type))delete layouts[id+'-targets'];renderCurrentStage();saveSoon();};
 const focus=host.querySelector('.focus-question');if(focus)focus.onclick=()=>{const active=host.classList.contains('is-focused');document.querySelectorAll('.question-card.is-focused').forEach(x=>x.classList.remove('is-focused'));document.body.classList.toggle('question-focus',!active);host.classList.toggle('is-focused',!active);focus.textContent=active?'⛶ На весь экран':'✕ Закрыть фокус';};
 initScratchpad(host,id);addTeacherCard(q,id,host);attachHelp(q,id,host,test);attachModel(q,id,host,test);}
-function questionCard(q,test){const id=qkey(q.id);return `<section class="question question-card" data-question="${q.id}"><div class="question-type">${esc(q.title)} <button type="button" class="focus-question" aria-label="Развернуть задание">⛶ На весь экран</button></div>${info(q)}${answerMarkup(q,id)}<div class="actions"><button class="primary check-question">Проверить</button>${test||config.hiddenHints?'':`<button class="hint-question">Подсказка</button>`}${['single','multiple','boolean','order','match','groups'].includes(q.type)?`<button class="shuffle-question" title="Начать задание с другим порядком">↻ Перемешать</button>`:''}</div><div class="question-feedback" aria-live="polite"></div>${$('mode').value==='teacher'?`<details class="teacher-only"><summary>Ответ и решение преподавателю</summary><strong>${printAnswer(q)}</strong><p>${q.solution||"Проверка преподавателем"}</p></details>`:``}${scratchpad(id)}</section>`;}
+function questionCard(q,test,index=0){const id=qkey(q.id);return `<section class="question question-card" data-question="${q.id}"><div class="question-type">Задание № ${index+1} <button type="button" class="focus-question" aria-label="Развернуть задание">⛶ На весь экран</button></div>${info(q)}${answerMarkup(q,id)}<div class="actions"><button class="primary check-question">Проверить</button>${test||config.hiddenHints?'':`<button class="hint-question">Подсказка</button>`}${['single','multiple','boolean','order','match','groups'].includes(q.type)?`<button class="shuffle-question" title="Начать задание с другим порядком">↻ Перемешать</button>`:''}</div><div class="question-feedback" aria-live="polite"></div>${$('mode').value==='teacher'?`<details class="teacher-only"><summary>Ответ и решение преподавателю</summary><strong>${printAnswer(q)}</strong><p>${q.solution||"Проверка преподавателем"}</p></details>`:``}${scratchpad(id)}</section>`;}
 function renderHomework(){
  const items=homeworkQuestions(state.lesson);
  const wrap=document.createElement('details');wrap.className='homework-block';
- wrap.innerHTML='<summary><strong>🏠 Домашняя работа</strong> · '+items.length+' заданий с отдельными ответами и черновиками</summary><div class="homework-list">'+items.map(q=>questionCard(q,false)).join('')+'</div>';
+ wrap.innerHTML='<summary><strong>🏠 Домашняя работа</strong> · '+items.length+' заданий с отдельными ответами и черновиками</summary><div class="homework-list">'+items.map((q,i)=>questionCard(q,false,i)).join('')+'</div>';
  $('dynamic').append(wrap);addHomeworkControls(wrap);typesetMath(wrap);
  items.forEach(q=>attachCard(q,qkey(q.id),wrap.querySelector('[data-question="'+q.id+'"]'),false));
 }
@@ -579,7 +579,7 @@ function renderCurrentStage(){captureCurrent();if(state.page===0)showLessonNotes
 function renderQuestions(){
  document.body.classList.remove('question-focus');
  const test=state.page===4,items=lessonQuestions(state.lesson,state.page);
- $('dynamic').innerHTML=`${test?`<p class="tag">${state.lesson===state.count-1?'ИТОГОВЫЙ ТЕСТ · без подсказок':'МИНИ-ТЕСТ · без подсказок'}</p>`:`<p class="muted">${state.page===1?'Первичное закрепление: попробуй выполнить по образцу, затем самостоятельно.':state.page===2?'Базовая практика: решай самостоятельно, при необходимости открывай черновик.':'Задачи с новым набором данных, поиском ошибок и комбинированными навыками.'}</p>`}${items.map(q=>questionCard(q,test)).join('')}`;
+ $('dynamic').innerHTML=`${test?`<p class="tag">${state.lesson===state.count-1?'ИТОГОВЫЙ ТЕСТ · без подсказок':'МИНИ-ТЕСТ · без подсказок'}</p>`:`<p class="muted">${state.page===1?'Первичное закрепление: попробуй выполнить по образцу, затем самостоятельно.':state.page===2?'Базовая практика: решай самостоятельно, при необходимости открывай черновик.':'Задачи с новым набором данных, поиском ошибок и комбинированными навыками.'}</p>`}${items.map((q,i)=>questionCard(q,test,i)).join('')}`;
  typesetMath($('dynamic'));
  for(const q of items)attachCard(q,qkey(q.id),$('dynamic').querySelector('[data-question="'+q.id+'"]'),test);
  if(enabled("homework")&&state.page===homeworkPage())renderHomework();
