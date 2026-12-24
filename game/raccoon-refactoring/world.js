@@ -53,6 +53,25 @@ function crop(g,img,rect,x,y,w,h,flip=false){
  if(!img)return;g.save();g.translate(x,y);if(flip)g.scale(-1,1);g.drawImage(img,...rect,-w/2,-h,w,h);g.restore();
 }
 const pushRects=[[10,28,494,443],[515,28,494,443],[1023,28,494,443],[62,505,417,490],[566,505,417,490],[1071,505,417,490]];
+// Push contact sockets, measured in the original sprite sheet coordinates.
+// The pose's palm stays against the cushion; the sole stays on the ground.
+const pushSockets=[{palmX:27,palmY:244,soleY:434},{palmX:25,palmY:244,soleY:436},{palmX:27,palmY:244,soleY:436}];
+const BEAR_STRIDE=104, BEAR_ART_STRIDE=BEAR_STRIDE*398/136;
+function pushFrame(v,dir,travel){
+ const stride=42,phase=((travel/stride)%1+1)%1;
+ const f=[0,1,2,1][Math.floor(phase*4)%4],q=pushSockets[f];
+ // The side of the red cushion, not the top of the wooden rim.
+ const x=v.x-dir*26*v.scale,y=v.y-42*v.scale,ground=v.y-1.5*v.scale;
+ const k=(ground-y)/(q.soleY-q.palmY);
+ return {f,q,x,y,ground,k,flip:dir>0?-1:1};
+}
+function paintPush(g,v,dir,travel){
+ const {f,q,x,ground,k,flip}=pushFrame(v,dir,travel);
+ const r=pushRects[f];
+ shadow(g,x+flip*45*v.scale,ground,27,6,.20);
+ g.save();g.translate(x,ground);g.scale(flip*k,k);
+ g.drawImage(images.push,...r,-q.palmX,-q.soleY,r[2],r[3]);g.restore();
+}
 function stool(g,x,y,scale=1){shadow(g,x,y,29*scale,8*scale,.24);crop(g,images.props,[37,89,320,268],x,y,64*scale,54*scale)}
 function loadImage(name){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{images[name]=i;ok(i)};i.onerror=()=>no(Error('Не загружен '+name));i.src='assets/'+name+'.webp'})}
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -69,11 +88,11 @@ function prepareGaits(){
  KareliaWalk.companionRigs.fox=foxRig;
  for(const n of ['bear','raccoon','fox']){
   gait[n]=[];for(let i=0;i<16;i++){
-   const c=canvas(n==='bear'?418:512,n==='bear'?398:512),g=c.getContext('2d');if(n==='bear')KareliaWalk.sample(g,images.bear,i/16,1,1);else KareliaWalk.drawCompanion(g,images[n==='raccoon'?'raccoon-idle':n],n,i/16,1,1);gait[n].push(c)
+   const c=canvas(n==='bear'?418:512,n==='bear'?398:512),g=c.getContext('2d');if(n==='bear')KareliaWalk.sample(g,images.bear,i/16,1,1,BEAR_ART_STRIDE);else KareliaWalk.drawCompanion(g,images[n==='raccoon'?'raccoon-idle':n],n,i/16,1,1);gait[n].push(c)
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','push','props','raccoon','raccoon-idle'].map(loadImage));prepareGaits();garden()}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle'].map(loadImage));prepareGaits();garden()}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
@@ -101,17 +120,17 @@ function update(dt){
  if(active('M01')&&player.x>1330&&R.dist(player,R.anchors.M01)<245&&bear.state!=='stuck'){
   bear.state='approachM01';let goal={x:1490,y:435};
   if(R.dist(bear,goal)<15){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false;bear.seatAt=clock}
-  else {if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,goal,20)}let q=bearPath[0]||goal;if(R.dist(bear,q)<10){bearPath.shift();q=bearPath[0]||goal}let d=R.dist(bear,q);if(d)moveEntity(bear,(q.x-bear.x)/d*Math.min(180*dt,d),(q.y-bear.y)/d*Math.min(180*dt,d))}
+  else {if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,goal,20)}let q=bearPath[0]||goal;if(R.dist(bear,q)<10){bearPath.shift();q=bearPath[0]||goal}let d=R.dist(bear,q);if(d)moveEntity(bear,(q.x-bear.x)/d*Math.min(148*dt,d),(q.y-bear.y)/d*Math.min(148*dt,d))}
  }
  else if(bear.state==='stuck'&&active('M01')&&(player.x>1080||bear.x>=cam.x-100&&bear.x<=cam.x+vw/scale+100)){bear.moving=false}
- else {if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}if(bear.state==='stuck'&&!active('M01')){bear.y=435;bear.x=1490}if(bear.state==='stuck'&&active('M01')){bear.x=player.x-87;bear.y=player.y+28}bear.state='follow';const to={x:player.x-player.dir*72,y:player.y+24};if(R.dist(bear,to)>31){if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,R.free(to.x,to.y)?to:player,20)}let p=bearPath[0]||to;if(R.dist(bear,p)<12){bearPath.shift();p=bearPath[0]||to}let d=R.dist(bear,p);if(d>4)moveEntity(bear,(p.x-bear.x)/d*Math.min(195*dt,d),(p.y-bear.y)/d*Math.min(195*dt,d));else bear.moving=false}else bear.moving=false}
+ else {if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}if(bear.state==='stuck'&&!active('M01')){bear.y=435;bear.x=1490}if(bear.state==='stuck'&&active('M01')){bear.x=player.x-87;bear.y=player.y+28}bear.state='follow';const to={x:player.x-player.dir*72,y:player.y+24};const gap=R.dist(bear,to);if(gap>(bear.moving?14:32)){if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,R.free(to.x,to.y)?to:player,20)}let p=bearPath[0]||to;if(R.dist(bear,p)<12){bearPath.shift();p=bearPath[0]||to}let d=R.dist(bear,p);if(d>4)moveEntity(bear,(p.x-bear.x)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d),(p.y-bear.y)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d));else bear.moving=false}else bear.moving=false}
  if(repair&&clock-repair.start>3)repair=null;
 }
 function drawMascot(g,n,e,h=111,opts={}){
- const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?69:44)%1)*16+16)%16;
+ const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
  if(n==='bear'){const im=mov?gait.bear[phase]:images.bear;g.save();g.translate(x,y);g.scale(flip?-1:1,1);g.drawImage(im,-h*209/398,-h*381/398,h*418/398,h);g.restore();return}
  if(n==='raccoon'){
-  if(opts.push){const f=[0,1,2,1][Math.floor(clock*9)%4];crop(g,images.push,pushRects[f],x,y,h*494/443,h, e.dir>0);return}
+  if(opts.push){paintPush(g,opts.stool,e.dir,opts.travel);return}
   if(opts.sit){crop(g,images.raccoon,[0,0,420,389],x,y-35,h*1.04,h*.88,e.dir<0);return}
   if(mov){g.save();g.translate(x,y);g.scale(flip?-1:1,1);g.drawImage(gait.raccoon[phase],-h*.63,-h*.98,h,h);g.restore()}
   else {shadow(g,x,y,27,6);g.save();g.translate(x,y);g.scale(flip?-1:1,1);g.drawImage(images['raccoon-idle'],-h*.63,-h*.98,h*.964,h);g.restore()}return
@@ -128,17 +147,41 @@ function drawPond(g){
  for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
  duck(g,r,299,dir,true);duck(g,d,267,dir);g.restore();
 }
+// Four painted poses of one rabbit. Feet share a ground socket; only during
+// the ballistic flight phase do they leave it. Ears are independently layered
+// to demonstrate P07, then rejoin the body after the repair.
+const rabbitPoses=[
+ {sole:646,cx:263,earX:275,earY:210,edge:'M0 235 L176 235 Q220 192 267 207 Q310 208 359 247 L543 247'},
+ {sole:648,cx:280,earX:280,earY:290,edge:'M0 319 L160 319 Q216 276 269 290 Q317 289 374 333 L543 333'},
+ {sole:614,cx:300,earX:280,earY:151,edge:'M0 181 L156 181 Q209 137 266 148 Q311 154 367 195 L543 195'},
+ {sole:648,cx:287,earX:280,earY:212,edge:'M0 235 L167 235 Q219 197 273 208 Q318 214 373 259 L543 259'}
+];
+function rabbitMotion(t){
+ const ease=v=>{v=R.clamp(v,0,1);return v*v*(3-2*v)};
+ const u=R.clamp((t-1.28)/.77,0,1),height=4*29*u*(1-u);
+ let pose=0,sx=1,sy=1,tilt=0,stage='stand';
+ if(t>=.92&&t<1.10){let k=ease((t-.92)/.18);sx=1+.1*k;sy=1-.12*k;stage='prepare'}
+ else if(t>=1.10&&t<1.28){let k=ease((t-1.10)/.18);pose=1;sx=1+.03*k;sy=1-.06*k;stage='crouch'}
+ else if(t>=1.28&&t<2.05){pose=u<.53?2:3;sy=u<.23?.84+.16*ease(u/.23):1;tilt=.075*Math.sin(Math.PI*u);stage=u<.53?'takeoff':'flight'}
+ else if(t>=2.05&&t<2.30){pose=1;let k=Math.sin(Math.PI*R.clamp((t-2.05)/.25,0,1));sx=1+.08*k;sy=1-.09*k;stage='land'}
+ else if(t>=2.30&&t<2.58){let k=ease((t-2.30)/.28);sx=1+.1*(1-k);sy=.88+.12*k;stage='recover'}
+ return {pose,sx,sy,tilt,height,stage};
+}
 function rabbit(g){
- const x=800,y=459,h=121;let t=reduced?1.1:clock%5;
- const jumping=(v)=>Math.max(0,Math.sin(Math.PI*R.clamp((v-.7)/1.1,0,1)))*23;
- let jump=jumping(t),lag=jumping(t-.48),fix=fraction('P07'),delay=(jump-lag)*(1-fix),angle=(1-fix)*.18*Math.sin(t*7)+fix*.07*Math.sin(t*6);
- if(repair?.id==='P07')angle+=.26*Math.sin(fix*Math.PI)*Math.sin(fix*Math.PI*2);
- if(reduced){jump=0;delay=active('P07')?-14:0;angle=0}
- shadow(g,x,y,25-jump*.35,7,.2);const im=images.rabbit;
- g.save();g.translate(x-h/2,y-h-jump);
- const path=new Path2D('M0 0 H512 V132 L324 155 Q255 125 205 146 L0 158Z');
- g.save();g.translate(h*.5,h*.28+delay);g.rotate(angle);g.translate(-h*.5,-h*.28);g.scale(h/512,h/512);g.clip(path);g.drawImage(im,0,0);g.restore();
- g.scale(h/512,h/512);g.beginPath();g.moveTo(0,158);g.lineTo(205,146);g.quadraticCurveTo(255,125,324,155);g.lineTo(512,132);g.lineTo(512,512);g.lineTo(0,512);g.closePath();g.clip();g.drawImage(im,0,0);g.restore();
+ const x=800,y=459,k=.196,t=reduced?0:clock%5;
+ const m=rabbitMotion(t),q=rabbitPoses[m.pose],fix=fraction('P07'),late=rabbitMotion(t-.33).height;
+ // A deliberately wrong vertical delay; normal ears flex only slightly
+ // around their roots, never float away from the head.
+ const delay=(m.height-late)*(1-fix),angle=(1-fix)*.08*Math.sin(t*7)+fix*.035*Math.sin(t*7)*Math.sin(Math.PI*R.clamp((t-.9)/1.7,0,1));
+ const im=images['rabbit-jump'],sw=im.width/4;
+ const drawPose=()=>g.drawImage(im,m.pose*sw,0,sw,im.height,0,0,543,724);
+ shadow(g,x,y,25-m.height*.28,7,.2);
+ g.save();g.translate(x,y-m.height);g.rotate(m.tilt);g.scale(k*m.sx,k*m.sy);g.translate(-q.cx,-q.sole);
+ // The ears overlap the forehead slightly at the seam.
+ g.save();g.translate(q.earX,q.earY+(reduced&&active('P07')?-68:delay/k));g.rotate(reduced?0:angle);g.translate(-q.earX,-q.earY);
+ g.clip(new Path2D(q.edge+' L543 0 L0 0 Z'));drawPose();g.restore();
+ g.save();g.clip(new Path2D(q.edge+' L543 724 L0 724 Z'));drawPose();g.restore();
+ g.restore();
  if(reduced&&active('P07')){g.setLineDash([4,3]);line(g,[[x-20,y-106],[x-20,y-85]],'#514439',2);g.setLineDash([])}
 }
 function drawLeaves(g){let f=fraction('A01'),t=reduced?.7:clock;for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1205+i*12+Math.sin(k*6.28+i)*10,y=310+dy*100;g.save();g.translate(x,y);g.rotate(k*5);ellipse(g,0,0,6,3,'#c59653');g.restore()}if(reduced&&active('A01'))line(g,[[1265,382],[1265,340],[1258,350],[1265,340],[1273,350]],'#5a4739',2)}
@@ -184,7 +227,7 @@ function draw(){
  const b={...bear};if(bear.state==='stuck'){shadow(g,b.x,b.y,42,10,.16);b.y-=28*(1-fraction('M01'))+(reduced?0:Math.sin(clock*3)*2);if(!reduced&&bear.seatAt&&clock-bear.seatAt<.4)b.y+=60*(1-(clock-bear.seatAt)/.4)}
  if(visible(bear.x,bear.y))list.push({y:bear.y,id:'bear',draw:()=>drawMascot(g,'bear',b,136)});
  // actual single prop: carried uses the back socket of the walking rig.
- list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){rounded(g,p.x+p.dir*16,p.y-52,39,7,2,'#d8b077','#8b704b');for(let i=0;i<6;i++)line(g,[[p.x+p.dir*16+i*6,p.y-52],[p.x+p.dir*16+i*6,p.y-49]],'#6b4c32',1)}}});
+ list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){rounded(g,p.x+p.dir*16,p.y-52,39,7,2,'#d8b077','#8b704b');for(let i=0;i<6;i++)line(g,[[p.x+p.dir*16+i*6,p.y-52],[p.x+p.dir*16+i*6,p.y-49]],'#6b4c32',1)}}});
  list.sort((a,b)=>a.y-b.y||a.id.localeCompare(b.id)).forEach(o=>o.draw());
  if(repair){const a=R.anchors[repair.id],f=fraction(repair.id);g.strokeStyle='rgba(255,241,185,'+(1-f)*.8+')';g.lineWidth=2;g.beginPath();g.ellipse(a.tx,a.ty,20+35*f,10+12*f,0,0,6.28);g.stroke()}
  g.restore();

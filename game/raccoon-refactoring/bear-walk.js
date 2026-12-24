@@ -52,12 +52,12 @@ function makePaw(base){
  }
  return sheet
 }
-function drawBear(c,x,y,H,dir,t,dist,state,weight=1,poses=bears,jumpHeight=0){
+function drawBear(c,x,y,H,dir,t,dist,state,weight=1,poses=bears,jumpHeight=0,walkStride=stride){
  if(!poses[0]?.width)return;
  if(typeof state==='number'&&!poses[state]?.width)state=0;
  c.save();c.translate(x,y);c.scale(dir*H/398,H/398);
  contact(c,0,0,151,23,state===4?.42:.7);
- const walk=state==='walk',p=dist/stride%1, swing=weight*Math.cos(p*2*Math.PI),lift=weight*Math.sin(p*2*Math.PI)**2;
+ const walk=state==='walk',p=dist/walkStride%1, swing=weight*Math.cos(p*2*Math.PI),lift=weight*Math.sin(p*2*Math.PI)**2;
  const base=poses[0],breath=Math.sin(t*2.7);
  function cut(path,dx=0,dy=0){
  c.save();c.clip(new Path2D(path));c.drawImage(base,dx,dy);c.restore()
@@ -82,7 +82,7 @@ function drawBear(c,x,y,H,dir,t,dist,state,weight=1,poses=bears,jumpHeight=0){
   const u=Math.max(0,2*f-1),arc=Math.sin(Math.PI*u)**2;
   const travel=f<.5?1-4*f:2*u-1-Math.sin(2*Math.PI*u)/Math.PI;
   const hip=far?247:183,coat=far?shadowPaw:pawTexture;
-  const ankle=hip+weight*((far?224:199)-hip+stride*.25*travel);
+  const ankle=hip+weight*((far?224:199)-hip+walkStride*.25*travel);
   const h=351-arc*weight*22,top=278-rise;
   contact(c,ankle,381,56,8,1-.87*arc*weight);
   const bend=arc*5*weight;
@@ -131,9 +131,9 @@ function drawBear(c,x,y,H,dir,t,dist,state,weight=1,poses=bears,jumpHeight=0){
 }
 
 
-function sample(ctx,base,phase,weight=1,dir=1){
+function sample(ctx,base,phase,weight=1,dir=1,walkStride=stride){
  bears=[base];ctx.clearRect(0,0,418,398);
- drawBear(ctx,209,381,398,dir,0,phase*stride,'walk',weight,bears);
+ drawBear(ctx,209,381,398,dir,0,phase*walkStride,'walk',weight,bears,0,walkStride);
 }
 // Individual rigs for the original UROCK 512×512 nursery sprites.
 // The tail, costume and head remain one painted piece; the two padded legs
