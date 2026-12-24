@@ -298,5 +298,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge12-formula-v331.html",
     "label": "9 класс · 2/3/4 занятия по 60 минут · 11 прототипов · разминка №6–11, 15–19 · 44 дополнительных задания на маршрут · v3.3.1"
+  },
+  {
+    "id": "grade6-signed-opposite-v331",
+    "title": "Положительные и отрицательные числа. Противоположные числа",
+    "section": "grade6",
+    "category": "mathematics",
+    "path": "lessons/grade6/mathematics/signed-opposite-numbers-v331.html",
+    "label": "6 класс · математика · Виленкин, § 4, п. 24–25 · 1/2 занятия по 60 минут · v3.3.1"
   }
 ]
