@@ -15,3 +15,15 @@ test('canonical hashing insensitive to object key order, arrays preserved',async
 
 test('P01/P03 four independent fixture combinations; P03 patch outside duck travel',()=>{for(const a of [false,true])for(const b of [false,true]){const v=R.pondLayers(a,b);assert.equal(v.duckDelay,a?1:0);assert.equal(v.textureSwapped,b);assert(v.textureMask.x+v.textureMask.rx<490-137)}});
 test('all seven phases can transfer sole prop directly to repair',()=>{for(const t of [.2,2,4.4,6,7.2,9.3,11.6]){let s=R.newStool(),p={x:330,y:470};for(let i=0;i<Math.round((20+t)*60);i++)R.stoolTick(s,1/60,p,false,false);assert.equal(s.state,'autonomy');R.cancelAutonomy(s,'repair');assert.equal(s.state,'repair');assert.equal(s.origin,null);assert.equal(s.phase,'')}});
+test('Spasskaya travel, building collisions and district lookup',()=>{
+ const old={x:330,y:470},street=R.districts.find(d=>d.id==='S');
+ assert.equal(street.name,'Спасская улица');assert.equal(R.districtAt(street.walk.x).id,'S');assert.equal(R.districtForBug('S07').id,'S');
+ assert(!R.free(2190,210));assert(!R.free(2300,475));assert(R.free(street.walk.x,street.walk.y));
+ let from=old;for(const p of R.route(old,street.walk)){assert(R.segment(from,p));from=p}assert(R.dist(from,street.walk)<1);
+});
+test('new six-target fixture keeps legacy mapping compatible',()=>{
+ const b=bank(Array.from({length:6},(_,i)=>task('s'+i)));
+ const a=R.createAssignment(b,6),old=R.createAssignment(b,5,false,'p0-fixture-1');
+ assert.equal(a.algorithm,'p0-fixture-2');assert.equal(a.parts.length,1);assert.equal(new Set(a.parts[0].docs.map(d=>d.bugId)).size,6);
+ assert(a.parts[0].docs.some(d=>d.bugId==='S07'));assert(old.parts.flatMap(p=>p.docs).every(d=>d.bugId!=='S07'));
+});

@@ -1,9 +1,9 @@
 /* P0 pure model. No renderer or DOM dependencies. */
 (function(g){
 'use strict';
-const P0=['P01','P07','A01','A07','M01'], ORDER='P01 A07 S07 T07 D07 M01 P07 A01 S01 T01 D01 P02 A02 S02 T02 D02 P03 A03 S03 T03 D03 P04 A04 S04 T04 D04 P05 A05 S05 T05 D05 P06 A06 S06 T06 D06'.split(' ');
-const names={P01:'Утка с задержкой',P07:'Уши с независимой физикой',A01:'Обратная гравитация',A07:'Мост Мёбиуса',M01:'Ошибка коллизии'};
-const descriptions={P01:'Утка плывёт, а её отражение запаздывает.',P07:'Заяц закончил прыжок, а уши всё ещё в пути!',A01:'Листья летят вверх вместо того, чтобы падать.',A07:'Лис проходит мост и возвращается на ту же сторону.',M01:'Медведь никак не может опуститься на скамейку.'};
+const LEGACY_P0=['P01','P07','A01','A07','M01'], P0=[...LEGACY_P0,'S07'], ORDER='P01 A07 S07 T07 D07 M01 P07 A01 S01 T01 D01 P02 A02 S02 T02 D02 P03 A03 S03 T03 D03 P04 A04 S04 T04 D04 P05 A05 S05 T05 D05 P06 A06 S06 T06 D06'.split(' ');
+const names={P01:'Утка с задержкой',P07:'Уши с независимой физикой',A01:'Обратная гравитация',A07:'Мост Мёбиуса',M01:'Ошибка коллизии',S07:'Ошибка округления'};
+const descriptions={P01:'Утка плывёт, а её отражение запаздывает.',P07:'Заяц закончил прыжок, а уши всё ещё в пути!',A01:'Листья летят вверх вместо того, чтобы падать.',A07:'Лис проходит мост и возвращается на ту же сторону.',M01:'Медведь никак не может опуститься на скамейку.',S07:'У Баюна монеты стали квадратными и не проходят в круглое отверстие копилки.'};
 const split=(B,L)=>{if(!Number.isInteger(L)||L<1||L>36)throw Error('Размер части: целое число от 1 до 36.');if(!B)return [];const k=Math.ceil(B/L),q=Math.floor(B/k),r=B%k;return Array.from({length:k},(_,i)=>q+(i<r?1:0))};
 function normative(n){if(!Number.isInteger(n)||n<1||n>36)throw Error('N: 1–36');const prefix=['P01','A07','S07','T07','D07','M01'],out=prefix.slice(0,n),districts=['P','A','S','T','D'],qs={P:['P01','P07','P02','P03','P04','P05','P06']};for(const d of districts.slice(1))qs[d]=[d+'07',...Array.from({length:6},(_,i)=>d+'0'+(i+1))];while(out.length<n){const d=districts.filter(d=>qs[d].some(x=>!out.includes(x))).sort((a,b)=>out.filter(x=>x[0]===a).length-out.filter(x=>x[0]===b).length||districts.indexOf(a)-districts.indexOf(b))[0];out.push(qs[d].find(x=>!out.includes(x)))}return out}
 const id=()=>crypto.randomUUID();
@@ -28,12 +28,15 @@ function preview(b){
  }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
  return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
 }
-function createAssignment(bank,L,isDemo=false){
- if(!Number.isInteger(L)||L<1||L>5)throw Error('В стенде P0 размер части — 1–5. Полная раскладка 1–36 проверяется отдельно.');
+const algorithms=['p0-fixture-1','p0-fixture-2'];
+function createAssignment(bank,L,isDemo=false,algorithm='p0-fixture-2'){
+ if(!algorithms.includes(algorithm))throw Error('Неизвестная версия назначения.');
+ const legacy=algorithm==='p0-fixture-1',limit=legacy?5:6;
+ if(!Number.isInteger(L)||L<1||L>limit)throw Error('В стенде размер части — 1–'+limit+'. Полная раскладка 1–36 проверяется отдельно.');
  if(!bank.tasks.length)throw Error('Нет принятых заданий.');
- const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm:'p0-fixture-1',isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalShown:false,homeOffset:0};
+ const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm,isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalShown:false,homeOffset:0};
  let pos=0;split(bank.tasks.length,L).forEach((n,i)=>{
-  const ids=i%3===0?P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01'];
+  const ids=legacy?(i%3===0?LEGACY_P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01']):(i%3===0?['P01','P07','S07','A01','A07','M01']:i%3===1?['P01','P07','M01','A07','S07','A01']:['P01','P07','A07','M01','S07','A01']);
   a.parts.push({partId:id(),position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
  });return a;
 }
@@ -48,8 +51,18 @@ function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
  n.operations.push(operationId);n.revision++;return {status:result,next:n};
 }
 function completed(a){return a.parts.every(p=>p.docs.every(d=>d.fixed))}
-const world={w:1700,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},{x:810,y:550,w:82,h:70}]};
-const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1230,y:475,tx:1240,ty:412},A07:{x:1320,y:350,tx:1188,ty:292},M01:{x:1490,y:465,tx:1490,ty:401}};
+const districts=[
+ {id:'P',name:'Парк имени Кирова',start:0,walk:{x:330,y:470}},
+ {id:'A',name:'Александровский сад',start:930,walk:{x:1150,y:480}},
+ {id:'S',name:'Спасская улица',start:1700,walk:{x:2350,y:540}}
+];
+function districtAt(x){return districts[x>=1700?2:x>=930?1:0]}
+function districtForBug(id){return districts.find(d=>d.id===(id==='M01'?'A':id[0]))}
+const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},{x:810,y:550,w:82,h:70},
+ // The storefronts are visual scenery, not traversable interiors.
+ {x:1730,y:35,w:870,h:335},{x:2630,y:125,w:170,h:243},{x:2245,y:461,w:114,h:33},
+ {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42}]};
+const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1230,y:475,tx:1240,ty:412},A07:{x:1320,y:350,tx:1188,ty:292},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
@@ -73,5 +86,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};s.x=s.origin.x+s.side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6));if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
+g.Refactor={P0,LEGACY_P0,algorithms,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
 })(globalThis);
