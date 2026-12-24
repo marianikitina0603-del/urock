@@ -80,11 +80,35 @@ const parkObjects=[
  {id:'flowers-south',asset:'park-flowers',x:414,y:704,w:104,foot:{x:372,y:683,w:84,h:21}},
  {id:'flowers-east',asset:'park-flowers',x:851,y:699,w:88,foot:{x:815,y:680,w:72,h:19}}
 ];
-const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},...parkObjects.map(o=>o.foot),
+// The garden is painted in independently depth-sorted elements. The bridge
+// is a real walkable strip; only the stream outside the deck is solid.
+const gardenBridge={left:1054,right:1316,y:305,rect:{x:1029,y:239,w:312,h:99.2},frontY:325,stream:{x:1105,y:95,w:160,h:337}};
+const gardenObjects=[
+ {id:'garden-rotunda',asset:'garden-rotunda',x:1515,y:289,w:230,foot:{x:1415,y:251,w:200,h:38}},
+ {id:'garden-maple',asset:'garden-maple',x:1280,y:705,w:220,foot:{x:1230,y:671,w:100,h:34}},
+ {id:'garden-m01-bench',asset:'garden-bench',x:1490,y:401,w:145,foot:{x:1435,y:360,w:125,h:48}},
+ {id:'garden-bench-south',asset:'garden-bench',x:1480,y:710,w:154,foot:{x:1413,y:676,w:134,h:34}},
+ ...[[1015,133,138],[1355,125,146],[1650,150,150],[1005,770,140],[1650,745,152]].map(([x,y,w],i)=>({id:'garden-tree-'+i,asset:'park-tree',x,y,w,foot:{x:x-22,y:y-25,w:44,h:25}})),
+ ...[[1375,407],[1648,552],[965,620]].map(([x,y],i)=>({id:'garden-lamp-'+i,asset:'garden-lantern',x,y,w:33,foot:{x:x-9,y:y-14,w:18,h:14}})),
+ ...[[990,397,85],[1365,555,92],[1570,600,92],[1390,218,87],[1610,326,80]].map(([x,y,w],i)=>({id:'garden-flower-'+i,asset:'park-flowers',x,y,w,foot:{x:x-w*.38,y:y-19,w:w*.76,h:19}}))
+];
+function foxPose(time,fix=1,reduced=false){
+ // Bug: the fox crosses, disappears at the far end, then reappears
+ // at its starting side. Repair restores the return journey.
+ const t=reduced?2:((time%6)+6)%6, normal=t<3?t/3:2-t/3;
+ const broken=t<5.2?t/5.2:t<5.6?1:0;
+ const opacity=t<5.2?1:t<5.5?1-(t-5.2)/.3:t<5.65?0:Math.min(1,(t-5.65)/.35);
+ // While blending, hide the discontinuity at the reset, not the fox's feet.
+ const p=broken*(1-fix)+normal*fix, back=t>=3&&fix>.4;
+ return {x:gardenBridge.left+(gardenBridge.right-gardenBridge.left)*p,y:gardenBridge.y,
+  dir:back?-1:1,dist:(gardenBridge.right-gardenBridge.left)*(back?1-p:p),
+  moving:!reduced&&(fix>0||t<5.2),opacity:reduced||fix>=1?1:opacity};
+}
+const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1105,y:95,w:160,h:179},{x:1105,y:333,w:160,h:99},...parkObjects.map(o=>o.foot),...gardenObjects.map(o=>o.foot),
  // The storefronts are visual scenery, not traversable interiors.
  {x:1730,y:35,w:870,h:335},{x:2630,y:125,w:170,h:243},{x:2245,y:461,w:114,h:33},
  {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42}]};
-const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1230,y:475,tx:1240,ty:412},A07:{x:1320,y:350,tx:1188,ty:292},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
+const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
@@ -119,5 +143,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};s.x=s.origin.x+s.side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6));if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
+g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
 })(globalThis);

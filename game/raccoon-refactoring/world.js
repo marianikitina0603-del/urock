@@ -21,33 +21,10 @@ function bench(g,x,y){g.save();g.translate(x,y);shadow(g,0,3,72,10,.23);for(let 
  rounded(g,-68,-26,136,18,5,'#b99568','#72533b');line(g,[[-68,-24],[66,-24]],'#e3bd89',2);g.restore()}
 function path(g,points,width){line(g,points,'#a4a17c',width+7);line(g,points,'#d7c6a4',width);line(g,points,'#e3d3b3',width-18)}
 function garden(){
- const g=G,gardenW=1700, grad=g.createLinearGradient(0,0,gardenW,H);grad.addColorStop(0,'#abc3a2');grad.addColorStop(.55,'#95ad86');grad.addColorStop(1,'#b4b990');g.fillStyle=grad;g.fillRect(0,0,gardenW,H);
- for(let i=0;i<17000;i++){let x=rand()*gardenW,y=rand()*H;ellipse(g,x,y,1+rand()*2,.8+rand()*1.7,i%2?'rgba(75,91,65,.045)':'rgba(255,244,204,.07)')}
+ const g=G,grad=g.createLinearGradient(0,0,1700,H);
+ grad.addColorStop(0,'#abc3a2');grad.addColorStop(.55,'#95ad86');grad.addColorStop(1,'#b4b990');
+ g.fillStyle=grad;g.fillRect(0,0,1700,H);
  path(g,[[55,500],[280,458],[520,450],[785,502],[982,470],[1210,440],[1650,490],[1715,490]],115);
- path(g,[[1115,810],[1120,630],[1150,480],[1140,349],[1130,140]],85);
- path(g,[[340,807],[345,630],[370,465],[270,397],[115,276]],69);
- path(g,[[1620,770],[1500,665],[1400,535],[1380,430],[1455,248],[1600,152]],70);
- for(let i=0;i<400;i++){const x=rand()*gardenW,y=rand()*H;if(Math.abs(y-475)<70||Math.abs(x-1140)<52||y<380&&x>210&&x<760)continue;const col=['#f1e4ba','#e8d5a5','#c6a27b','#f1e7d5'][i%4];ellipse(g,x,y,2,2,col);line(g,[[x,y+3],[x+2,y+7]],'#788f61',1)}
- const p=R.world.pond;
- ellipse(g,p.x,p.y,p.rx+20,p.ry+15,'#788e73');ellipse(g,p.x,p.y,p.rx+12,p.ry+9,'#c9c7a2');
- const water=g.createLinearGradient(0,p.y-p.ry,0,p.y+p.ry);water.addColorStop(0,'#83aab3');water.addColorStop(.7,'#96bbc5');water.addColorStop(1,'#c0d0bb');ellipse(g,p.x,p.y,p.rx,p.ry,water);
- for(let i=0;i<90;i++){const a=rand()*6.28,r=Math.sqrt(rand())*.89;const x=p.x+Math.cos(a)*p.rx*r,y=p.y+Math.sin(a)*p.ry*r;line(g,[[x-9,y],[x+12,y]],'rgba(248,246,213,.24)',1.1)}
- for(let i=0;i<35;i++){let a=4.8+i*.055,x=p.x+p.rx*Math.cos(a),y=p.y+p.ry*Math.sin(a);line(g,[[x,y+3],[x+Math.sin(i)*10,y-15-rand()*12]],'#829165',2.4)}
- for(let i=0;i<8;i++){const x=900+i*20,y=90+Math.sin(i)*19;tree(g,x,y,.55)}
- for(const [x,y,s] of [[85,165,1.05],[180,85,.82],[770,140,.9],[830,280,.72],[155,685,.8],[100,780,.93],[1595,165,1.05],[1550,710,.8],[1664,680,.85],[1400,120,.7],[961,760,.89],[660,745,.78]])tree(g,x,y,s);
- // Bridge and water channel, exclusively scenic; walking lanes stay open.
- rounded(g,1025,250,320,109,40,'#8eb6bf','#8da789');for(let i=0;i<18;i++)line(g,[[1035+i*17,316],[1050+i*17,318]],'#c5d6cd',2);
- rounded(g,1048,269,270,49,10,'#b58c62','#866341');for(let i=0;i<17;i++)line(g,[[1053+i*16,273],[1053+i*16,314]],'#927050',1.8);
- for(const yy of [265,318]){line(g,[[1043,yy],[1318,yy]],'#6c503d',5);for(let i=0;i<=6;i++)line(g,[[1046+i*45,yy],[1046+i*45,yy-14]],'#76563d',4)}
- // Round pavilion in the distance.
- g.save();g.translate(1470,207);ellipse(g,0,0,100,23,'#c9bd9e');for(let dx of [-75,-28,28,75]){rounded(g,dx-6,-90,12,89,3,'#ecddbf','#aeaa90')}
- g.beginPath();g.moveTo(-100,-87);g.quadraticCurveTo(-74,-142,0,-151);g.quadraticCurveTo(74,-142,100,-87);g.closePath();g.fillStyle='#809d91';g.fill();g.strokeStyle='#5e7f70';g.lineWidth=3;g.stroke();ellipse(g,0,-88,100,9,'#668b7d');g.restore();
- tree(g,1240,425,1.08,true);tree(g,1030,160,.8);tree(g,850,620,.7);
- bench(g,100,404);
- for(let i=0;i<6;i++){const x=901+i*22;ellipse(g,x,392+5*Math.sin(i),14,8,'#718f65');ellipse(g,x-4,386,5,4,'#e5bf7d');ellipse(g,x+5,389,3,4,'#b96764')}
- // Street signs (no quest arrows).
- function sign(x,y,t){line(g,[[x,y],[x,y-58]],'#795b43',6);rounded(g,x-86,y-75,172,26,6,'#eee0bc','#886745');g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText(t,x,y-57)}
- sign(164,525,'Парк имени Кирова');sign(1080,585,'Александровский сад');sign(1585,585,'Спасская улица →');
 }
 // Watercolor ground and pond art share the original geometry. Paths are
 // painted with the gravel material, not flattened into a perspective photo.
@@ -85,11 +62,51 @@ function parkBackdrop(){
  g.globalCompositeOperation='destination-in';g.fillStyle=blend;g.fillRect(0,0,pw,H);
  G.drawImage(layer,0,0);
 }
+// Painted Alexandrovsky garden: ground and water are cached once; all
+// tall objects, fox and the bridge's front edge share a contact-depth list.
+function gardenBackdrop(){
+ const left=885,right=1700,pw=right-left,layer=canvas(pw,H),g=layer.getContext('2d'),
+  im=images['park-terrain'],hw=im.width/2;
+ g.drawImage(im,0,0,hw,im.height,0,0,pw,H);
+ g.fillStyle='rgba(233,214,166,.14)';g.fillRect(0,0,pw,H);
+ const gravel=canvas(420,420);gravel.getContext('2d').drawImage(im,hw,0,hw,im.height,0,0,420,420);
+ const material=g.createPattern(gravel,'repeat');
+ g.save();g.translate(-left,0);
+ const trails=[
+  [[[880,484],[982,470],[1210,440],[1650,490],[1720,490]],115],
+  [[[1040,480],[1037,370],[1045,305]],72],
+  [[[1340,305],[1340,380],[1415,450]],64],
+  [[[1165,450],[1160,590],[1150,705],[1115,810]],84],
+  [[[1160,660],[1225,700],[1380,720]],65],
+  [[[1630,480],[1630,350],[1580,315]],75],
+  [[[1400,540],[1450,650],[1500,710],[1620,770]],66]
+ ];
+ for(const [pts,w] of trails)line(g,pts,'rgba(91,106,65,.19)',w+9);
+ for(const [pts,w] of trails)line(g,pts,'#c9b68a',w+2);
+ for(const [pts,w] of trails)line(g,pts,material,w);
+ const {stream,rect}=R.gardenBridge;
+ g.drawImage(images['garden-stream'],stream.x,stream.y,stream.w,stream.h);
+ shadow(g,rect.x+rect.w/2,rect.y+rect.h-3,rect.w*.46,9,.16);
+ g.drawImage(images['garden-bridge'],rect.x,rect.y,rect.w,rect.h);
+ function sign(x,y,t){
+  line(g,[[x,y],[x,y-48]],'#795b43',6);rounded(g,x-87,y-66,174,26,6,'#eee0bc','#886745');
+  g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText(t,x,y-48);
+ }
+ sign(1062,585,'Александровский сад');sign(1585,585,'Спасская улица →');
+ g.restore();
+ const blend=g.createLinearGradient(0,0,86,0);blend.addColorStop(0,'rgba(0,0,0,0)');blend.addColorStop(1,'rgba(0,0,0,1)');
+ g.globalCompositeOperation='destination-in';g.fillStyle=blend;g.fillRect(0,0,pw,H);G.drawImage(layer,left,0);
+}
+function bridgeFront(g){
+ // Overlay just the near railing/fascia, not the walking deck.
+ const r=R.gardenBridge.rect,im=images['garden-bridge'],v=.695;
+ g.drawImage(im,0,im.height*v,im.width,im.height*(1-v),r.x,r.y+r.h*v,r.w,r.h*(1-v));
+}
 function parkSprite(g,o){
  const im=images[o.asset]; if(!im)return;
  const h=o.w*im.height/im.width;
  // Shadow stays under the ground socket; tall canopies depth-sort by trunk.
- const isTree=o.asset==='park-tree',isFlowers=o.asset==='park-flowers';
+ const isTree=o.asset==='park-tree'||o.asset==='garden-maple',isFlowers=o.asset==='park-flowers';
  shadow(g,o.x,o.y,isTree?o.w*.24:isFlowers?o.w*.40:o.w*.40,isTree?8:7,isFlowers?.12:.17);
  g.drawImage(im,o.x-o.w/2,o.y-h,o.w,h);
 }
@@ -211,7 +228,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck'].map(loadImage));prepareGaits();garden();parkBackdrop();streetBackdrop()}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop()}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
@@ -309,11 +326,13 @@ function rabbit(g){
  g.restore();
  if(reduced&&active('P07')){g.setLineDash([4,3]);line(g,[[x-20,y-106],[x-20,y-85]],'#514439',2);g.setLineDash([])}
 }
-function drawLeaves(g){let f=fraction('A01'),t=reduced?.7:clock;for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1205+i*12+Math.sin(k*6.28+i)*10,y=310+dy*100;g.save();g.translate(x,y);g.rotate(k*5);ellipse(g,0,0,6,3,'#c59653');g.restore()}if(reduced&&active('A01'))line(g,[[1265,382],[1265,340],[1258,350],[1265,340],[1273,350]],'#5a4739',2)}
-function fox(g){
- const t=reduced?2:clock%6,f=fraction('A07');let step=t<3?t/3:1-(t-3)/3;
- if(f<1&&t>=3)step=(1-f)*((t-3)/3)+f*step;
- const x=1056+step*250,y=305;drawMascot(g,'fox',{x,y,dir:t<3||f<1?1:-1,dist:step*250,moving:true},82);
+function drawLeaves(g){
+ const f=fraction('A01'),t=reduced?.7:clock;
+ for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1230+i*19+Math.sin(k*6.28+i)*12,y=590+dy*106;g.save();g.translate(x,y);g.rotate(k*5);ellipse(g,0,0,7,3,i%2?'#ca864b':'#daa256');g.restore()}
+ if(reduced&&active('A01'))line(g,[[1343,687],[1343,643],[1336,653],[1343,643],[1351,653]],'#5a4739',2);
+}
+function fox(g,pose){
+ g.save();g.globalAlpha=pose.opacity;drawMascot(g,'fox',pose,82);g.restore();
  if(reduced&&active('A07')){g.setLineDash([5,3]);line(g,[[1080,249],[1298,249],[1080,244]],'#6b5144',2);g.setLineDash([])}
 }
 function autoPose(){
@@ -342,14 +361,16 @@ function paintProp(g,v){if(!v.carried)shadow(g,v.x,v.y,27*v.scale,7*v.scale,.24)
 function resize(){const rect=C.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);renderDpr=dpr;C.width=Math.round(rect.width*dpr);C.height=Math.round(rect.height*dpr);vw=rect.width;vh=rect.height;scale=Math.max(.56,vw/1250,Math.min(1.12,vw/1000,vh/570));ctx.setTransform(dpr,0,0,dpr,0,0)}
 function draw(){
  if(!ready)return;const g=ctx,dpr=renderDpr;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#b0b996';g.fillRect(0,0,vw,vh);
- const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-R.clamp((player.x-780)/180,0,1),ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
+ const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
- if(visible(490,235,290))drawPond(g);if(visible(1240,425))drawLeaves(g);if(visible(1185,305,220))fox(g);
+ if(visible(490,235,290))drawPond(g);
  const p=autoPose(),list=[],pv=visuallyPlaceProp(p);
  // Separate props are sorted by ground contact, not by painted top edge.
- for(const o of R.parkObjects)if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>parkSprite(g,o)});
- if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});if(visible(1490,401))list.push({y:401,id:'bench',draw:()=>bench(g,1490,401)});
+ for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>parkSprite(g,o)});
+ if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});
+ if(visible(1280,705,240))list.push({y:706,id:'garden-leaves',draw:()=>drawLeaves(g)});
+ if(visible(1185,305,220)){const pose=R.foxPose(clock,fraction('A07'),reduced);list.push({y:pose.y,id:'fox',draw:()=>fox(g,pose)},{y:R.gardenBridge.frontY,id:'garden-bridge-front',draw:()=>bridgeFront(g)})}
  if(visible(2260,493,150))list.push({y:495,id:'bayun',draw:()=>bayun(g)});
  if(visible(1875,754,70))list.push({y:754,id:'planter-west',draw:()=>streetPlanter(g,1875,754,85)});
  if(visible(2519,754,70))list.push({y:754,id:'planter-east',draw:()=>streetPlanter(g,2519,754,92)});

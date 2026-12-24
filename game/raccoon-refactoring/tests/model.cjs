@@ -41,3 +41,17 @@ test('park art footprints block trunks, benches and rides without moving the P01
  for(const id of ['P01','P07']){const a=R.anchors[id];assert(R.free(a.x,a.y));assert(R.route({x:330,y:470},a).length)}
  const p={x:330,y:470};assert.deepEqual(R.safePosition(p),p);
 });
+test('garden bridge lane stays walkable in every animation phase; water and roots stay solid',()=>{
+ const b=R.gardenBridge;
+ assert(R.segment({x:b.left,y:b.y},{x:b.right,y:b.y},20));
+ for(const f of [0,.25,.5,.75,1])for(let t=0;t<6;t+=.01){
+  const pose=R.foxPose(t,f);
+  assert(R.free(pose.x,pose.y,20));
+  assert(pose.x>=b.left&&pose.x<=b.right);
+  assert.equal(pose.y,b.y);assert(pose.opacity>=0&&pose.opacity<=1);
+ }
+ assert(R.foxPose(4,1).dir===-1);assert(R.foxPose(4,0).dir===1);
+ assert(!R.free(1185,205));assert(!R.free(1185,385));assert(!R.free(1280,690));
+ const old={x:1230,y:475};assert(R.free(R.safePosition(old).x,R.safePosition(old).y));
+ for(const id of ['A01','A07','M01'])assert(R.free(R.anchors[id].x,R.anchors[id].y));
+});
