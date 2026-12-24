@@ -1,0 +1,77 @@
+/* P0 pure model. No renderer or DOM dependencies. */
+(function(g){
+'use strict';
+const P0=['P01','P07','A01','A07','M01'], ORDER='P01 A07 S07 T07 D07 M01 P07 A01 S01 T01 D01 P02 A02 S02 T02 D02 P03 A03 S03 T03 D03 P04 A04 S04 T04 D04 P05 A05 S05 T05 D05 P06 A06 S06 T06 D06'.split(' ');
+const names={P01:'Утка с задержкой',P07:'Уши с независимой физикой',A01:'Обратная гравитация',A07:'Мост Мёбиуса',M01:'Ошибка коллизии'};
+const descriptions={P01:'Утка плывёт, а её отражение запаздывает.',P07:'Заяц закончил прыжок, а уши всё ещё в пути!',A01:'Листья летят вверх вместо того, чтобы падать.',A07:'Лис проходит мост и возвращается на ту же сторону.',M01:'Медведь никак не может опуститься на скамейку.'};
+const split=(B,L)=>{if(!Number.isInteger(L)||L<1||L>36)throw Error('Размер части: целое число от 1 до 36.');if(!B)return [];const k=Math.ceil(B/L),q=Math.floor(B/k),r=B%k;return Array.from({length:k},(_,i)=>q+(i<r?1:0))};
+function normative(n){if(!Number.isInteger(n)||n<1||n>36)throw Error('N: 1–36');const prefix=['P01','A07','S07','T07','D07','M01'],out=prefix.slice(0,n),districts=['P','A','S','T','D'],qs={P:['P01','P07','P02','P03','P04','P05','P06']};for(const d of districts.slice(1))qs[d]=[d+'07',...Array.from({length:6},(_,i)=>d+'0'+(i+1))];while(out.length<n){const d=districts.filter(d=>qs[d].some(x=>!out.includes(x))).sort((a,b)=>out.filter(x=>x[0]===a).length-out.filter(x=>x[0]===b).length||districts.indexOf(a)-districts.indexOf(b))[0];out.push(qs[d].find(x=>!out.includes(x)))}return out}
+const id=()=>crypto.randomUUID();
+function canonical(value){if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}'}
+async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(value))))).map(b=>b.toString(16).padStart(2,'0')).join('')}
+function preview(b){
+ if(!b||b.schemaVersion!==1||typeof b.title!=='string'||!Array.isArray(b.tasks)||b.tasks.length>100)throw Error('Нужен банк UROCK schemaVersion 1, не более 100 заданий.');
+ if(new TextEncoder().encode(JSON.stringify(b)).length>20*1024*1024)throw Error('Банк больше 20 МиБ.');
+ const ids=new Map();for(const t of b.tasks)if(t?.id)ids.set(t.id,(ids.get(t.id)||0)+1);
+ const accepted=[],rejected=[],warnings=[],seen=new Set();
+ const walk=(x,d=0)=>{if(d>12)throw Error('Слишком глубокая структура');if(typeof x==='string'&&(/<\/?(?:script|iframe|object|embed|svg|img|a|div|style|html|link|meta|input|form|video|audio|button)\b/i.test(x)||/javascript\s*:/i.test(x)))throw Error('Недопустимый HTML/JS');if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('Опасный ключ');walk(v,d+1)}};
+ walk({...b,tasks:[]});
+ validateBank({...b,tasks:[],settings:{...b.settings,count:0}});
+ if(!Number.isInteger(b.settings.count)||b.settings.count<0||b.settings.count>b.tasks.length)throw Error('Некорректное count');
+ b.tasks.forEach((t,i)=>{try{
+  walk(t);if(ids.get(t?.id)>1)throw Error('Дублирующийся ID');
+  if(t?.type==='manual')throw Error('Ручная проверка не поддерживается игрой.');
+  validateBank({schemaVersion:1,title:b.title,tasks:[t],settings:{count:1,shuffle:false,frequency:'normal'}});
+  if(t.prompt.length>24000||t.hints.some(x=>x.length>12000)||t.options?.some(o=>o.text.length>12000))throw Error('Слишком длинное условие или формула.');
+  const sig=canonical([t.type,t.prompt,t.answers,t.options,t.images]);if(seen.has(sig))warnings.push('Задание '+(i+1)+': совпадает содержание.');seen.add(sig);
+  accepted.push(t);
+ }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
+ return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
+}
+function createAssignment(bank,L,isDemo=false){
+ if(!Number.isInteger(L)||L<1||L>5)throw Error('В стенде P0 размер части — 1–5. Полная раскладка 1–36 проверяется отдельно.');
+ if(!bank.tasks.length)throw Error('Нет принятых заданий.');
+ const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm:'p0-fixture-1',isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalShown:false,homeOffset:0};
+ let pos=0;split(bank.tasks.length,L).forEach((n,i)=>{
+  const ids=i%3===0?P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01'];
+  a.parts.push({partId:id(),position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
+ });return a;
+}
+function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
+ if(a.operations.includes(operationId))return {status:'duplicate',next:a};
+ const p=a.parts.find(p=>p.partId===partId),d=p?.docs.find(d=>d.taskId===taskId),t=a.bank.tasks.find(t=>t.id===taskId);
+ if(!d||!t||d.fixed)return {status:'closed',next:a};
+ let result=check(t,value);if(result==='format'||result==='manual')return {status:'format',next:a};
+ const n=structuredClone(a),doc=n.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===taskId);
+ doc.attempts.push({attemptId:operationId,time:now,value:structuredClone(value),result});doc.draft=structuredClone(value);
+ if(result==='correct'){doc.fixed=true;doc.recipe={assignmentId:a.assignmentId,partId,bugId:d.bugId,anchorId:d.bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:'p0'};}
+ n.operations.push(operationId);n.revision++;return {status:result,next:n};
+}
+function completed(a){return a.parts.every(p=>p.docs.every(d=>d.fixed))}
+const world={w:1700,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1050,y:255,w:270,h:78},{x:1435,y:360,w:125,h:48},{x:1000,y:90,w:72,h:70},{x:810,y:550,w:82,h:70}]};
+const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1230,y:475,tx:1240,ty:412},A07:{x:1320,y:350,tx:1188,ty:292},M01:{x:1490,y:465,tx:1490,ty:401}};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
+function move(a,dx,dy,r=17){let n={x:a.x,y:a.y};const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8));for(let i=0;i<steps;i++){if(free(n.x+dx/steps,n.y,r))n.x+=dx/steps;if(free(n.x,n.y+dy/steps,r))n.y+=dy/steps}return n}
+function segment(a,b,r=17){let n=Math.max(1,Math.ceil(dist(a,b)/7));for(let i=0;i<=n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r))return false;return true}
+function route(a,b,r=17){if(segment(a,b,r))return [b];const step=35, key=(x,y)=>x+','+y, start={x:Math.round(a.x/step),y:Math.round(a.y/step)}, end={x:Math.round(b.x/step),y:Math.round(b.y/step)},q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
+ while(q.length){const p=q.shift();if(p.x===end.x&&p.y===end.y){found=true;break}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(!seen.has(k)&&free(x*step,y*step,r)){seen.set(k,p);q.push({x,y})}}}
+ if(!found)return [];let p=end,out=[b];while(p){out.unshift({x:p.x*step,y:p.y*step});p=seen.get(key(p.x,p.y))}while(out.length&&segment(a,out[0],r)&&out.length>1&&segment(a,out[1],r))out.shift();return out.filter(p=>dist(a,p)>4);
+}
+function pondLayers(p01,p03){return {duckDelay:p01?1:0,textureSwapped:!!p03,duckMask:{x:490,y:235,rx:260,ry:125},textureMask:{x:299,y:205,rx:36,ry:19}}}
+const phases=[['Осмотр',1.5],['Толкание',4],['Оценка',5.3],['Линейка',6.8],['Поворот',8.4],['Возврат',11],['Кивок',12.3]];
+function newStool(){return {state:'carried',x:0,y:0,idle:0,clock:0,lastStart:-180,elapsed:0,phase:'',origin:null,safe:null,side:1}}
+function cancelAutonomy(s,next='carried'){if(s.state==='autonomy'){s.x=s.origin.x;s.y=s.origin.y;}s.state=next;s.idle=0;s.elapsed=0;s.phase='';s.origin=null;return s}
+function stoolTick(s,dt,player,moving,paused,reduced=false){
+ if(paused){if(s.state==='autonomy')cancelAutonomy(s);return s}
+ s.clock+=dt;if(moving){if(s.state!=='repair')cancelAutonomy(s);return s}
+ if(s.state==='repair')return s;
+ s.idle+=dt;
+ if(s.state==='carried'&&s.idle>=2){for(const side of [1,-1]){const x=player.x+side*54,y=player.y+6;if(free(x,y,30)&&segment(player,{x,y},12)){Object.assign(s,{state:'ground',x,y,side});break}}}
+ if(s.state==='ground'&&s.idle>=20&&s.clock-s.lastStart>=180&&!reduced){const side=s.side;if(free(s.x+side*70,s.y,32)&&free(s.x-side*55,s.y+52,18)&&segment({x:s.x,y:s.y},{x:s.x+side*70,y:s.y},30)){Object.assign(s,{state:'autonomy',lastStart:s.clock,origin:{x:s.x,y:s.y},safe:{...player},elapsed:0,phase:phases[0][0]})}}
+ if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};s.x=s.origin.x+s.side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6));if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
+ return s;
+}
+g.Refactor={P0,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
+})(globalThis);
