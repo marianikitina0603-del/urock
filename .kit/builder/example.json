@@ -1,0 +1,719 @@
+{
+  "id": "example-v331-linear-equations",
+  "title": "Линейные уравнения — технический пример v3.3.1",
+  "grade": "7 класс",
+  "count": 1,
+  "duration": 60,
+  "enabled": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "review",
+    "notes",
+    "homework"
+  ],
+  "slides": [
+    {
+      "title": "Линейные уравнения",
+      "body": "Решаем уравнения вида \\(ax+b=c\\)."
+    }
+  ],
+  "units": [
+    {
+      "id": "linear-equations",
+      "title": "Линейные уравнения",
+      "notes": "Перенеси свободное слагаемое и раздели обе части на коэффициент. \\(2x+3=11\\), откуда \\(x=4\\).",
+      "tasks": [
+        {
+          "id": "example-1",
+          "title": "Уравнение 1",
+          "role": "review",
+          "type": "number",
+          "q": "Реши уравнение \\(3x+2=11\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 3: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-2",
+          "title": "Уравнение 2",
+          "role": "review",
+          "type": "number",
+          "q": "Реши уравнение \\(4x+2=18\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 4: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-3",
+          "title": "Уравнение 3",
+          "role": "review",
+          "type": "number",
+          "q": "Реши уравнение \\(5x+2=27\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 5: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-4",
+          "title": "Уравнение 4",
+          "role": "review",
+          "type": "number",
+          "q": "Реши уравнение \\(6x+2=38\\).",
+          "answer": "6",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 6: x=6.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-5",
+          "title": "Уравнение 5",
+          "role": "primary",
+          "type": "number",
+          "q": "Реши уравнение \\(7x+2=23\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 7: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-6",
+          "title": "Уравнение 6",
+          "role": "primary",
+          "type": "number",
+          "q": "Реши уравнение \\(8x+2=34\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 8: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-7",
+          "title": "Уравнение 7",
+          "role": "primary",
+          "type": "number",
+          "q": "Реши уравнение \\(9x+2=47\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 9: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-8",
+          "title": "Уравнение 8",
+          "role": "primary",
+          "type": "number",
+          "q": "Реши уравнение \\(10x+2=62\\).",
+          "answer": "6",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 10: x=6.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-9",
+          "title": "Уравнение 9",
+          "role": "primary",
+          "type": "number",
+          "q": "Реши уравнение \\(11x+2=79\\).",
+          "answer": "7",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 11: x=7.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-10",
+          "title": "Уравнение 10",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(12x+2=38\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 12: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-11",
+          "title": "Уравнение 11",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(13x+2=54\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 13: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-12",
+          "title": "Уравнение 12",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(14x+2=72\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 14: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-13",
+          "title": "Уравнение 13",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(15x+2=92\\).",
+          "answer": "6",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 15: x=6.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-14",
+          "title": "Уравнение 14",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(16x+2=114\\).",
+          "answer": "7",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 16: x=7.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-15",
+          "title": "Уравнение 15",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(17x+2=138\\).",
+          "answer": "8",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 17: x=8.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-16",
+          "title": "Уравнение 16",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(18x+2=164\\).",
+          "answer": "9",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 18: x=9.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-17",
+          "title": "Уравнение 17",
+          "role": "basic",
+          "type": "number",
+          "q": "Реши уравнение \\(19x+2=192\\).",
+          "answer": "10",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 19: x=10.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-18",
+          "title": "Уравнение 18",
+          "role": "deep",
+          "type": "number",
+          "q": "Реши уравнение \\(20x+2=62\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 20: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-19",
+          "title": "Уравнение 19",
+          "role": "deep",
+          "type": "number",
+          "q": "Реши уравнение \\(21x+2=86\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 21: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-20",
+          "title": "Уравнение 20",
+          "role": "deep",
+          "type": "number",
+          "q": "Реши уравнение \\(22x+2=112\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 22: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-21",
+          "title": "Уравнение 21",
+          "role": "deep",
+          "type": "number",
+          "q": "Реши уравнение \\(23x+2=140\\).",
+          "answer": "6",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 23: x=6.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-22",
+          "title": "Уравнение 22",
+          "role": "test",
+          "type": "number",
+          "q": "Реши уравнение \\(24x+2=74\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 24: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-23",
+          "title": "Уравнение 23",
+          "role": "test",
+          "type": "number",
+          "q": "Реши уравнение \\(25x+2=102\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 25: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-24",
+          "title": "Уравнение 24",
+          "role": "test",
+          "type": "number",
+          "q": "Реши уравнение \\(26x+2=132\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 26: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-25",
+          "title": "Уравнение 25",
+          "role": "homework",
+          "type": "number",
+          "q": "Реши уравнение \\(27x+2=83\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 27: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-26",
+          "title": "Уравнение 26",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(28x+2=86\\).",
+          "answer": "3",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 28: x=3.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-27",
+          "title": "Уравнение 27",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(29x+2=118\\).",
+          "answer": "4",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 29: x=4.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-28",
+          "title": "Уравнение 28",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(30x+2=152\\).",
+          "answer": "5",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 30: x=5.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-29",
+          "title": "Уравнение 29",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(31x+2=188\\).",
+          "answer": "6",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 31: x=6.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-30",
+          "title": "Уравнение 30",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(32x+2=226\\).",
+          "answer": "7",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 32: x=7.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        },
+        {
+          "id": "example-31",
+          "title": "Уравнение 31",
+          "role": "reserve",
+          "type": "number",
+          "q": "Реши уравнение \\(33x+2=266\\).",
+          "answer": "8",
+          "options": "",
+          "targets": "",
+          "hints": "Вычти 2.",
+          "steps": "Вычтем 2 и разделим на 33: x=8.",
+          "source": "Авторский технический пример",
+          "difficulty": 1,
+          "model": "",
+          "image": "",
+          "minutes": 1.5,
+          "workloadKind": "formula"
+        }
+      ]
+    }
+  ],
+  "homeworkCount": 1,
+  "routes": {
+    "1": [
+      {
+        "title": "Решение линейных уравнений",
+        "description": "Технический пример",
+        "topics": [
+          "linear-equations"
+        ],
+        "stages": {
+          "review": [
+            {
+              "task": "example-1",
+              "id": "card-example-1"
+            },
+            {
+              "task": "example-2",
+              "id": "card-example-2"
+            },
+            {
+              "task": "example-3",
+              "id": "card-example-3"
+            },
+            {
+              "task": "example-4",
+              "id": "card-example-4"
+            }
+          ],
+          "1": [
+            {
+              "task": "example-5",
+              "id": "card-example-5"
+            },
+            {
+              "task": "example-6",
+              "id": "card-example-6"
+            },
+            {
+              "task": "example-7",
+              "id": "card-example-7"
+            },
+            {
+              "task": "example-8",
+              "id": "card-example-8"
+            },
+            {
+              "task": "example-9",
+              "id": "card-example-9"
+            }
+          ],
+          "2": [
+            {
+              "task": "example-10",
+              "id": "card-example-10"
+            },
+            {
+              "task": "example-11",
+              "id": "card-example-11"
+            },
+            {
+              "task": "example-12",
+              "id": "card-example-12"
+            },
+            {
+              "task": "example-13",
+              "id": "card-example-13"
+            },
+            {
+              "task": "example-14",
+              "id": "card-example-14"
+            },
+            {
+              "task": "example-15",
+              "id": "card-example-15"
+            },
+            {
+              "task": "example-16",
+              "id": "card-example-16"
+            },
+            {
+              "task": "example-17",
+              "id": "card-example-17"
+            }
+          ],
+          "3": [
+            {
+              "task": "example-18",
+              "id": "card-example-18"
+            },
+            {
+              "task": "example-19",
+              "id": "card-example-19"
+            },
+            {
+              "task": "example-20",
+              "id": "card-example-20"
+            },
+            {
+              "task": "example-21",
+              "id": "card-example-21"
+            }
+          ],
+          "4": [
+            {
+              "task": "example-22",
+              "id": "card-example-22"
+            },
+            {
+              "task": "example-23",
+              "id": "card-example-23"
+            },
+            {
+              "task": "example-24",
+              "id": "card-example-24"
+            }
+          ],
+          "homework": [
+            {
+              "task": "example-25",
+              "id": "card-example-25"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "planning": {
+    "level": "medium",
+    "reservePercent": 15
+  }
+}

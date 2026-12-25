@@ -306,5 +306,13 @@
     "category": "mathematics",
     "path": "lessons/grade6/mathematics/signed-opposite-numbers-v331.html",
     "label": "6 класс · математика · Виленкин, § 4, п. 24–25 · 1/2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "grade6-brackets-like-terms-v331",
+    "title": "Раскрытие скобок. Приведение подобных слагаемых",
+    "section": "grade6",
+    "category": "mathematics",
+    "path": "lessons/grade6/mathematics/brackets-like-terms-v331.html",
+    "label": "6 класс · математика · Виленкин, §§ 35–36 · 1 занятие по 60 минут · v3.3.1"
   }
 ]
