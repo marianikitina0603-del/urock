@@ -1,0 +1,15 @@
+
+/* Full-height fractions: retain two-storey layout inside text, choices and print. */
+.katex .mfrac{white-space:nowrap}
+.question-statement,.lesson-note-body,.slide-content,.print-statement,.print-explain{line-height:2.05}
+.question-statement .katex,.lesson-note-body .katex,.print-statement .katex{display:inline-block;vertical-align:middle}
+.source-diagram{display:block;width:auto;max-width:min(100%,360px);max-height:280px;object-fit:contain;margin:8px auto 12px;border-radius:8px}
+.print-source-diagram{display:block;width:auto;max-width:65mm;max-height:58mm;object-fit:contain;margin:3mm auto}
+.task-source{font-size:12px;color:var(--sage);margin:8px 0}.homework-block{border:1px solid var(--sage);padding:14px;border-radius:14px;margin:18px 0;background:var(--soft-note)}.homework-block>summary{font-size:1.12rem;cursor:pointer}.homework-list{padding-top:12px}.question-statement{white-space:normal!important;line-height:1.8;overflow-x:auto}.question-statement strong{white-space:normal!important}.question-statement .katex{white-space:nowrap}
+@media print{.source-diagram{max-height:48mm}.print-source-diagram{max-height:40mm}.print-question{break-inside:avoid}.print-lesson{break-before:page}.print-cover+.print-lesson{break-before:page}}
+.review-opening{margin-bottom:30px;padding-bottom:22px;border-bottom:2px solid var(--line)}
+.review-opening h3{margin:10px 0}.review-card-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.review-opening .question-card{min-width:0}.review-opening .question-statement{overflow-x:auto}
+.review-opening .katex{white-space:nowrap}.review-opening .question-card .question-type{font-weight:700}
+@media print{.review-opening{border:0;padding:0}}
+.review-opening .source-diagram{width:100%;max-width:920px;max-height:none;height:auto;object-fit:contain}.review-opening .question-statement{font-weight:400}.review-opening .question-card{break-inside:avoid}.review-printed-diagram{max-width:155mm;max-height:105mm;width:100%;height:auto}@media print{.review-opening .source-diagram{width:100%;max-height:95mm}}
