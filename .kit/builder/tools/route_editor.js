@@ -1,0 +1,6 @@
+// Constructor route editing: preserve task references and the original bank.
+const routeRoles={review:'review',1:'primary',2:'basic',3:'deep',4:'test',homework:'homework'};
+function routeLoad(d,l,level='medium',reserve=15){return {...workloadAudit(d,l,level,reserve),omitted:{}};}
+function createRoute(d,n){if(!Number.isInteger(n)||n<1||n>12||!d.units.length)throw Error('Количество занятий 1–12');const topics=Array.from({length:n},(_,i)=>n<=d.units.length?d.units.slice(Math.floor(i*d.units.length/n),Math.floor((i+1)*d.units.length/n)): [d.units[Math.floor(i*d.units.length/n)]]);return topics.map((us,i)=>({title:us.map(u=>u.title).join(' / '),description:'Теория и практика',topics:us.map(u=>u.id),stages:Object.fromEntries(Object.entries(routeRoles).map(([k,role])=>[k,us.flatMap(u=>{const pool=u.tasks.filter(t=>t.role===role),visits=topics.map((v,j)=>v.includes(u)?j:-1).filter(j=>j>=0);return pool.filter((_,j)=>j%visits.length===visits.indexOf(i));}).slice(0,k==='homework'?d.homeworkCount:Infinity).map(t=>({task:t.id,id:'auth-'+t.id}))]))}));}
+function moveRouteTask(ls,from,k,index,to){const a=ls[from].stages[k],b=ls[to].stages[k],r=a[index];if(!r||from===to||b.some(x=>x.task===r.task||x.id===r.id))return false;a.splice(index,1);b.push(r);return true;}
+if(typeof module!=='undefined')module.exports={routeLoad,createRoute,moveRouteTask};
