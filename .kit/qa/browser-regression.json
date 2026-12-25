@@ -1,0 +1,154 @@
+{
+  "results": [
+    {
+      "test": "number incorrect",
+      "passed": true
+    },
+    {
+      "test": "number correct",
+      "passed": true
+    },
+    {
+      "test": "single correct",
+      "passed": true
+    },
+    {
+      "test": "match correct",
+      "passed": true
+    },
+    {
+      "test": "multiple correct",
+      "passed": true
+    },
+    {
+      "test": "text incorrect",
+      "passed": true
+    },
+    {
+      "test": "text correct",
+      "passed": true
+    },
+    {
+      "test": "blanks correct",
+      "passed": true
+    },
+    {
+      "test": "math incorrect",
+      "passed": true
+    },
+    {
+      "test": "math correct",
+      "passed": true
+    },
+    {
+      "test": "groups correct",
+      "passed": true
+    },
+    {
+      "test": "order correct",
+      "passed": true
+    },
+    {
+      "test": "9 types in geometry routes",
+      "passed": true
+    },
+    {
+      "test": "pen stroke",
+      "passed": true
+    },
+    {
+      "test": "undo",
+      "passed": true
+    },
+    {
+      "test": "redo",
+      "passed": true
+    },
+    {
+      "test": "second page",
+      "passed": true
+    },
+    {
+      "test": "page navigation",
+      "passed": true
+    },
+    {
+      "test": "local storage on normal origin",
+      "passed": null,
+      "reason": "navigation blocked; opaque origin"
+    },
+    {
+      "test": "drawing retained in memory",
+      "passed": true
+    },
+    {
+      "test": "backup JSON",
+      "passed": true
+    },
+    {
+      "test": "backup restore",
+      "passed": true
+    },
+    {
+      "test": "analytics displayed",
+      "passed": true
+    },
+    {
+      "test": "notebook generated",
+      "passed": true
+    },
+    {
+      "test": "print markup generated",
+      "passed": true
+    },
+    {
+      "test": "theme sage",
+      "passed": true
+    },
+    {
+      "test": "theme cream",
+      "passed": true
+    },
+    {
+      "test": "theme lavender",
+      "passed": true
+    },
+    {
+      "test": "theme sky",
+      "passed": true
+    },
+    {
+      "test": "theme peach",
+      "passed": true
+    },
+    {
+      "test": "theme contrast",
+      "passed": true
+    },
+    {
+      "test": "teacher controls",
+      "passed": true
+    },
+    {
+      "test": "timer starts",
+      "passed": true
+    },
+    {
+      "test": "timer reset",
+      "passed": true
+    },
+    {
+      "test": "boolean correct",
+      "passed": true
+    },
+    {
+      "test": "all 10 types across two sheets",
+      "passed": true
+    },
+    {
+      "test": "no page errors",
+      "passed": true
+    }
+  ],
+  "errors": []
+}
