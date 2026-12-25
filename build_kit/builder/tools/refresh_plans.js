@@ -1,1 +1,0 @@
-const fs=require('fs');const {workloadAudit}=require('./routes');const d=JSON.parse(fs.readFileSync(process.argv[2],'utf8').replace(/^\uFEFF/,''));for(const ls of Object.values(d.routes))for(const l of ls)l.timePlan=workloadAudit(d,l,d.planning.level,d.planning.reservePercent);console.log(JSON.stringify(d));
