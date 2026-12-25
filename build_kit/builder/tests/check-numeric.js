@@ -1,0 +1,13 @@
+const fs=require("node:fs"),path=require("node:path");
+const source=fs.readFileSync(path.join(__dirname,"../engine/core.js"),"utf8");
+const a=source.indexOf("function normalizeAnswer("),b=source.indexOf("\nfunction navLesson",a),c=source.indexOf("function mathNumber("),d=source.indexOf("\nfunction ",source.indexOf("return q.answer.some",c));
+const {mathNumber,checkValue}=new Function(source.slice(a,b)+"\n"+source.slice(c,d)+";return {mathNumber,checkValue};")();
+const assert=require('node:assert/strict');
+for(const [v,x] of [['0,5',.5],['\\frac{1}{2}',.5],['-2^2',-4],['2^3^2',512],['\\sqrt{81}',9]]) assert.equal(mathNumber(v),x);
+for(const v of ['1/0','sqrt(-1)','1+','x','2 3a']) assert.ok(Number.isNaN(mathNumber(v)));
+assert.equal(checkValue({type:'blanks',answer:['1','2']},[]),false);
+assert.equal(checkValue({type:'blanks',answer:['1','2']},['1']),false);
+assert.equal(checkValue({type:'blanks',answer:['1','2']},['1','2']),true);
+assert.equal(checkValue({type:'match',answer:{a:'b'}},null),false);
+assert.equal(checkValue({type:'number',answer:['0.5']},'1/2'),true);
+console.log('15 assertions passed');

@@ -1,0 +1,8 @@
+Маршрут 1, урок 1: taskTime=50 min=40.8 total=62 free=-2 notes=9 buffer=3 reserveCount=14/4 reserveMin=38/10
+  issues: [ 'Перегрузка: 2.00 мин' ] warnings: [ 't031: оценка 2 ограничена до 0.5 мин' ]
+Маршрут 2, урок 1: taskTime=34.5 min=40.8 total=46.5 free=13.5 notes=9 buffer=3 reserveCount=7/3 reserveMin=19/6.9
+  issues: [
+  'Недостаточная нагрузка: 34.50 мин задач; минимум 40.80 мин. Добавьте задачи, не увеличивайте оценки.'
+] warnings: []
+Маршрут 2, урок 2: taskTime=45.5 min=40.8 total=57.5 free=2.5 notes=9 buffer=3 reserveCount=7/4 reserveMin=19/9.1
+  issues: [] warnings: [ 't031: оценка 2 ограничена до 0.5 мин' ]

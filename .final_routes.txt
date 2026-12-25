@@ -1,0 +1,4 @@
+route1-lesson1: stages={'review': 10.0, '1': 7.0, '2': 16.0, '3': 9.5, '4': 4.0} taskTime=46.5 total=58.5 free=1.5 reserve=17/6 resMin=39.5/9.3 OK
+route2-lesson1: stages={'review': 10.0, '1': 4.5, '2': 23.0, '3': 5.0, '4': 2.0} taskTime=44.5 total=56.5 free=3.5 reserve=9/5 resMin=16.5/8.9 ['t021 role=reserve!=basic']
+route2-lesson2: stages={'review': 10.0, '1': 5.5, '2': 17.5, '3': 10.5, '4': 2.0} taskTime=45.5 total=57.5 free=2.5 reserve=7/5 resMin=19.0/9.1 OK
+PROBLEMS REMAIN
