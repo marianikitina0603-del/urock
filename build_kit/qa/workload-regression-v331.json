@@ -1,0 +1,29 @@
+{
+  "passed": 16,
+  "tests": [
+    "Valid reference lesson",
+    "Inflated oral and formula estimates are capped",
+    "Fractional estimates",
+    "Reject invalid minutes including unused task",
+    "Pythagoras underload fixture fails even with forged timePlan",
+    "Missing planning blocked",
+    "Missing explicit routes blocked",
+    "Reserve count and time blocked",
+    "Reserve excluded from main task time",
+    "Homework excluded from main task time",
+    "Repeated task blocked even with distinct card ID",
+    "Overload blocked",
+    "Explicit advanced reason required",
+    "Strong route with sufficient substantive tasks can pass",
+    "Planner propagates underload failures",
+    "Planner preserves source data and sufficient reference"
+  ],
+  "pythagorasFixture": {
+    "taskTime": 16.5,
+    "required": 35.699999999999996,
+    "issues": [
+      "Недостаточная нагрузка: 16.50 мин задач; минимум 35.70 мин. Добавьте задачи, не увеличивайте оценки.",
+      "Недостаточно обоснованных сложных задач для сильного ученика"
+    ]
+  }
+}

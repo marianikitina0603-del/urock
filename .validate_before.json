@@ -1,0 +1,13 @@
+{
+  "errors": [
+    "units[0].tasks[4] (t_notes1): неизвестная роль",
+    "units[0].tasks[4] (t_notes1): пустое условие, название или ответ",
+    "units[0].tasks[4] (t_notes1): неизвестный workloadKind",
+    "units[0].tasks[8] (t008): неверные варианты или индексы",
+    "units[0].tasks[8] (t008): ответ не является перестановкой",
+    "units[1].tasks[4] (t_notes2): неизвестная роль",
+    "units[1].tasks[4] (t_notes2): пустое условие, название или ответ",
+    "units[1].tasks[4] (t_notes2): неизвестный workloadKind"
+  ],
+  "warnings": []
+}
