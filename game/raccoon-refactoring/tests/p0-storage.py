@@ -18,7 +18,7 @@ with sync_playwright() as pw:
  # Turn off heartbeat to deterministically simulate an expired writer.
  p.evaluate('()=>{clearInterval(store.heartbeat);wa.setMode("idle")}')
  q=c.new_page();q.goto(url);wait(q,'!loading');assert not q.evaluate('store.locked')
- q.evaluate("""async()=>await new Promise((ok,no)=>{const tx=store.db.transaction('meta','readwrite'),os=tx.objectStore('meta'),r=os.get('lease');r.onsuccess=()=>{os.put({...r.result,expires:0},'lease')};tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})""")
+ q.evaluate("""async()=>await new Promise((ok,no)=>{const tx=store.db.transaction('meta','readwrite'),os=tx.objectStore('meta'),r=os.get(store.key());r.onsuccess=()=>{os.put({...r.result,expires:0},store.key())};tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})""")
  assert q.evaluate('store.lease()')
  code=p.evaluate("""async()=>{const a=structuredClone(assignment);a.revision++;try{await store.write(a,assignment.revision);return 'unexpected'}catch(e){return e.code}}""")
  assert code=='WRITER' and p.evaluate('!store.locked&&!store.memory'),code

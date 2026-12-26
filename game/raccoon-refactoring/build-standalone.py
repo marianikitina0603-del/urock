@@ -1,0 +1,28 @@
+"""Pack local assets and all scripts into one offline HTML; preserve CSP hashes."""
+from pathlib import Path
+import base64, hashlib, json, re, sys
+root=Path(__file__).resolve().parent
+destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-p1.html'
+html=(root/'index.html').read_text()
+assets={p.stem:'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.webp')}
+html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(root/'style.css').read_text()+'\n</style>')
+html=re.sub(r'src="assets/([^"]+)\.webp"',lambda m:'src="'+assets[m[1]]+'"',html)
+hashes=[]
+def safe(source):return re.sub(r'</script',r'<\\/script',source,flags=re.I)
+def inline(m):
+ name=m[1];source=(root/name).read_text()
+ if name=='world.js':
+  source='const ASSET_DATA='+json.dumps(assets,separators=(',',':'))+';\n'+source.replace("i.src='assets/'+name+'.webp'","i.src=ASSET_DATA[name]")
+ if name=='app.js':
+  worker=(root/'bank-donor.js').read_text()+'\n'+(root/'model.js').read_text()+'\n'+(root/'import-worker.js').read_text().replace("importScripts('bank-donor.js','model.js');",'')
+  source='const IMPORT_WORKER_SOURCE='+json.dumps(worker,ensure_ascii=False)+';\n'+source
+  source=source.replace("href:'../sheep-deadline/'","href:'https://marianikitina0603-del.github.io/urock/game/sheep-deadline/'")
+ source='\n'+safe(source)+'\n'
+ hashes.append("'sha256-"+base64.b64encode(hashlib.sha256(source.encode()).digest()).decode()+"'")
+ return '<script>'+source+'</script>'
+html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
+html=html.replace("script-src 'self';","script-src "+' '.join(hashes)+";")
+html=html.replace('href="../index.html"','href="https://marianikitina0603-del.github.io/urock/game/"')
+html=html.replace('22 ремонта · v0.2.0','22 ремонта · v0.2.0 · автономная сборка')
+destination.write_text(html)
+print(destination,destination.stat().st_size)

@@ -61,10 +61,10 @@ with sync_playwright() as pw:
  # Reject altered pending and duplicate parts without changing old session.
  q.click('#home');q.click('#teacher');bad=copy.deepcopy(backup);bad['pending']['taskId']='other';upload(q,bad);wait(q,"document.querySelector('#panelBody').textContent.includes('Импорт отменён')");assert q.evaluate('pending===null&&part().docs[0].fixed')
  q.click('#close');q.click('#teacher');bad=copy.deepcopy(backup);bad['assignment']['L']=0;upload(q,bad);wait(q,"document.querySelector('#panelBody').textContent.includes('Импорт отменён')");q.click('#close')
- # Confirm rejection of a valid different assignment, even with pending.
+ # Confirm cancellation of overwrite of the same assignment (other IDs import independently).
  q.click('#resume');q.click('#home');q.click('#teacher')
  # separate context dismisses confirmations (no need to manipulate listeners)
- w=page(False);demo(w);saved_id=w.evaluate('assignment.assignmentId');w.click('#home');w.click('#teacher');upload(w,backup);w.wait_for_timeout(1000);assert w.evaluate('pending===null&&assignment.assignmentId=== '+json.dumps(saved_id));w.close()
+ w=page(False);w.click('#teacher');upload(w,fixed_backup);wait(w,'pending!==null');w.get_by_role('button',name='Продолжить сохранение ответа').click();wait(w,'pending===null');saved_id=w.evaluate('assignment.assignmentId');w.click('#home');w.click('#teacher');current=w.evaluate('backupObject(assignment)');upload(w,current);w.wait_for_timeout(1000);assert w.evaluate('pending===null&&assignment.assignmentId=== '+json.dumps(saved_id));w.close()
  out['invalid_cancel_unchanged']=True
  q.click('#close');q.click('#resume');q.evaluate("worldAPI.poseAtStart({x:705,y:404})");q.wait_for_timeout(250);assert q.evaluate("!worldAPI.nearest().some(x=>x.id==='P07') && !worldAPI.enterRepair('P07')")
  # Revision and writer errors cannot continue in memory by retry.
@@ -78,7 +78,7 @@ with sync_playwright() as pw:
  out['blocked_context_and_revision']=True
  q.close()
  v=page();demo(v)
- result=v.evaluate("""async()=>{await new Promise((ok,no)=>{const r=indexedDB.open('urock-raccoon-p0',2);r.onsuccess=()=>{r.result.close();ok()};r.onerror=()=>no(r.error)});return [store.invalidated,store.locked,store.memory]}""")
+ result=v.evaluate("""async()=>{await new Promise((ok,no)=>{const r=indexedDB.open('urock-raccoon-p0',3);r.onsuccess=()=>{r.result.close();ok()};r.onerror=()=>no(r.error)});return [store.invalidated,store.locked,store.memory]}""")
  assert result==[True,False,False],result
  out['versionchange_no_writer']=True;v.close();b.close()
 if server:server.shutdown()

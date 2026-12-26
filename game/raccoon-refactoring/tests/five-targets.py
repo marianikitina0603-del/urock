@@ -10,7 +10,7 @@ with sync_playwright() as p:
  bank={'schemaVersion':1,'title':'Тест шести целей','tasks':tasks,'settings':{'count':6,'shuffle':False,'frequency':'normal'}}
  page.locator('#bankFile').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps(bank).encode()})
  page.get_by_role('button',name='Запустить назначение').click();page.wait_for_timeout(400)
- for i,bug in enumerate(['P01','P07','S07','A01','A07','M01']):
+ for i,bug in enumerate(page.evaluate('part().docs.map(d=>d.bugId)')):
   page.evaluate(f"worldAPI.snapFor('{bug}')");page.wait_for_timeout(200)
   page.click('#interact');print('opened',page.locator('#modalTitle').inner_text(),flush=True)
   page.fill('#answer',str(i+1));page.click('#submit');page.wait_for_timeout(350)

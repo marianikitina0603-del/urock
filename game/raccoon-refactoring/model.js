@@ -4,6 +4,18 @@
 const LEGACY_P0=['P01','P07','A01','A07','M01'], P0=[...LEGACY_P0,'S07'], ORDER='P01 A07 S07 T07 D07 M01 P07 A01 S01 T01 D01 P02 A02 S02 T02 D02 P03 A03 S03 T03 D03 P04 A04 S04 T04 D04 P05 A05 S05 T05 D05 P06 A06 S06 T06 D06'.split(' ');
 const names={P01:'Утка с задержкой',P07:'Уши с независимой физикой',A01:'Обратная гравитация',A07:'Мост Мёбиуса',M01:'Ошибка коллизии',S07:'Ошибка округления'};
 const descriptions={P01:'Утка плывёт, а её отражение запаздывает.',P07:'Заяц закончил прыжок, а уши всё ещё в пути!',A01:'Листья летят вверх вместо того, чтобы падать.',A07:'Лис проходит мост и возвращается на ту же сторону.',M01:'Медведь никак не может опуститься на скамейку.',S07:'У Баюна монеты стали квадратными и не проходят в круглое отверстие копилки.'};
+const sceneNames={P02:['Рассинхронная карусель','Основание вращается, но фигурки остаются неподвижными.'],P03:['Перепутанные текстуры','Трава появилась в пруду, а на газоне — вода.'],P04:['Упрямый шарик','Шарик тянется вниз вместо того, чтобы взлетать.'],P05:['Бесконечная дорожка','Плитки движутся, как беговая дорожка.'],P06:['Сбой масштаба','Кабинки колеса обозрения меняют размер.'],A02:['Рекурсивное дерево','На ветках растут маленькие копии дерева.'],A03:['Ошибка координат','Скамейка ходит за прохожим вместо того, чтобы стоять на месте.'],A04:['Бесконечный полив','Лейка поливает саму себя.'],A05:['Потерянная тень','Тень ротонды гуляет отдельно от здания.'],A06:['Зацикленная бабочка','Бабочка не может отлететь от одного цветка.'],S01:['Перепутанные адреса','Вывески книжной лавки и пекарни поменялись местами.'],S02:['Бесконечная булочка','Булочки всё время дублируются.'],S03:['Ошибка дверной логики','Одна дверь открывается, а другая сразу закрывается.'],S04:['Неверный масштаб','Чашка стала больше столика.'],S05:['Инверсия освещения','Фонарь затемняет дорожку вместо освещения.'],S06:['Сбой анимации','Коврик у двери непрерывно сворачивается.']};
+for(const [id,[name,desc]] of Object.entries(sceneNames)){names[id]=name;descriptions[id]=desc}
+const READY22=ORDER.filter(id=>!['T','D'].includes(id[0]));
+const READY_ALGORITHM='p1-ready-22',NORMATIVE_ALGORITHM='normative-v1.3';
+const statusOf=pt=>pt.docs.every(d=>d.fixed)?'completed':pt.closedEarly?'closed':pt.activeSeconds>0||pt.docs.some(d=>d.attempts.length||d.hints.length||d.draft?.length)?'in-progress':'not-started';
+function mappingFor(n,algorithm,i=0){
+ if(algorithm===NORMATIVE_ALGORITHM)return normative(n);
+ if(algorithm===READY_ALGORITHM)return READY22.slice(0,n);
+ if(algorithm==='p0-fixture-1')return (i%3===0?LEGACY_P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01']).slice(0,n);
+ return (i%3===0?['P01','P07','S07','A01','A07','M01']:i%3===1?['P01','P07','M01','A07','S07','A01']:['P01','P07','A07','M01','S07','A01']).slice(0,n)
+}
+function maxPart(algorithm){return algorithm===NORMATIVE_ALGORITHM?36:algorithm===READY_ALGORITHM?22:algorithm==='p0-fixture-1'?5:6}
 const split=(B,L)=>{if(!Number.isInteger(L)||L<1||L>36)throw Error('Размер части: целое число от 1 до 36.');if(!B)return [];const k=Math.ceil(B/L),q=Math.floor(B/k),r=B%k;return Array.from({length:k},(_,i)=>q+(i<r?1:0))};
 function normative(n){if(!Number.isInteger(n)||n<1||n>36)throw Error('N: 1–36');const prefix=['P01','A07','S07','T07','D07','M01'],out=prefix.slice(0,n),districts=['P','A','S','T','D'],qs={P:['P01','P07','P02','P03','P04','P05','P06']};for(const d of districts.slice(1))qs[d]=[d+'07',...Array.from({length:6},(_,i)=>d+'0'+(i+1))];while(out.length<n){const d=districts.filter(d=>qs[d].some(x=>!out.includes(x))).sort((a,b)=>out.filter(x=>x[0]===a).length-out.filter(x=>x[0]===b).length||districts.indexOf(a)-districts.indexOf(b))[0];out.push(qs[d].find(x=>!out.includes(x)))}return out}
 const id=()=>crypto.randomUUID();
@@ -28,26 +40,26 @@ function preview(b){
  }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
  return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
 }
-const algorithms=['p0-fixture-1','p0-fixture-2'];
+const algorithms=['p0-fixture-1','p0-fixture-2',READY_ALGORITHM,NORMATIVE_ALGORITHM];
 function createAssignment(bank,L,isDemo=false,algorithm='p0-fixture-2'){
  if(!algorithms.includes(algorithm))throw Error('Неизвестная версия назначения.');
- const legacy=algorithm==='p0-fixture-1',limit=legacy?5:6;
- if(!Number.isInteger(L)||L<1||L>limit)throw Error('В стенде размер части — 1–'+limit+'. Полная раскладка 1–36 проверяется отдельно.');
+ const limit=maxPart(algorithm);
+ if(!Number.isInteger(L)||L<1||L>36||algorithm.startsWith('p0-')&&L>limit)throw Error('Недопустимый размер части.');if(split(bank.tasks.length,L).some(n=>n>limit))throw Error('Часть больше '+limit+' доступных целей. Выберите меньший L.');
  if(!bank.tasks.length)throw Error('Нет принятых заданий.');
  const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm,isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalShown:false,homeOffset:0};
  let pos=0;split(bank.tasks.length,L).forEach((n,i)=>{
-  const ids=legacy?(i%3===0?LEGACY_P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01']):(i%3===0?['P01','P07','S07','A01','A07','M01']:i%3===1?['P01','P07','M01','A07','S07','A01']:['P01','P07','A07','M01','S07','A01']);
-  a.parts.push({partId:id(),position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
+  const ids=mappingFor(n,algorithm,i);
+  a.parts.push({partId:id(),closedEarly:false,position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
  });return a;
 }
 function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
  if(a.operations.includes(operationId))return {status:'duplicate',next:a};
  const p=a.parts.find(p=>p.partId===partId),d=p?.docs.find(d=>d.taskId===taskId),t=a.bank.tasks.find(t=>t.id===taskId);
- if(!d||!t||d.fixed)return {status:'closed',next:a};
+ if(!d||!t||d.fixed||p.closedEarly)return {status:'closed',next:a};
  let result=check(t,value);if(result==='format'||result==='manual')return {status:'format',next:a};
- const n=structuredClone(a),doc=n.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===taskId);
+ const n={...structuredClone({...a,bank:undefined}),bank:a.bank},doc=n.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===taskId);
  doc.attempts.push({attemptId:id(),operationId,time:now,value:structuredClone(value),result});doc.draft=structuredClone(value);
- if(result==='correct'){doc.fixed=true;doc.recipe={assignmentId:a.assignmentId,partId,bugId:d.bugId,anchorId:d.bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:'p0'};}
+ if(result==='correct'){doc.fixed=true;doc.recipe={assignmentId:a.assignmentId,partId,bugId:d.bugId,anchorId:d.bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:sceneNames[d.bugId]?'p1':'p0'};}
  n.operations.push(operationId);n.revision++;return {status:result,next:n};
 }
 const validId=v=>typeof v==='string'&&v.length>0&&v.length<=256;
@@ -63,14 +75,14 @@ function verifySnapshot(a){
   const attempts=new Set(),ops=new Set();
   for(let i=0;i<a.parts.length;i++){
    const pt=a.parts[i],ep=expected.parts[i];
-   if(!validId(pt.partId)||!validPoint(pt.position)||!nonnegative(pt.activeSeconds)||!pt.stool||!['ground','carried'].includes(pt.stool.state)||(pt.stool.state==='ground'&&!validPoint(pt.stool))||!Array.isArray(pt.docs)||pt.docs.length!==ep.docs.length)return false;
+   if(!validId(pt.partId)||(pt.closedEarly!==undefined&&typeof pt.closedEarly!=='boolean')||pt.closedEarly&&pt.docs.every(d=>d.fixed)||!validPoint(pt.position)||!nonnegative(pt.activeSeconds)||!pt.stool||!['ground','carried'].includes(pt.stool.state)||(pt.stool.state==='ground'&&!validPoint(pt.stool))||!Array.isArray(pt.docs)||pt.docs.length!==ep.docs.length)return false;
    for(let j=0;j<pt.docs.length;j++){
     const d=pt.docs[j],ed=ep.docs[j],t=a.bank.tasks.find(t=>t.id===d.taskId);
     if(d.taskId!==ed.taskId||d.bugId!==ed.bugId||!t||!Array.isArray(d.attempts)||!Array.isArray(d.hints)||new Set(d.hints).size!==d.hints.length||d.hints.some(h=>!Number.isInteger(h)||h<0||h>=t.hints.length)||!validDraft(t,d.draft))return false;
     let fixed=false;
     for(const u of d.attempts){const op=u.operationId??u.attemptId;if(fixed||!validId(u.attemptId)||!validId(op)||(u.operationId!==undefined&&u.attemptId===u.operationId)||attempts.has(u.attemptId)||ops.has(op)||!nonnegative(u.time)||!validDraft(t,u.value)||!['correct','wrong'].includes(u.result)||check(t,u.value)!==u.result)return false;attempts.add(u.attemptId);ops.add(op);fixed=u.result==='correct'}
     if(d.fixed!==fixed||!!d.recipe!==fixed)return false;
-    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||r.controllerVersion!==1||r.variant!=='p0')return false}
+    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||r.controllerVersion!==1||r.variant!==(sceneNames[d.bugId]?'p1':'p0'))return false}
    }
   }
   return ops.size===a.operations.length&&a.operations.every(o=>ops.has(o));
@@ -82,10 +94,10 @@ function verifyPending(a,raw){
  if(!d||!t||d.bugId!==raw.bugId||!validDraft(t,raw.value)||!['correct','wrong'].includes(check(t,raw.value)))return null;
  const applied=a.operations.includes(raw.operationId);
  if(applied&&!d.attempts.some(u=>(u.operationId??u.attemptId)===raw.operationId&&canonical(u.value)===canonical(raw.value)))return null;
- if(!applied&&d.fixed)return null;
+ if(!applied&&(d.fixed||pt.closedEarly))return null;
  return {assignmentId:a.assignmentId,bankHash:a.bankHash,partId:pt.partId,taskId:d.taskId,bugId:d.bugId,value:structuredClone(raw.value),operationId:raw.operationId,tries:0};
 }
-function completed(a){return a.parts.every(p=>p.docs.every(d=>d.fixed))}
+function completed(a){return a.parts.every(p=>!p.closedEarly&&p.docs.every(d=>d.fixed))}
 const districts=[
  {id:'P',name:'Парк имени Кирова',start:0,walk:{x:330,y:470}},
  {id:'A',name:'Александровский сад',start:930,walk:{x:1150,y:480}},
@@ -122,7 +134,7 @@ const gardenObjects=[
  {id:'garden-rotunda',asset:'garden-rotunda',x:1515,y:289,w:230,foot:{x:1415,y:251,w:200,h:38}},
  {id:'garden-maple',asset:'garden-maple',x:1280,y:705,w:220,foot:{x:1230,y:671,w:100,h:34}},
  {id:'garden-m01-bench',asset:'garden-bench',x:1490,y:401,w:145,foot:{x:1435,y:360,w:125,h:48}},
- {id:'garden-bench-south',asset:'garden-bench',x:1480,y:710,w:154,foot:{x:1413,y:676,w:134,h:34}},
+ {id:'garden-bench-south',asset:'garden-bench',x:1480,y:710,w:154,foot:{x:1365,y:676,w:230,h:34}},
  ...[[1015,133,138],[1355,125,146],[1650,150,150],[1005,770,140],[1650,745,152]].map(([x,y,w],i)=>({id:'garden-tree-'+i,asset:'park-tree',x,y,w,foot:{x:x-22,y:y-25,w:44,h:25}})),
  ...[[1375,407],[1648,552],[965,620]].map(([x,y],i)=>({id:'garden-lamp-'+i,asset:'garden-lantern',x,y,w:33,foot:{x:x-9,y:y-14,w:18,h:14}})),
  ...[[990,397,85],[1365,555,92],[1570,600,92],[1390,218,87],[1610,326,80]].map(([x,y,w],i)=>({id:'garden-flower-'+i,asset:'park-flowers',x,y,w,foot:{x:x-w*.38,y:y-19,w:w*.76,h:19}}))
@@ -142,8 +154,8 @@ function foxPose(time,fix=1,reduced=false){
 const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1105,y:95,w:160,h:179},{x:1105,y:333,w:160,h:99},...parkObjects.map(o=>o.foot),...gardenObjects.map(o=>o.foot),
  // The storefronts are visual scenery, not traversable interiors.
  {x:1730,y:35,w:870,h:335},{x:2630,y:125,w:170,h:243},{x:2245,y:461,w:114,h:33},
- {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42}]};
-const anchors={P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
+ {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42},{x:307,y:558,w:43,h:22},{x:2048,y:392,w:86,h:30},{x:2468,y:497,w:54,h:27}]};
+const anchors={P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1350,y:175,tx:1355,ty:120},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
@@ -201,5 +213,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={P0,LEGACY_P0,READY22,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

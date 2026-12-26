@@ -3,12 +3,12 @@ const $=id=>document.getElementById(id), wa=worldAPI, store=new ProgressStore(),
 let assignment=null, pending=null, loading=true, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='';
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null)continue;if(k==='class')n.className=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(['checked','disabled','value','hidden','selected'].includes(k))n[k]=v;else n.setAttribute(k,String(v))}for(const c of children.flat(Infinity))if(c!=null&&c!==false)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n};
 const p=(t,c='')=>el('p',{class:c},t),div=(c,...x)=>el('div',{class:c},...x),btn=(t,fn,c='',disabled=false,attrs={})=>el('button',{type:'button',class:c,onclick:fn,disabled,...attrs},t);
-function mathText(text){const node=div('task-text'),re=/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;for(const part of String(text).split(re)){if(!part)continue;const display=part.startsWith('$$')||part.startsWith('\\[');if((part.startsWith('$')||part.startsWith('\\(')||part.startsWith('\\['))&&globalThis.katex){const cut=part.startsWith('$$')||part.startsWith('\\')?2:1,span=el('span',{class:display?'math-display':''});try{katex.render(part.slice(cut,-cut),span,{output:'mathml',displayMode:display,trust:false,throwOnError:true,strict:'ignore',maxExpand:200,maxSize:8});node.append(span)}catch{node.append(document.createTextNode(part))}}else node.append(document.createTextNode(part))}return node}
+function mathText(text){const node=div('task-text'),re=/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;for(const part of String(text).split(re)){if(!part)continue;const display=part.startsWith('$$')||part.startsWith('\\[');if((part.startsWith('$')||part.startsWith('\\(')||part.startsWith('\\['))&&globalThis.katex){const cut=part.startsWith('$$')||part.startsWith('\\')?2:1,span=el('span',{class:display?'math-display':''});try{katex.render(part.slice(cut,-cut),span,{output:'mathml',displayMode:display,trust:false,throwOnError:true,strict:'warn',maxExpand:200,maxSize:8});node.append(span)}catch{node.append(document.createTextNode(part))}}else node.append(document.createTextNode(part))}return node}
 function download(name,data){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function say(who,text){const n=$('speech');if(n.dataset.text===text&&n.dataset.who===who)return;n.dataset.text=text;n.dataset.who=who;n.replaceChildren(el('b',{},who),el('span',{},text))}
 function notice(text){$('status').textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{$('status').textContent=''},4000)}
 function part(){return assignment?.parts[assignment.partIndex]}function dFor(bug){return part()?.docs.find(d=>d.bugId===bug)}
-function sync(){if(assignment)wa.setDocs(part().docs);hud()}
+function sync(){if(assignment)wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud()}
 function setText(n,v){if(n.textContent!==v)n.textContent=v}
 function hud(){
  const pt=part();if(!pt)return;
@@ -17,7 +17,7 @@ function hud(){
   if(wa.mode==='world'&&district.id==='S')say('Баюн',wa.active('S07')?'Добро пожаловать на Спасскую! У меня монетки перестали помещаться в копилку.':'Добро пожаловать на Спасскую! Здесь пахнет свежим хлебом и кофе.');
   lastDistrict=district.id;
  }
- setText($('partLabel'),(assignment.isDemo?'ДЕМО · ':'')+'Часть '+(assignment.partIndex+1)+' из '+assignment.parts.length);
+ setText($('partLabel'),(assignment.isDemo?'ДЕМО · ':'')+'Часть '+(assignment.partIndex+1)+' из '+assignment.parts.length+(pt.closedEarly?' · закрыта досрочно':''));
  const n=pt.docs.filter(d=>d.fixed).length;setText($('progressText'),'Исправлено '+n+' из '+pt.docs.length);const progressWidth=(n/pt.docs.length*100)+'%';if($('progressBar').style.width!==progressWidth)$('progressBar').style.width=progressWidth;
  setText($('saveStatus'),pending?'Ответ принят, не сохранён':memory?'Режим без сохранения':store.locked?'Прогресс локальный · revision '+assignment.revision:'Только чтение · другая вкладка');
  const target=wa.target();setText($('interact'),target?(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]:'Подойти к объекту');$('interact').disabled=!target||busy||wa.mode!=='world';
@@ -32,30 +32,49 @@ function serialize(fn){const run=queue.then(fn);queue=run.catch(()=>{});return r
 // keyed by assignment and part, and removed only after a successful transaction.
 let clockLast=performance.now(),clockKey=null,timeBuckets=new Map(),tickSaving=false;
 function sampleClock(){
- const now=performance.now(),pt=part(),key=assignment&&pt&&!document.hidden&&((wa.mode==='world'&&wa.prop.state!=='autonomy')||(wa.mode==='task'&&currentTask))&&(store.locked||memory)?assignment.assignmentId+'|'+pt.partId:null;
+ const now=performance.now(),pt=part(),key=assignment&&pt&&!document.hidden&&((wa.mode==='world'&&wa.prop.state!=='autonomy')||(wa.mode==='task'&&currentTask))&&!pt.closedEarly&&(store.locked||memory)?assignment.assignmentId+'|'+pt.partId:null;
  if(key&&key===clockKey){const sec=Math.min(1,Math.max(0,(now-clockLast)/1000));const old=timeBuckets.get(key)||{assignmentId:assignment.assignmentId,partId:pt.partId,seconds:0};old.seconds+=sec;timeBuckets.set(key,old)}
  clockLast=now;clockKey=key;
 }
 function applyTime(next){const used=[];for(const [key,b] of timeBuckets){if(b.assignmentId!==next.assignmentId)continue;const pt=next.parts.find(p=>p.partId===b.partId);if(pt&&b.seconds>0){pt.activeSeconds+=b.seconds;used.push([key,b.seconds])}}return used}
 function consumeTime(used){for(const [key,seconds] of used){const b=timeBuckets.get(key);if(!b)continue;b.seconds=Math.max(0,b.seconds-seconds);if(b.seconds<.001)timeBuckets.delete(key)}}
-async function mutate(fn,op=null){const expectedId=assignment?.assignmentId;return serialize(async()=>{if(!assignment||assignment.assignmentId!==expectedId)throw Error('Назначение изменилось');let old=assignment,next=structuredClone(old);fn(next);const used=applyTime(next);next.revision=old.revision+1;assignment=await store.write(next,old.revision,false,op);consumeTime(used);wa.setDocs(part().docs);hud();return assignment})}
-async function flushClock(){sampleClock();if(!assignment||!Array.from(timeBuckets.values()).some(b=>b.assignmentId===assignment.assignmentId&&b.seconds>.001))return;await mutate(()=>{})}
-async function roleSnapshot(role){return assignment?.isDemo===role?assignment:await store.readRole(role)}
-async function updateRoleButtons(){const alt=$('resumeOther');if(assignment)$('resume').textContent=assignment.isDemo?'Продолжить демо':'Продолжить учебное назначение';try{const other=assignment&&await store.readRole(!assignment.isDemo);alt.hidden=!other;if(other){alt.textContent=other.isDemo?'Продолжить сохранённое демо':'Продолжить учебное назначение';alt.onclick=async()=>{try{let a=await store.readRole(!assignment.isDemo);if(a&&await verifyProgress(a)){await installAssignment(a);closePanel();launch()}}catch(e){notice(e.message);alert(e.message)}}}}catch{alt.hidden=true}}
-async function installAssignment(a){
+async function mutate(fn,op=null){const expectedId=assignment?.assignmentId;return serialize(async()=>{if(!assignment||assignment.assignmentId!==expectedId)throw Error('Назначение изменилось');let old=assignment,next={...structuredClone({...old,bank:undefined}),bank:old.bank};fn(next);const used=applyTime(next);next.revision=old.revision+1;assignment=await store.write(next,old.revision,false,op);consumeTime(used);wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud();return assignment})}
+async function flushClock(){sampleClock();if(!assignment||!store.locked&&!memory||!Array.from(timeBuckets.values()).some(b=>b.assignmentId===assignment.assignmentId&&b.seconds>.001))return;await mutate(()=>{})}
+const partLabels={'not-started':'Не начата','in-progress':'В процессе','completed':'Завершена','closed':'Закрыта досрочно'};
+function playable(a){return a.parts.every(pt=>pt.docs.every(d=>R.READY22.includes(d.bugId)))}
+async function updateRoleButtons(){
+ const alt=$('resumeOther');$('resume').hidden=!assignment;
+ if(assignment)$('resume').textContent=assignment.isDemo?'Продолжить демо':'Продолжить учебное назначение';
+ try{const other=assignment&&await store.readRole(!assignment.isDemo);alt.hidden=!other;if(other){alt.textContent=other.isDemo?'Продолжить сохранённое демо':'Продолжить учебное назначение';alt.onclick=()=>openAssignment(other.assignmentId).catch(e=>alert(e.message))}}catch{alt.hidden=true}
+}
+async function openAssignment(id,force=false){
+ if(pending||currentTask)throw Error('Сначала завершите ответ или сохраните резерв.');
+ await flushClock();const a=await serialize(()=>store.select(id,force));
+ if(!a||!await verifyProgress(a)||!playable(a))throw Error('Назначение не готово для этой версии.');
+ assignment=a;timeBuckets.clear();clockKey=null;await updateRoleButtons();closePanel();launch()
+}
+async function installAssignment(a,expected){
  if(pending)throw Error('Сначала завершите сохранение ответа.');
- if(!memory&&!store.locked)throw new StorageFault('WRITER','Другая вкладка: импорт недоступен.');
- await flushClock();
- assignment=await serialize(()=>store.write(a,assignment?.revision,true,null,assignment?.assignmentId??null));
- timeBuckets.clear();clockKey=null;await updateRoleButtons();
+ await flushClock();assignment=await serialize(()=>store.install(a,expected));timeBuckets.clear();clockKey=null;await updateRoleButtons();
 }
-async function start(bank,L,isDemo){
- const old=await roleSnapshot(isDemo);
- if(old&&!confirm(isDemo?'Начать новое демо вместо сохранённого демо? Учебный прогресс не изменится.':'Заменить текущее учебное назначение? Сначала можно выгрузить резервную копию.'))return;
- const a=R.createAssignment(bank,L,isDemo);a.bankHash=await R.hash(bank);
- await installAssignment(a);closePanel();launch();
+async function start(bank,L,isDemo,algorithm=R.READY_ALGORITHM,nickname=''){
+ const a=R.createAssignment(bank,L,isDemo,algorithm);a.bankHash=await R.hash(bank);a.nickname=nickname.trim().slice(0,80);
+ await installAssignment(a);closePanel();launch()
 }
-function launch(){currentTask=null;pending=null;lastDistrict='';clockKey=null;wa.poseAtStart(part().position,part().stool);lastSavedPos={...wa.player};lastStoolState=wa.prop.state;wa.setDocs(part().docs);$('titleScreen').hidden=true;wa.setMode('world');say('Медведь',dFor('P01')?.fixed?'Давай поищем, кому ещё нужна помощь.':'Давай к пруду. У утки что-то не так с отражением!');hud()}
+async function showCatalog(){
+ if(loading||currentTask)return;
+ const records=await store.list();
+ const cards=records.map(a=>{
+  const fixed=a.parts.flatMap(p=>p.docs).filter(d=>d.fixed).length,total=a.parts.reduce((n,p)=>n+p.docs.length,0);
+  return div('card',div('row',el('span',{class:'badge'},a.isDemo?'ДЕМО':'Учебное'),el('strong',{},a.nickname||a.title)),p(fixed+' из '+total+' · '+a.parts.length+' частей · '+(R.completed(a)?'Завершено':'Сохранено'),'muted small'),
+  div('row',btn('Продолжить',()=>openAssignment(a.assignmentId).catch(e=>alert(e.message)),'primary'),btn('Переименовать',async()=>{const name=prompt('Псевдоним или название (необязательно)',a.nickname||'');if(name!==null){try{await store.rename(a.assignmentId,name.trim().slice(0,80));if(assignment?.assignmentId===a.assignmentId)assignment.nickname=name.trim().slice(0,80);showCatalog()}catch(e){alert(e.message)}}}),btn('Отчёт',async()=>{const saved=await store.read(a.assignmentId);showImportedReport(reportObject(saved))}),btn('JSON отчёта',async()=>{const saved=await store.read(a.assignmentId);download('raccoon-report.json',reportObject(saved))}),btn('Резерв',async()=>{const saved=await store.read(a.assignmentId);download('raccoon-progress.json',backupObject(saved,a.assignmentId===assignment?.assignmentId?pending:null))}),btn('Удалить',async()=>{if(!confirm('Удалить только это назначение и его прогресс? Общие ресурсы остальных будут сохранены.'))return;if(pending){alert('Сначала сохраните принятый ответ.');return}try{await flushClock();await serialize(()=>store.remove(a.assignmentId));if(assignment?.assignmentId===a.assignmentId){assignment=null;wa.setDocs([]);toHome();$('resume').hidden=true;$('resumeOther').hidden=true}showCatalog()}catch(e){alert(e.message)}})),
+  el('details',{},el('summary',{},'Части назначения'),...a.parts.map((pt,i)=>p('Часть '+(i+1)+' · '+partLabels[R.statusOf(pt)]+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,'small')))
+  )
+ });
+ openPanel('Кабинет учителя · назначения','teacher',[p('Независимые учебные и демонстрационные записи в этом браузере.'),div('row',btn('Новое назначение',teacher,'primary'),btn('Тестовый банк на 22 ремонта',()=>download('raccoon-22-test-bank.json',testBank))),...cards,records.length?null:p('Пока нет сохранённых назначений.')])
+}
+$('catalog').onclick=()=>showCatalog().catch(e=>alert(e.message));
+function launch(){currentTask=null;pending=null;lastDistrict='';clockKey=null;wa.poseAtStart(part().position,part().stool);lastSavedPos={...wa.player};lastStoolState=wa.prop.state;wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);$('titleScreen').hidden=true;wa.setMode('world');say('Медведь',dFor('P01')?.fixed?'Давай поищем, кому ещё нужна помощь.':'Давай к пруду. У утки что-то не так с отражением!');hud()}
 function toHome(){if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
 const mk=(id,type,prompt,answers,options=[],hints=[])=>({id,type,prompt,answers,options,hints,images:[],topic:'Пробный банк',caseSensitive:false});
 const options=[{id:'A',text:'12'},{id:'B',text:'18'},{id:'C',text:'24'}];
@@ -73,7 +92,9 @@ const demoBank={schemaVersion:1,title:'Пробный банк P0',settings:{cou
  mk('demo-11','number','Вычисли $2^5$.',['32']),
  mk('demo-12','number','Вычисли $7,5-2,8$.',['4,7'])
 ]};
-$('demo').onclick=async()=>{if(loading)return;try{await start(demoBank,5,true)}catch(e){notice(e.message);alert(e.message)}};
+$('demo').onclick=async()=>{if(loading)return;try{await start(demoBank,5,true,'p0-fixture-2')}catch(e){notice(e.message);alert(e.message)}};
+const testBank={schemaVersion:1,title:'Проверка 22 ремонтов',settings:{count:22,shuffle:false,frequency:'normal'},tasks:Array.from({length:22},(_,i)=>mk('p1-'+(i+1),'number','Проверочный пример: $'+(i+1)+'+1$.',[String(i+2)]))};
+$('test22').onclick=()=>start(testBank,22,true,R.READY_ALGORITHM,'Проверка 22 сцен').catch(e=>alert(e.message));
 $('resume').onclick=()=>{if(assignment)launch()};$('home').onclick=toHome;
 function draftValue(){
  if(!currentTask)return '';const t=currentTask.task;if(t.type.endsWith('Choice'))return [...body.querySelectorAll('input:checked')].map(e=>e.value);return body.querySelector('#answer')?.value??'';
@@ -82,9 +103,9 @@ function saveDraftNow(){clearTimeout(draftTimer);if(!currentTask||!assignment||p
  if(JSON.stringify(v)===JSON.stringify(dFor(doc.bugId).draft))return;
  mutate(a=>{let d=a.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===doc.taskId);if(!d.fixed)d.draft=v}).catch(e=>notice(e.message));
 }
-function diagnostics(id){return div('diagnostic',R.descriptions[id],el('small',{},id==='P01'?'Сравни положение птицы и отражения.':id==='P07'?'Сравни остановку тела и ушей.':id==='S07'?'Квадратная монета не входит в круглое отверстие.':'Сравни видимое движение объекта с обычным.'))}
+function diagnostics(id){const node=div('diagnostic',R.descriptions[id],el('small',{},id==='P01'?'Сравни положение птицы и отражения.':id==='P07'?'Сравни остановку тела и ушей.':id==='S07'?'Квадратная монета не входит в круглое отверстие.':'Сравни видимое движение объекта с обычным.'));if(R.sceneNames[id])P1Scenes.preview(id,node);return node}
 function displayTask(id){
- const doc=dFor(id);if(!doc)return;if(doc.fixed){openPanel(R.names[id],'view',[el('span',{class:'badge'},'Исправлено'),p('Всё работает как надо.'),btn('Посмотреть в альбоме',showAlbum)]);return}
+ const doc=dFor(id);if(!doc)return;if(part().closedEarly&&!doc.fixed){notice('Часть досрочно закрыта учителем.');return}if(doc.fixed){openPanel(R.names[id],'view',[el('span',{class:'badge'},'Исправлено'),p('Всё работает как надо.'),btn('Посмотреть в альбоме',showAlbum)]);return}
  if(busy||pending){notice('Ожидается сохранение предыдущего ответа.');return}
  if(!store.locked&&!memory){notice('Другая вкладка уже редактирует эту сессию.');return}
  if(!wa.enterRepair(id))return;const t=assignment.bank.tasks.find(x=>x.id===doc.taskId);currentTask={doc,task:t,started:performance.now()};
@@ -115,7 +136,7 @@ async function flushPending(f){
   if(!attempt)throw new StorageFault('REVISION','Не удалось подтвердить запись операции.');
   return {status:attempt.result};
  });
- pending=null;busy=false;wa.setDocs(part().docs);hud();
+ pending=null;busy=false;wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud();
  if(res.status==='wrong'){if(currentTask&&f?.isConnected){f.textContent='Пока не получилось. Мир не изменился — попробуй ещё раз.';f.className='feedback wrong';$('submit')&&($('submit').disabled=false)}else{closePanel();notice('Неверная попытка сохранена. Можно продолжить.')}return}
  const animate=currentTask&&part().partId===op.partId;currentTask=null;if(panel.open)panel.close();modalType='';wa.exitRepair();if(animate)wa.transition(idFrom(op));say('Енот','Готово! '+R.names[idFrom(op)]+' — исправлено.');if(part().docs.every(d=>d.fixed))setTimeout(()=>{if(wa.mode==='world')notice('Часть завершена. Следующая часть — в меню объектов.')},2800);hud();
  }catch(e){busy=false;op.tries++;const code=storageCode(e);
@@ -137,30 +158,74 @@ function showObjects(){
  let docs=part().docs;
  const areas=R.districts.map(d=>{
   const count=docs.filter(o=>o.bugId!=='M01'&&!o.fixed&&R.districtForBug(o.bugId)?.id===d.id).length;
-  return div('card object-row',div('',el('strong',{},d.name),p(count?'Осталось исправить: '+count:'Свободная прогулка')),btn('Идти',()=>{closePanel();if(!wa.navigateDistrict(d.id))notice('Подойди к свободной дорожке и попробуй снова.')},'',['P','A','S'].includes(d.id)?false:true,{'aria-label':'Идти: '+d.name}));
+  return div('card object-row',div('',el('strong',{},d.name),p(count&&!part().closedEarly?'Осталось исправить: '+count:'Свободная прогулка')),btn('Идти',()=>{closePanel();if(!wa.navigateDistrict(d.id))notice('Подойди к свободной дорожке и попробуй снова.')},'',['P','A','S'].includes(d.id)?false:true,{'aria-label':'Идти: '+d.name}));
  });
- openPanel('Карта и объекты','menu',[p('Три района соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Неисправности'),...docs.map(d=>div('card object-row',div('',el('strong',{},R.names[d.bugId]),p((R.districtForBug(d.bugId)?.name||'Город')+' · '+(d.fixed?'исправлен':'нужна помощь'))),btn('Подойти',()=>{closePanel();if(!wa.navigate(d.bugId)&&confirm('Маршрут недоступен. Перейти к безопасному якорю?'))wa.snapFor(d.bugId)}),btn('Перейти',()=>{if(confirm('Перейти к безопасному якорю без ходьбы?')){closePanel();wa.snapFor(d.bugId);hud()}}))),el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))]);
+ openPanel('Карта и объекты','menu',[p('Три района соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Неисправности'),...docs.map(d=>div('card object-row',div('',el('strong',{},R.names[d.bugId]),p((R.districtForBug(d.bugId)?.name||'Город')+' · '+(d.fixed?'исправлен':part().closedEarly?'закрыт без ремонта':'нужна помощь'))),btn('Подойти',()=>{closePanel();if(!wa.navigate(d.bugId)&&confirm('Маршрут недоступен. Перейти к безопасному якорю?'))wa.snapFor(d.bugId)}),btn('Перейти',()=>{if(confirm('Перейти к безопасному якорю без ходьбы?')){closePanel();wa.snapFor(d.bugId);hud()}}))),el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))]);
 }
 $('objects').onclick=showObjects;
-function showAlbum(){if(!assignment)return;const nodes=assignment.parts.flatMap((pt,i)=>pt.docs.filter(d=>d.fixed).map(d=>div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])))));openPanel('Альбом ремонтов','album',nodes.length?nodes:[p('Пока пусто. Первый исправленный объект останется здесь.')])}
+function showAlbum(){if(!assignment)return;const nodes=assignment.parts.flatMap((pt,i)=>pt.docs.filter(d=>d.fixed).map(d=>div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])),R.sceneNames[d.bugId]?btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);P1Scenes.preview(d.bugId,preview,true)}):null)));openPanel('Альбом ремонтов','album',nodes.length?nodes:[p('Пока пусто. Первый исправленный объект останется здесь.')])}
 $('album').onclick=showAlbum;
-function reportObject(){return {kind:'report',schemaVersion:1,assignmentId:assignment.assignmentId,bankHash:assignment.bankHash,isDemo:assignment.isDemo,parts:assignment.parts.map(pt=>({partId:pt.partId,total:pt.docs.length,fixed:pt.docs.filter(d=>d.fixed).length,activeSeconds:pt.activeSeconds,results:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId,fixed:d.fixed,first:d.attempts[0]||null,attempts:d.attempts,hints:d.hints}))}))}}
-function exportBackup(){if(assignment)download('raccoon-progress.json',{kind:'progress',schemaVersion:1,assignmentId:assignment.assignmentId,bankHash:assignment.bankHash,revision:assignment.revision,assignment,pending:pending?structuredClone(pending):null})}
-function showSettings(){openPanel('Настройки','menu',[el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:wa.reduced,onchange:e=>wa.reduced=e.target.checked}),'Уменьшить движение'),p('Звуки в P0 не используются. Все сбои можно заметить без звука.'),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Отчёт учителю (JSON)',()=>download('raccoon-report.json',reportObject()),'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',{kind:'assignment',schemaVersion:1,assignmentId:assignment.assignmentId,bankHash:assignment.bankHash,bank:assignment.bank,L:assignment.L,algorithm:assignment.algorithm,isDemo:assignment.isDemo,parts:assignment.parts.map(pt=>({partId:pt.partId,mapping:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId}))}))}),'',!assignment),btn('Главное меню',()=>{closePanel();toHome()})])}
+function reportObject(a=assignment){return {kind:'report',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,isDemo:a.isDemo,nickname:a.nickname||'',summary:{parts:a.parts.length,completed:a.parts.filter(pt=>R.statusOf(pt)==='completed').length,closedEarly:a.parts.filter(pt=>pt.closedEarly).length,activeSeconds:a.parts.reduce((n,pt)=>n+pt.activeSeconds,0)},parts:a.parts.map(pt=>({partId:pt.partId,status:R.statusOf(pt),total:pt.docs.length,fixed:pt.docs.filter(d=>d.fixed).length,activeSeconds:pt.activeSeconds,results:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId,fixed:d.fixed,first:d.attempts[0]||null,attempts:d.attempts,hints:d.hints}))}))}}
+function backupObject(a,op=null){return {kind:'progress',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,revision:a.revision,assignment:a,pending:op?structuredClone(op):null}}
+function exportBackup(){if(assignment)download('raccoon-progress.json',backupObject(assignment,pending))}
+function packageObject(a){return {kind:'assignment',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,snapshotHash:a.snapshotKey,bank:a.bank,L:a.L,algorithm:a.algorithm,isDemo:a.isDemo,nickname:a.nickname||'',parts:a.parts.map(pt=>({partId:pt.partId,mapping:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId}))}))}}
+async function closePartEarly(){if(!assignment||assignment.isDemo||pending||R.statusOf(part())==='completed'||part().closedEarly)return;if(!confirm('Досрочно закрыть эту часть? Нерешённые задания не считаются исправленными, большой финал не запускается.'))return;await mutate(a=>{a.parts[a.partIndex].closedEarly=true});showSettings()}
+async function takeover(){if(!assignment||pending||currentTask)return;if(!confirm('Перехватить право записи этого назначения? Предыдущая вкладка потеряет право записи; её неподтверждённый ответ нужно предварительно экспортировать.'))return;await openAssignment(assignment.assignmentId,true)}
+function showSettings(){openPanel('Настройки','menu',[el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:wa.reduced,onchange:e=>wa.reduced=e.target.checked}),'Уменьшить движение'),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message))),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Отчёт учителю (JSON)',()=>download('raccoon-report.json',reportObject()),'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',packageObject(assignment)),'',!assignment),assignment&&!assignment.isDemo?btn('Учитель: досрочно закрыть часть',()=>closePartEarly().catch(e=>alert(e.message)),'',!store.locked||part().closedEarly||R.statusOf(part())==='completed'||!!pending):null,assignment&&!store.locked&&!memory?btn('Перехватить право записи',()=>takeover().catch(e=>alert(e.message))):null,btn('Главное меню',()=>{closePanel();toHome()})])}
 $('settings').onclick=showSettings;
-async function decodeImages(preview){for(const [i,t] of preview.bank.tasks.entries()){try{for(const im of t.images){const image=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Изображение повреждено'));i.src=im.dataUrl});if(image.naturalWidth*image.naturalHeight>12000000)throw Error('Изображение больше 12 млн пикселей.')}}catch(e){preview.rejected.push({id:t.id,index:'—',reason:e.message});t._reject=true}}preview.bank.tasks=preview.bank.tasks.filter(t=>!t._reject);preview.bank.settings.count=preview.bank.tasks.length;return preview}
-function teacher(){if(loading||currentTask||pending)return;const file=el('input',{type:'file',accept:'.json,.csv,.tsv',id:'bankFile'}),feedback=p('','feedback');file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;feedback.textContent='Проверяем файл…';try{if(f.size>64*1024*1024)throw Error('Файл больше 64 МиБ.');if(!/\.json$/i.test(f.name)&&f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');const txt=(await f.text()).replace(/^\uFEFF/,'');let b=/\.csv$/i.test(f.name)?csvBank(txt):/\.tsv$/i.test(f.name)?bankFromTable(txt,'\t'):JSON.parse(txt);if(b.kind==='progress'){await importBackup(b);return}if(b.kind==='assignment'){await importPackage(b);return}if(f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');previewData=await decodeImages(R.preview(b));showPreview(previewData)}catch(e){feedback.textContent='Импорт отменён: '+e.message}});openPanel('Банк учителя','teacher',[p('Совместим с банками игры «Овечка. Дедлайн был вчера»: JSON v1, CSV или TSV. Ручная проверка не поддерживается.'),el('label',{class:'field'},'Выбрать файл',file),feedback,btn('Скачать пример банка',()=>download('raccoon-demo-bank.json',demoBank)),el('a',{href:'../sheep-deadline/',target:'_blank',rel:'noopener'},'Подготовить задания в редакторе «Овечки»'),p('P0: временная раскладка шести реализованных багов, до 6 задач в отдельном мире. Все принятые задания распределяются без повторов.','warning')])}
+async function decodeImages(preview){
+ const seen=new Map();let totalPixels=0,totalRefs=0;
+ for(const t of preview.bank.tasks){try{
+  if(totalRefs+t.images.length>400)throw Error('Банк содержит больше 400 ссылок на изображения.');
+  const newImages=new Map();let pixels=0;
+  for(const im of t.images){if(seen.has(im.dataUrl)||newImages.has(im.dataUrl))continue;if(seen.size+newImages.size>=160)throw Error('Банк содержит больше 160 отдельных изображений.');
+   const image=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Изображение повреждено'));i.src=im.dataUrl});
+   const n=image.naturalWidth*image.naturalHeight;if(!n||n>12000000)throw Error('Изображение больше 12 млн пикселей.');
+   pixels+=n;if(totalPixels+pixels>60000000)throw Error('Банк превышает 60 млн декодируемых пикселей.');
+   newImages.set(im.dataUrl,n)
+  }
+  for(const [k,n] of newImages)seen.set(k,n);totalPixels+=pixels;totalRefs+=t.images.length;
+ }catch(e){preview.rejected.push({id:t.id,index:'—',reason:e.message});t._reject=true}}
+ preview.bank.tasks=preview.bank.tasks.filter(t=>!t._reject);preview.bank.settings.count=preview.bank.tasks.length;return preview
+}
+async function parseImport(f){
+ const ext=f.name.split('.').pop().toLowerCase(),parse=async()=>{const txt=(await f.text()).replace(/^\uFEFF/,'');const obj=ext==='csv'?csvBank(txt):ext==='tsv'?bankFromTable(txt,'\t'):JSON.parse(txt);return {obj,preview:['progress','assignment','report'].includes(obj.kind)?null:R.preview(obj)}};
+ if(f.size<512*1024||typeof Worker==='undefined')return parse();
+ try{
+  return await new Promise((resolve,reject)=>{let url=typeof IMPORT_WORKER_SOURCE==='string'?URL.createObjectURL(new Blob([IMPORT_WORKER_SOURCE],{type:'text/javascript'})):'import-worker.js',w;try{w=new Worker(url)}catch(e){if(url.startsWith('blob:'))URL.revokeObjectURL(url);reject(e);return}const close=()=>{clearTimeout(timer);w.terminate();if(url.startsWith('blob:'))URL.revokeObjectURL(url)};const timer=setTimeout(()=>{close();reject(Error('Проверка файла превысила лимит времени.'))},60000);w.onmessage=e=>{close();if(e.data.error)reject(new Error(e.data.error));else resolve(e.data)};w.onerror=()=>{close();reject(new Error('Worker недоступен.'))};w.postMessage({file:f,ext})})
+ }catch(e){if(e.message!=='Worker недоступен.')throw e;return parse()}
+}
+function teacher(){if(loading||currentTask||pending)return;const file=el('input',{type:'file',accept:'.json,.csv,.tsv',id:'bankFile'}),feedback=p('','feedback');file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;feedback.textContent='Проверяем файл…';try{if(f.size>64*1024*1024)throw Error('Файл больше 64 МиБ.');if(!/\.json$/i.test(f.name)&&f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');const {obj:b,preview}=await parseImport(f);if(b.kind==='progress'){await importBackup(b);return}if(b.kind==='assignment'){await importPackage(b);return}if(b.kind==='report'){showImportedReport(b);return}if(f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');previewData=await decodeImages(preview||R.preview(b));showPreview(previewData)}catch(e){feedback.textContent='Импорт отменён: '+e.message}});openPanel('Банк учителя','teacher',[p('JSON v1, CSV или TSV из редактора «Овечки», пакет назначения, резерв или отчёт.'),el('label',{class:'field'},'Выбрать файл',file),feedback,btn('Скачать пример банка',()=>download('raccoon-demo-bank.json',demoBank)),btn('Скачать банк для проверки 22 сцен',()=>download('raccoon-22-test-bank.json',testBank)),el('a',{href:'../sheep-deadline/',target:'_blank',rel:'noopener'},'Подготовить задания в редакторе «Овечки»'),p('P1: 22 доступных ремонта. Нормативная очередь на 36 рассчитывается полностью, но запуск возможен только по готовым районам.','warning'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message)))])}
 $('teacher').onclick=teacher;
-function showPreview(pr){const l=el('input',{type:'number',id:'partSize',min:1,max:6,value:6}),splitInfo=p(''),accept=el('input',{type:'checkbox',checked:!pr.rejected.length,id:'acceptPartial'}),go=btn('Запустить назначение',async()=>{try{if(pr.rejected.length&&!accept.checked)throw Error('Подтвердите частичный импорт.');await start(pr.bank,Number(l.value),false)}catch(e){notice(e.message);alert(e.message)}},'primary',!pr.bank.tasks.length);const update=()=>{try{let v=Number(l.value);if(!Number.isInteger(v)||v<1||v>6)throw Error('Размер от 1 до 6.');splitInfo.textContent='Части: '+R.split(pr.bank.tasks.length,v).join(' + ');go.disabled=!pr.bank.tasks.length}catch(e){splitInfo.textContent=e.message;go.disabled=true}};l.addEventListener('input',update);update();openPanel('Предпросмотр импорта','teacher',[p(pr.bank.title),div('row',el('span',{class:'badge'},'Принято '+pr.bank.tasks.length),el('span',{class:'warning'},'Отклонено '+pr.rejected.length)),...pr.rejected.map(r=>p(r.index+' · '+r.reason,'warning')),...pr.warnings.map(x=>p(x,'warning')),div('card',...pr.bank.tasks.slice(0,8).map(t=>p(t.id+' · '+TYPES[t.type]+' · '+t.prompt.slice(0,90))),pr.bank.tasks.length>8?p('… ещё '+(pr.bank.tasks.length-8)):null),el('label',{class:'field'},'Максимум задач в части P0',l),splitInfo,pr.rejected.length?el('label',{class:'answer-option'},accept,'Подтверждаю частичный импорт'):null,go,btn('Назад',teacher)])}
+function reportCSV(report){
+ const cell=v=>{if(typeof v==='number')return String(v);let x=String(v??'');if(/^\s*[=+\-@\t\r]/.test(x)||/^[\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'};
+ const rows=[['Назначение','Псевдоним','Роль','Часть','Статус','Задание','Баг','Исправлено','Активное время части (с)','Номер попытки','Ответ','Результат','Подсказки']];
+ report.parts.forEach((pt,i)=>pt.results.forEach(r=>{const prefix=[report.assignmentId,report.nickname||'',report.isDemo?'DEMO':'Учебное',i+1,partLabels[pt.status]||'Сохранено',r.taskId,r.bugId,r.fixed?'Да':'Нет',Math.round(pt.activeSeconds)];if(!r.attempts.length)rows.push([...prefix,'','','',r.hints.length]);else r.attempts.forEach((at,j)=>rows.push([...prefix,j+1,Array.isArray(at.value)?at.value.join('; '):at.value,at.result,r.hints.length]))}));
+ const blob=new Blob(['\uFEFF',rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'raccoon-report.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function showImportedReport(b){
+ const validID=x=>typeof x==='string'&&x.length>0&&x.length<=256,attempt=x=>x&&validID(x.attemptId)&&['correct','wrong'].includes(x.result)&&(typeof x.value==='string'||Array.isArray(x.value)&&x.value.every(v=>typeof v==='string'))&&Number.isFinite(x.time);
+ if(b.schemaVersion!==1||!validID(b.assignmentId)||!/^([a-f0-9]{64})$/.test(b.bankHash)||typeof b.isDemo!=='boolean'||!Array.isArray(b.parts)||!b.parts.length||b.parts.length>100||b.parts.some(pt=>!validID(pt.partId)||!Number.isInteger(pt.total)||!Number.isInteger(pt.fixed)||pt.total<1||pt.total>36||pt.fixed<0||pt.fixed>pt.total||!Number.isFinite(pt.activeSeconds)||pt.activeSeconds<0||pt.status!==undefined&&!Object.hasOwn(partLabels,pt.status)||!Array.isArray(pt.results)||pt.results.length!==pt.total||pt.results.filter(r=>r?.fixed===true).length!==pt.fixed||pt.results.some(r=>!r||!validID(r.taskId)||!R.ORDER.includes(r.bugId)||typeof r.fixed!=='boolean'||!Array.isArray(r.attempts)||r.attempts.some(a=>!attempt(a))||!Array.isArray(r.hints)||r.hints.some(i=>!Number.isInteger(i)||i<0)||r.fixed!==r.attempts.some(a=>a.result==='correct'))))throw Error('Некорректный отчёт.');
+ openPanel('Отчёт учителю','report',[p((b.isDemo?'ДЕМО · ':'Учебное · ')+(b.nickname||b.assignmentId)),p('Всего исправлено: '+b.parts.reduce((n,pt)=>n+pt.fixed,0)+' из '+b.parts.reduce((n,pt)=>n+pt.total,0)),div('row report-controls',btn('Скачать CSV',()=>reportCSV(b)),btn('Печать',()=>{body.querySelectorAll('details').forEach(d=>d.open=true);window.print()}),btn('Назад',teacher)),...b.parts.map((pt,i)=>div('card',el('strong',{},'Часть '+(i+1)+' · '+pt.fixed+'/'+pt.total),p(partLabels[pt.status]||'Сохранено'),p('Активное время: '+Math.round(pt.activeSeconds)+' с'),...pt.results.map(r=>el('details',{},el('summary',{},r.taskId+' · '+(r.fixed?'Исправлено':'Не исправлено')+' · попыток: '+r.attempts.length),p('Первая попытка: '+(r.attempts[0]?.result==='correct'?'верно':r.attempts.length?'неверно':'нет')),p('Подсказок: '+r.hints.length),...r.attempts.map((a,j)=>p((j+1)+'. '+(Array.isArray(a.value)?a.value.join('; '):a.value)+' · '+(a.result==='correct'?'верно':'неверно'),'small'))))))])
+}
+function showPreview(pr){
+ const l=el('input',{type:'number',id:'partSize',min:1,max:36,value:12}),nickname=el('input',{id:'nickname',maxlength:80,placeholder:'Необязательно'}),splitInfo=p(''),normInfo=div('card'),accept=el('input',{type:'checkbox',checked:!pr.rejected.length,id:'acceptPartial'}),permission=()=>{if(pr.rejected.length&&!accept.checked)throw Error('Подтвердите частичный импорт.')};
+ const go=btn('Запустить назначение',async()=>{try{permission();await start(pr.bank,Number(l.value),false,R.READY_ALGORITHM,nickname.value)}catch(e){alert(e.message)}},'primary',!pr.bank.tasks.length);
+ const exportNorm=btn('Экспорт нормативного пакета (36 целей)',async()=>{try{permission();const a=R.createAssignment(pr.bank,Number(l.value),false,R.NORMATIVE_ALGORITHM);a.bankHash=await R.hash(pr.bank);a.nickname=nickname.value.trim().slice(0,80);a.snapshotKey=(await packSnapshot(a.bank)).key;download('raccoon-normative-assignment.json',packageObject(a))}catch(e){alert(e.message)}});
+ const update=()=>{try{let v=Number(l.value);if(!Number.isInteger(v)||v<1||v>36)throw Error('Размер от 1 до 36.');let sizes=R.split(pr.bank.tasks.length,v),max=Math.max(0,...sizes);splitInfo.textContent='Части: '+(sizes.join(' + ')||'нет')+(max>15?' · Рекомендуется не более 15 задач в части.':'');go.disabled=!sizes.length||max>22;exportNorm.disabled=!sizes.length;normInfo.replaceChildren(el('strong',{},'Нормативная раскладка'),...sizes.map((n,i)=>p('Часть '+(i+1)+': '+R.normative(n).join(' · '),'small')),p(max>22?'Запуск недоступен: часть больше 22 готовых целей. Уменьшите L.':'Рабочий тестовый порядок исключает районы T и D: '+(max?R.mappingFor(max,R.READY_ALGORITHM).join(' · '):''),'warning'))}catch(e){splitInfo.textContent=e.message;go.disabled=true;exportNorm.disabled=true;normInfo.replaceChildren()}};
+ l.addEventListener('input',update);update();openPanel('Предпросмотр импорта','teacher',[p(pr.bank.title),div('row',el('span',{class:'badge'},'Принято '+pr.bank.tasks.length),el('span',{class:'warning'},'Отклонено '+pr.rejected.length)),...pr.rejected.map(r=>p(r.index+' · '+r.reason,'warning')),...pr.warnings.map(x=>p(x,'warning')),el('details',{},el('summary',{},'Все принятые задания'),...pr.bank.tasks.map(t=>p(t.id+' · '+TYPES[t.type]+' · '+t.prompt.slice(0,200),'small'))),el('label',{class:'field'},'Псевдоним / название',nickname),el('label',{class:'field'},'Максимум задач в части (1–36)',l),splitInfo,normInfo,pr.rejected.length?el('label',{class:'answer-option'},accept,'Подтверждаю частичный импорт'):null,go,exportNorm,btn('Назад',teacher)])
+}
 async function replaceAssignment(a,recovered=null){
  if(!await verifyProgress(a))throw Error('Некорректный снимок прогресса');
  const imageCheck=await decodeImages(R.preview(a.bank));if(imageCheck.rejected.length)throw Error('Снимок содержит недопустимое изображение');
- const old=await roleSnapshot(a.isDemo);
- if(old?.assignmentId===a.assignmentId&&old.revision>a.revision)throw Error('В браузере уже есть более новая revision.');
- if(old&&!confirm('Заменить сохранённое '+(a.isDemo?'демо':'учебное назначение')+'?'))return false;
- await installAssignment(a);closePanel();launch();if(recovered){pending=recovered;offerRecovered();hud()}return true;
+ if(!playable(a))throw Error('В пакете есть цели ещё не построенных районов. Сохраните пакет до завершения P1.');
+ const old=await store.read(a.assignmentId);
+ if(old&&(old.bankHash!==a.bankHash||old.algorithm!==a.algorithm||old.L!==a.L||JSON.stringify(old.parts.map(pt=>pt.partId))!==JSON.stringify(a.parts.map(pt=>pt.partId))))throw Error('ID уже связан с другим неизменяемым назначением.');
+ if(old&&old.revision>a.revision)throw Error('В браузере уже есть более новая revision.');
+ if(old&&!confirm('Восстановить резерв поверх этого же назначения? Другие назначения не изменятся.'))return false;
+ await installAssignment(a,old?.revision);closePanel();launch();if(recovered){pending=recovered;offerRecovered();hud()}return true;
 }
-async function verifyProgress(a){try{return R.verifySnapshot(a)&&typeof a.bankHash==='string'&&await R.hash(a.bank)===a.bankHash}catch{return false}}
+async function verifyProgress(a){try{return R.verifySnapshot(a)&&typeof a.bankHash==='string'&&await R.hash(a.bank)===a.bankHash&&(!a.snapshotKey||(await packSnapshot(a.bank)).key===a.snapshotKey)}catch{return false}}
 async function importBackup(b){
  if(b.schemaVersion!==1||b.assignmentId!==b.assignment?.assignmentId||b.bankHash!==b.assignment?.bankHash||b.revision!==b.assignment?.revision||!await verifyProgress(b.assignment))throw Error('Неверная резервная копия');
  const recovered=b.pending==null?null:R.verifyPending(b.assignment,b.pending);
@@ -176,7 +241,11 @@ async function importPackage(b,role){
  if(b.parts?.length!==a.parts.length)throw Error('Неверная раскладка');
  a.assignmentId=b.assignmentId;a.bankHash=b.bankHash;
  a.parts.forEach((pt,i)=>{const src=b.parts[i];if(src.mapping.length!==pt.docs.length)throw Error('Неверное назначение');pt.partId=src.partId;pt.docs.forEach((d,j)=>{if(src.mapping[j].taskId!==d.taskId||src.mapping[j].bugId!==d.bugId)throw Error('Раскладка не совпадает')})});
- await replaceAssignment(a);
+ if(!playable(a))throw Error('Нормативное назначение содержит ещё недоступные цели.');
+ const existing=await store.read(a.assignmentId);
+ if(existing){if(!confirm('Назначение с этим ID уже существует. Создать независимую копию без прогресса?'))return;a.assignmentId=crypto.randomUUID();for(const pt of a.parts)pt.partId=crypto.randomUUID()}
+ if(b.snapshotHash!==undefined&&(await packSnapshot(a.bank)).key!==b.snapshotHash)throw Error('Не совпадает хэш снимка.');
+ a.nickname=typeof b.nickname==='string'?b.nickname.slice(0,80):'';await replaceAssignment(a);
 }
 setInterval(sampleClock,200);
 setInterval(async()=>{

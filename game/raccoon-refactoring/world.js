@@ -135,7 +135,7 @@ function streetBackdrop(){
  rounded(g,2630,125,170,243,28,'#a4b18b','#8e9b77');rounded(g,2640,137,150,221,24,'#96ac83');
  tree(g,2690,280,1.05);tree(g,2760,320,.82,true);
  const shopSign=(x,y,label,w)=>{rounded(g,x-w/2,y-13,w,26,4,'#e8d8ae','#805e46');g.fillStyle='#503e30';g.font='600 15px Georgia';g.textAlign='center';g.fillText(label,x,y+5)};
- shopSign(1870,233,'Лавка',92);shopSign(2165,233,'Пекарня',105);shopSign(2460,233,'Кафе',85);
+ // S01 plaques are drawn as separate moving props by the P1 registry.
  function lantern(x,y){
   shadow(g,x,y,16,5,.18);line(g,[[x,y],[x,y-87]],'#5a4739',5);line(g,[[x,y-87],[x+15,y-97]],'#5a4739',3);
   rounded(g,x+5,y-120,22,32,4,'#e8c77d','#78583c');line(g,[[x+3,y-121],[x+16,y-131],[x+29,y-121]],'#6c503d',4);
@@ -356,10 +356,10 @@ function draw(){
  const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
- if(visible(490,235,290))drawPond(g);
- const p=autoPose(),list=[],pv=visuallyPlaceProp(p);
+ if(visible(490,235,290))drawPond(g);if(typeof P1Scenes!=='undefined')P1Scenes.ground(g,visible);
+ const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);
  // Separate props are sorted by ground contact, not by painted top edge.
- for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>parkSprite(g,o)});
+ for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});
  if(visible(1280,705,240))list.push({y:706,id:'garden-leaves',draw:()=>drawLeaves(g)});
  if(visible(1185,305,220)){const pose=R.foxPose(clock,fraction('A07'),reduced);list.push({y:pose.y,id:'fox',draw:()=>fox(g,pose)},{y:R.gardenBridge.frontY,id:'garden-bridge-front',draw:()=>bridgeFront(g)})}

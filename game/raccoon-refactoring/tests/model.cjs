@@ -80,3 +80,14 @@ test('autonomous path rejected near flowerbed; clear path accepted, blocked cont
  assert(R.stoolTrajectorySafe({x:384,y:476},{x:330,y:470},1));
  assert(R.dist({x:705,y:404},R.anchors.P07)<87);assert(!R.segment({x:705,y:404},R.anchors.P07));
 });
+test('P1 catalogue mapping all L and B boundaries: ready 22 versus normative 36',()=>{
+ for(const b of [1,5,36,37,47,100])for(let L=1;L<=36;L++){
+  const src=bank(Array.from({length:b},(_,i)=>task('p'+i))), a=R.createAssignment(src,L,false,R.NORMATIVE_ALGORITHM);
+  assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,L));assert.deepEqual(a.parts.flatMap(pt=>pt.docs.map(d=>d.taskId)),src.tasks.map(t=>t.id));
+  for(const pt of a.parts)assert.deepEqual(pt.docs.map(d=>d.bugId),R.normative(pt.docs.length));
+  if(a.parts.every(pt=>pt.docs.length<=22)){const v=R.createAssignment(src,L,false,R.READY_ALGORITHM);for(const pt of v.parts)assert.deepEqual(pt.docs.map(d=>d.bugId),R.READY22.slice(0,pt.docs.length))}
+  else assert.throws(()=>R.createAssignment(src,L,false,R.READY_ALGORITHM));
+ }
+ assert.equal(R.READY22.length,22);assert.equal(new Set(R.READY22).size,22);assert(R.READY22.every(x=>R.anchors[x]));assert.deepEqual(R.split(100,12),[12,11,11,11,11,11,11,11,11]);
+});
+test('early closure is not completion and prevents attempts',()=>{let a=R.createAssignment(bank([task()]),12,false,R.READY_ALGORITHM),pt=a.parts[0];assert.equal(R.statusOf(pt),'not-started');pt.closedEarly=true;assert.equal(R.statusOf(pt),'closed');assert.equal(R.applyAttempt(a,pt.partId,'a','2','p1').status,'closed');assert(!R.completed(a));assert(R.verifySnapshot(a))});
