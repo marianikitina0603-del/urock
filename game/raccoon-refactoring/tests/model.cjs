@@ -55,3 +55,28 @@ test('garden bridge lane stays walkable in every animation phase; water and root
  const old={x:1230,y:475};assert(R.free(R.safePosition(old).x,R.safePosition(old).y));
  for(const id of ['A01','A07','M01'])assert(R.free(R.anchors[id].x,R.anchors[id].y));
 });
+test('snapshot rejects invalid L, duplicate part/task/operation, unknown kind and damaged recipe; legacy attempt accepted',async()=>{
+ const b=bank(Array.from({length:6},(_,i)=>task('v'+i)));let a=R.createAssignment(b,3,true);a.bankHash=await R.hash(b);
+ const p=a.parts[0];a=R.applyAttempt(a,p.partId,p.docs[0].taskId,'2','op-1').next;assert(R.verifySnapshot(a));assert.notEqual(a.parts[0].docs[0].attempts[0].attemptId,'op-1');
+ const cases=[x=>x.L=0,x=>x.parts[1].partId=x.parts[0].partId,x=>x.parts[1].docs[0].taskId=x.parts[0].docs[0].taskId,x=>x.operations.push('op-1'),x=>x.operations.push('orphan'),x=>x.parts[0].docs[0].recipe.variant='other',x=>x.parts[0].activeSeconds=-1,x=>x.parts[0].docs[0].hints=[999],x=>x.isDemo='true',x=>x.parts[0].docs[0].recipe.bankHash='different',x=>x.partIndex=1.5];
+ for(const corrupt of cases){const x=structuredClone(a);corrupt(x);assert(!R.verifySnapshot(x),corrupt.toString())}
+ const old=structuredClone(a),u=old.parts[0].docs[0].attempts[0];u.attemptId=u.operationId;delete u.operationId;assert(R.verifySnapshot(old));
+ assert.throws(()=>R.preview({...b,kind:'report'}));
+ const op={partId:p.partId,taskId:p.docs[0].taskId,bugId:p.docs[0].bugId,value:'2',operationId:'op-1'};
+ assert(R.verifyPending(a,op));assert(!R.verifyPending(a,{...op,value:'1'}));assert(!R.verifyPending(a,{...op,assignmentId:'other'}));assert(!R.verifyPending(a,{...op,operationId:'op-2'}));
+});
+test('bank edges: zero, 100 / 101 tasks, size, CSV and TSV legacy contract',()=>{
+ assert.equal(check(task('zero','number',['0']),'0'),'correct');
+ const b=bank(Array.from({length:100},(_,i)=>task('t'+i)));assert.equal(R.preview(b).bank.tasks.length,100);
+ assert.throws(()=>R.preview(bank([...b.tasks,task('extra')])));
+ assert.throws(()=>R.preview({...b,title:'x'.repeat(20*1024*1024)}));
+ assert.equal(csvBank('условие;ответ;тип\n"Сколько?";0;number').tasks[0].answers[0],'0');
+ assert.equal(bankFromTable('условие\tответ\tтип\nСколько?\t0\tnumber','\t').tasks[0].answers[0],'0');
+ assert.throws(()=>csvBank('"незакрытые кавычки'));
+});
+test('autonomous path rejected near flowerbed; clear path accepted, blocked context distance is not reachability',()=>{
+ const p={x:320,y:620},s=R.newStool();for(let i=0;i<32*60;i++)R.stoolTick(s,1/60,p,false,false);
+ assert.notEqual(s.state,'autonomy');assert.equal(s.lastStart,-180);
+ assert(R.stoolTrajectorySafe({x:384,y:476},{x:330,y:470},1));
+ assert(R.dist({x:705,y:404},R.anchors.P07)<87);assert(!R.segment({x:705,y:404},R.anchors.P07));
+});

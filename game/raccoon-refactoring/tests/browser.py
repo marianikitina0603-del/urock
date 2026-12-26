@@ -53,6 +53,10 @@ with sync_playwright() as p:
  wait(page,"worldAPI.prop.state==='autonomy'",timeout=24000)
  wait(page,"worldAPI.prop.phase==='Толкание'",timeout=5000)
  assert page.evaluate('worldAPI.prop.origin!==null')
+ # Settled time bucket must stop changing during the autonomous sequence.
+ page.wait_for_timeout(1200);autotime=page.evaluate('part().activeSeconds')
+ page.wait_for_timeout(1500);assert page.evaluate('part().activeSeconds')==autotime
+ out['autonomy_time_excluded']=True
  page.keyboard.down('d');page.wait_for_timeout(200);page.keyboard.up('d')
  assert page.evaluate("worldAPI.prop.state==='carried' && worldAPI.prop.origin===null")
  page.wait_for_timeout(500)

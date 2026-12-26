@@ -10,7 +10,7 @@ const id=()=>crypto.randomUUID();
 function canonical(value){if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}'}
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(value))))).map(b=>b.toString(16).padStart(2,'0')).join('')}
 function preview(b){
- if(!b||b.schemaVersion!==1||typeof b.title!=='string'||!Array.isArray(b.tasks)||b.tasks.length>100)throw Error('Нужен банк UROCK schemaVersion 1, не более 100 заданий.');
+ if(!b||(b.kind!==undefined&&b.kind!=='bank')||b.schemaVersion!==1||typeof b.title!=='string'||!Array.isArray(b.tasks)||b.tasks.length>100)throw Error('Нужен банк UROCK schemaVersion 1, не более 100 заданий.');
  if(new TextEncoder().encode(JSON.stringify(b)).length>20*1024*1024)throw Error('Банк больше 20 МиБ.');
  const ids=new Map();for(const t of b.tasks)if(t?.id)ids.set(t.id,(ids.get(t.id)||0)+1);
  const accepted=[],rejected=[],warnings=[],seen=new Set();
@@ -46,9 +46,44 @@ function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
  if(!d||!t||d.fixed)return {status:'closed',next:a};
  let result=check(t,value);if(result==='format'||result==='manual')return {status:'format',next:a};
  const n=structuredClone(a),doc=n.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===taskId);
- doc.attempts.push({attemptId:operationId,time:now,value:structuredClone(value),result});doc.draft=structuredClone(value);
+ doc.attempts.push({attemptId:id(),operationId,time:now,value:structuredClone(value),result});doc.draft=structuredClone(value);
  if(result==='correct'){doc.fixed=true;doc.recipe={assignmentId:a.assignmentId,partId,bugId:d.bugId,anchorId:d.bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:'p0'};}
  n.operations.push(operationId);n.revision++;return {status:result,next:n};
+}
+const validId=v=>typeof v==='string'&&v.length>0&&v.length<=256;
+const nonnegative=v=>Number.isFinite(v)&&v>=0;
+const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=world.w&&p.y>=0&&p.y<=world.h;
+function validDraft(t,v){return typeof v==='string'&&v.length<=24000||t.type.endsWith('Choice')&&Array.isArray(v)&&new Set(v).size===v.length&&v.every(x=>t.options.some(o=>o.id===x))}
+function verifySnapshot(a){
+ try{
+  if(!a||a.kind!=='assignment'||a.schemaVersion!==1||!algorithms.includes(a.algorithm)||!validId(a.assignmentId)||typeof a.isDemo!=='boolean'||!Number.isSafeInteger(a.revision)||a.revision<0||!nonnegative(a.created)||!Array.isArray(a.operations)||!Array.isArray(a.parts)||!Number.isInteger(a.partIndex)||!a.parts[a.partIndex]||a.finalShown!==false||a.homeOffset!==0)return false;
+  const pr=preview(a.bank);if(pr.rejected.length||!pr.bank.tasks.length||pr.bank.tasks.length!==a.bank.tasks.length)return false;
+  const expected=createAssignment(a.bank,a.L,a.isDemo,a.algorithm);
+  if(a.parts.length!==expected.parts.length||new Set(a.parts.map(p=>p.partId)).size!==a.parts.length||a.operations.some(x=>!validId(x))||new Set(a.operations).size!==a.operations.length)return false;
+  const attempts=new Set(),ops=new Set();
+  for(let i=0;i<a.parts.length;i++){
+   const pt=a.parts[i],ep=expected.parts[i];
+   if(!validId(pt.partId)||!validPoint(pt.position)||!nonnegative(pt.activeSeconds)||!pt.stool||!['ground','carried'].includes(pt.stool.state)||(pt.stool.state==='ground'&&!validPoint(pt.stool))||!Array.isArray(pt.docs)||pt.docs.length!==ep.docs.length)return false;
+   for(let j=0;j<pt.docs.length;j++){
+    const d=pt.docs[j],ed=ep.docs[j],t=a.bank.tasks.find(t=>t.id===d.taskId);
+    if(d.taskId!==ed.taskId||d.bugId!==ed.bugId||!t||!Array.isArray(d.attempts)||!Array.isArray(d.hints)||new Set(d.hints).size!==d.hints.length||d.hints.some(h=>!Number.isInteger(h)||h<0||h>=t.hints.length)||!validDraft(t,d.draft))return false;
+    let fixed=false;
+    for(const u of d.attempts){const op=u.operationId??u.attemptId;if(fixed||!validId(u.attemptId)||!validId(op)||(u.operationId!==undefined&&u.attemptId===u.operationId)||attempts.has(u.attemptId)||ops.has(op)||!nonnegative(u.time)||!validDraft(t,u.value)||!['correct','wrong'].includes(u.result)||check(t,u.value)!==u.result)return false;attempts.add(u.attemptId);ops.add(op);fixed=u.result==='correct'}
+    if(d.fixed!==fixed||!!d.recipe!==fixed)return false;
+    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||r.controllerVersion!==1||r.variant!=='p0')return false}
+   }
+  }
+  return ops.size===a.operations.length&&a.operations.every(o=>ops.has(o));
+ }catch{return false}
+}
+function verifyPending(a,raw){
+ if(!raw||!validId(raw.operationId)||!validId(raw.partId)||!validId(raw.taskId)||raw.assignmentId!==undefined&&raw.assignmentId!==a.assignmentId||raw.bankHash!==undefined&&raw.bankHash!==a.bankHash)return null;
+ const pt=a.parts.find(p=>p.partId===raw.partId),d=pt?.docs.find(d=>d.taskId===raw.taskId),t=a.bank.tasks.find(t=>t.id===raw.taskId);
+ if(!d||!t||d.bugId!==raw.bugId||!validDraft(t,raw.value)||!['correct','wrong'].includes(check(t,raw.value)))return null;
+ const applied=a.operations.includes(raw.operationId);
+ if(applied&&!d.attempts.some(u=>(u.operationId??u.attemptId)===raw.operationId&&canonical(u.value)===canonical(raw.value)))return null;
+ if(!applied&&d.fixed)return null;
+ return {assignmentId:a.assignmentId,bankHash:a.bankHash,partId:pt.partId,taskId:d.taskId,bugId:d.bugId,value:structuredClone(raw.value),operationId:raw.operationId,tries:0};
 }
 function completed(a){return a.parts.every(p=>p.docs.every(d=>d.fixed))}
 const districts=[
@@ -133,15 +168,38 @@ function pondLayers(p01,p03){return {duckDelay:p01?1:0,textureSwapped:!!p03,duck
 const phases=[['Осмотр',1.5],['Толкание',4],['Оценка',5.3],['Линейка',6.8],['Поворот',8.4],['Возврат',11],['Кивок',12.3]];
 function newStool(){return {state:'carried',x:0,y:0,idle:0,clock:0,lastStart:-180,elapsed:0,phase:'',origin:null,safe:null,side:1}}
 function cancelAutonomy(s,next='carried'){if(s.state==='autonomy'){s.x=s.origin.x;s.y=s.origin.y;}s.state=next;s.idle=0;s.elapsed=0;s.phase='';s.origin=null;return s}
+const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
+function stoolPosition(origin,side,t){return {x:origin.x+side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6)),y:origin.y}}
+function stoolPose(origin,safe,s,t){
+ const prop=stoolPosition(origin,s,t),dx=prop.x;let x=safe.x,y=safe.y,dir=s,moving=false,push=false;
+ if(t<1.5){let k=ease(t/1.5);x=safe.x+(origin.x-s*58-safe.x)*k;y=safe.y+(origin.y-safe.y)*k;moving=t>.5}
+ else if(t<4){x=dx-s*58;y=prop.y;push=true}
+ else if(t<6.8){let k=ease((t-4)/.45);x=dx-s*(58+5*k);y=prop.y+10*k}
+ else if(t<8.4){let k=ease((t-6.8)/1.6);x=dx-s*63+121*s*k;y=prop.y+10*(1-k)+Math.sin(k*Math.PI)*58;dir=k<.5?s:-s;moving=true}
+ else if(t<11){x=dx+s*58;y=prop.y;dir=-s;push=true}
+ else {let k=ease((t-11)/1.3);x=origin.x+s*58+(safe.x-origin.x-s*58)*k;y=prop.y+(safe.y-prop.y)*k;dir=-s;moving=true}
+ return {x,y,dir,moving,dist:t*100,push};
+}
+function stoolTrajectorySafe(origin,safe,side){
+ let last=safe,lastProp=origin;
+ for(let i=0;i<=Math.ceil(12.3/.04);i++){
+  const t=Math.min(12.3,i*.04),p=stoolPose(origin,safe,side,t),prop=stoolPosition(origin,side,t);
+  if(!segment(last,p,20)||!segment(lastProp,prop,30))return false;
+  // The drawn pushing sprite's stance is slightly behind its logical pivot.
+  if(p.push&&!free(prop.x-p.dir*71,prop.y-1.5,20))return false;
+  last=p;lastProp=prop;
+ }
+ return true;
+}
 function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(paused){if(s.state==='autonomy')cancelAutonomy(s);return s}
  s.clock+=dt;if(moving){if(s.state!=='repair')cancelAutonomy(s);return s}
  if(s.state==='repair')return s;
  s.idle+=dt;
  if(s.state==='carried'&&s.idle>=2){for(const side of [1,-1]){const x=player.x+side*54,y=player.y+6;if(free(x,y,30)&&segment(player,{x,y},12)){Object.assign(s,{state:'ground',x,y,side});break}}}
- if(s.state==='ground'&&s.idle>=20&&s.clock-s.lastStart>=180&&!reduced){const side=s.side;if(free(s.x+side*70,s.y,32)&&free(s.x-side*55,s.y+52,18)&&segment({x:s.x,y:s.y},{x:s.x+side*70,y:s.y},30)){Object.assign(s,{state:'autonomy',lastStart:s.clock,origin:{x:s.x,y:s.y},safe:{...player},elapsed:0,phase:phases[0][0]})}}
- if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};s.x=s.origin.x+s.side*70*(ease((t-1.5)/2.5)-ease((t-8.4)/2.6));if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
+ if(s.state==='ground'&&s.idle>=20&&s.clock-s.lastStart>=180&&!reduced&&s.clock>=(s.retryAt||0)){const side=s.side;s.retryAt=s.clock+2;if(stoolTrajectorySafe({x:s.x,y:s.y},player,side)){Object.assign(s,{state:'autonomy',lastStart:s.clock,origin:{x:s.x,y:s.y},safe:{...player},elapsed:0,phase:phases[0][0]})}}
+ if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick};
+g.Refactor={P0,LEGACY_P0,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

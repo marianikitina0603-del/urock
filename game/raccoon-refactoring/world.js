@@ -238,14 +238,14 @@ function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){repair={id,start:clock};}
 function fraction(id,duration=2.6){return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
 function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){keys.clear();touch={x:0,y:0};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
-function nearest(){return Object.keys(R.anchors).map(id=>({id,a:R.anchors[id],d:R.dist(player,R.anchors[id]),active:active(id),fixed:docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)).sort((a,b)=>Number(b.active)-Number(a.active)||a.d-b.d||a.id.localeCompare(b.id))}
+function nearest(){return Object.keys(R.anchors).map(id=>({id,a:R.anchors[id],d:R.dist(player,R.anchors[id]),active:active(id),fixed:docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a)).sort((a,b)=>Number(b.active)-Number(a.active)||a.d-b.d||a.id.localeCompare(b.id))}
 function target(){const list=nearest();return list[selected%Math.max(1,list.length)]}
 function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402}R.cancelAutonomy(prop);return true}
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
 function navigate(id){return navigatePoint(R.anchors[id])}
 function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
 function poseAtStart(p,savedStool){repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
-function enterRepair(id){const a=R.anchors[id];if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
+function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
 function update(dt){
@@ -337,15 +337,7 @@ function fox(g,pose){
 }
 function autoPose(){
  if(prop.state!=='autonomy')return {...player};
- const t=prop.elapsed,s=prop.side,dx=prop.x,origin=prop.origin,safe=prop.safe;let x=safe.x,y=safe.y,dir=s,moving=false,push=false;
- const ease=v=>{v=R.clamp(v,0,1);return v*v*(3-2*v)};
- if(t<1.5){let k=ease(t/1.5);x=safe.x+(origin.x-s*60-safe.x)*k;y=safe.y+(origin.y-safe.y)*k;moving=t>.5}
- else if(t<4){x=dx-s*58;y=prop.y;push=true}
- else if(t<6.8){x=dx-s*63;y=prop.y+10;dir=s}
- else if(t<8.4){let k=ease((t-6.8)/1.6);x=dx-s*63+126*s*k;y=prop.y+Math.sin(k*Math.PI)*58;dir=k<.5?s:-s;moving=true}
- else if(t<11){x=dx+s*58;y=prop.y;dir=-s;push=true}
- else {let k=ease((t-11)/1.3);x=origin.x+s*58+(safe.x-origin.x-s*58)*k;y=prop.y+(safe.y-prop.y)*k;dir=-s;moving=true}
- return {x,y,dir,moving,dist:t*100,push};
+ return R.stoolPose(prop.origin,prop.safe,prop.side,prop.elapsed);
 }
 let vw=1000,vh=600,scale=1,renderDpr=1,propVisual=null;
 function visuallyPlaceProp(p){
