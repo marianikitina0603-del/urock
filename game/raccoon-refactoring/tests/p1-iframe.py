@@ -43,5 +43,8 @@ with sync_playwright() as pw:
  wait(f,"typeof loading!=='undefined'&&(!loading||document.querySelector('#launchStatus').classList.contains('startup-error'))")
  # Opaque origins are not promised persistence. They must not silently write
  # or display a misleading durable-storage state if security policy denies it.
- print('OPAQUE',f.evaluate("({loading,memory,locked:store.locked,message:document.querySelector('#launchStatus').textContent,save:document.querySelector('#saveStatus').textContent})"),flush=True)
+ state=f.evaluate("({loading,memory,locked:store.locked,message:document.querySelector('#launchStatus').textContent,save:document.querySelector('#saveStatus').textContent,blocked:document.querySelector('#test36').disabled})")
+ if state['loading']:
+  assert not state['memory'] and state['blocked'] and 'Ошибка запуска' in state['message'] and 'Ошибка запуска' in state['save'],state
+ print('OPAQUE',state,flush=True)
  b.close()
