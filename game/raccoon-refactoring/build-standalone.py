@@ -2,7 +2,7 @@
 from pathlib import Path
 import base64, hashlib, json, re, sys
 root=Path(__file__).resolve().parent
-destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-p1-workshop.html'
+destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-p1-ux.html'
 html=(root/'index.html').read_text()
 assets={p.stem:'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.webp')}
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(root/'style.css').read_text()+'\n</style>')
@@ -15,6 +15,9 @@ def inline(m):
   source='const ASSET_DATA='+json.dumps(assets,separators=(',',':'))+';\n'+source.replace("i.src='assets/'+name+'.webp'","i.src=ASSET_DATA[name]")
  if name=='theatre.js':
   source='const THEATRE_AUDIO_DATA='+json.dumps('data:audio/mpeg;base64,'+base64.b64encode((root/'assets/theatre-orchestra.mp3').read_bytes()).decode())+';\n'+source
+ if name=='soundscape.js':
+  tracks={p.stem:'data:audio/mpeg;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.mp3') if p.stem.startswith('ambience-') or p.stem=='cozy-theme'}
+  source='const SOUNDS_DATA='+json.dumps(tracks,separators=(',',':'))+';\n'+source
  if name=='app.js':
   worker=(root/'bank-donor.js').read_text()+'\n'+(root/'model.js').read_text()+'\n'+(root/'import-worker.js').read_text().replace("importScripts('bank-donor.js','model.js');",'')
   source='const IMPORT_WORKER_SOURCE='+json.dumps(worker,ensure_ascii=False)+';\n'+source
@@ -25,6 +28,6 @@ def inline(m):
 html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
 html=html.replace("script-src 'self';","script-src "+' '.join(hashes)+";")
 html=html.replace('href="../index.html"','href="https://marianikitina0603-del.github.io/urock/game/"')
-html=html.replace('36 ремонтов · v0.3.0','36 ремонтов · v0.3.0 · автономная сборка')
+html=html.replace('36 ремонтов · v0.4.0','36 ремонтов · v0.4.0 · автономная сборка')
 destination.write_text(html)
 print(destination,destination.stat().st_size)

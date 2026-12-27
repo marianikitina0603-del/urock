@@ -82,7 +82,7 @@ with sync_playwright() as p:
  mob.click('#demo');wait(mob,"document.querySelector('#titleScreen').hidden")
  assert mob.evaluate("document.documentElement.scrollWidth <= innerWidth")
  assert mob.locator('#touchpad').is_visible()
- box=mob.locator('[data-dir=right]').bounding_box();mob.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+ box=mob.locator('#joystick').bounding_box();mob.touchscreen.tap(box['x']+box['width']*.85,box['y']+box['height']/2)
  # touch hardware dispatch tested as visible, not real tablet.
  mob.evaluate("worldAPI.snapFor('P01')");mob.wait_for_timeout(200);mob.click('#interact')
  assert mob.locator('#panel').is_visible();assert mob.locator('#panel').bounding_box()['width']<=360

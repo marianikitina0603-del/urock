@@ -66,7 +66,7 @@ with sync_playwright() as pw:
   card.get_by_role('button',name='Повторить ремонт',exact=True).click();wait(p,"!!document.querySelector('canvas.scene-preview')")
   p.get_by_role('button',name='Назад',exact=True).click()
  assert p.evaluate("part().docs.filter(d=>d.bugId.startsWith('T')).every(d=>d.attempts.length===2&&d.fixed)")
- p.click('#close');p.click('#settings');p.get_by_text('Звук оркестра',exact=True).click();assert p.evaluate('!TheatreScenes.soundEnabled&&!TheatreScenes.playCue()')
+ p.click('#close');p.click('#settings');p.get_by_text('Звуки окружения и оркестра',exact=True).click();assert p.evaluate('!TheatreScenes.soundEnabled&&!TheatreScenes.playCue()')
  p.get_by_text('Уменьшить движение',exact=True).click();assert p.evaluate('worldAPI.reduced')
  p.click('#close');p.evaluate("worldAPI.snapFor('T07')");p.wait_for_timeout(700);p.screenshot(path='/tmp/theatre-giraffe.png')
  data=p.evaluate('worldAPI.stats().intervals');results['frame_sample']={'count':len(data),'p95_ms':round(sorted(data)[int(len(data)*.95)-1],1),'p99_ms':round(sorted(data)[int(len(data)*.99)-1],1),'gt33_3_pct':round(100*sum(x>33.3 for x in data)/len(data),2)}

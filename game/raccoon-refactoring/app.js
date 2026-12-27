@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), wa=worldAPI, store=new ProgressStore(), panel=$('panel'), body=$('panelBody');
-let assignment=null, pending=null, loading=true, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='';
+let assignment=null, pending=null, loading=true, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='',returnFocus=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null)continue;if(k==='class')n.className=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(['checked','disabled','value','hidden','selected'].includes(k))n[k]=v;else n.setAttribute(k,String(v))}for(const c of children.flat(Infinity))if(c!=null&&c!==false)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n};
 const p=(t,c='')=>el('p',{class:c},t),div=(c,...x)=>el('div',{class:c},...x),btn=(t,fn,c='',disabled=false,attrs={})=>el('button',{type:'button',class:c,onclick:fn,disabled,...attrs},t);
 function mathText(text){const node=div('task-text'),re=/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;for(const part of String(text).split(re)){if(!part)continue;const display=part.startsWith('$$')||part.startsWith('\\[');if((part.startsWith('$')||part.startsWith('\\(')||part.startsWith('\\['))&&globalThis.katex){const cut=part.startsWith('$$')||part.startsWith('\\')?2:1,span=el('span',{class:display?'math-display':''});try{katex.render(part.slice(cut,-cut),span,{output:'mathml',displayMode:display,trust:false,throwOnError:true,strict:'warn',maxExpand:200,maxSize:8});node.append(span)}catch{node.append(document.createTextNode(part))}}else node.append(document.createTextNode(part))}return node}
@@ -10,26 +10,58 @@ function notice(text){$('status').textContent=text;clearTimeout(noticeTimer);not
 function part(){return assignment?.parts[assignment.partIndex]}function dFor(bug){return part()?.docs.find(d=>d.bugId===bug)}
 function sync(){if(assignment)wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud()}
 function setText(n,v){if(n.textContent!==v)n.textContent=v}
+const searchClock=new Nav.SearchClock();let searchLast=performance.now();
+function resetSearch(){searchClock.reset(R.districtAt(wa.player.x).id);searchLast=performance.now();wa.setHint(null);$('searchHint').hidden=true}
+function searchTick(){
+ const now=performance.now(),dt=(now-searchLast)/1000;searchLast=now;
+ if(!assignment){wa.setHint(null);$('searchHint').hidden=true;return}
+ const district=R.districtAt(wa.player.x).id,eligible=wa.mode==='world'&&!document.hidden&&wa.prop.state!=='autonomy'&&!wa.repair,
+ found=eligible?wa.nearest().find(t=>t.active)?.id:null,
+ local=Nav.nearestRemaining(part().docs,district,wa.player,R,part().closedEarly).local;
+ const id=searchClock.step({district,dt,eligible,found,local,enabled:Prefs.get('glow')});wa.setHint(eligible?id:null);
+ $('searchHint').hidden=!(id&&eligible);if(id&&eligible)setText($('searchHint'),'Ориентир: '+Nav.hints[id]);
+}
+function focusWorld(){if(!$('titleScreen').hidden)return;$('world').focus({preventScroll:true})}
+function applyPrefs(){
+ const prefs=Prefs.snapshot();document.documentElement.style.setProperty('--ui-scale',prefs.scale/100);
+ document.documentElement.dataset.reduced=String(prefs.reduced);wa.reduced=prefs.reduced;
+ $('accessList').hidden=!prefs.accessList||wa.mode!=='world';if(!prefs.glow){wa.setHint(null);$('searchHint').hidden=true}
+ Soundscape.update();
+}
+Prefs.subscribe(applyPrefs);
+// Do not let large-text/mobile action rows cover story text.
+const actionStack=document.querySelector('.context-actions'),stage=document.querySelector('.stage');
+if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>stage.style.setProperty('--controls-height',Math.ceil(actionStack.getBoundingClientRect().height)+'px'));observer.observe(actionStack)}
+
+
 function hud(){
  const pt=part();if(!pt)return;
  const district=R.districtAt(wa.player.x);setText($('district'),district.name);
- if(district.id!==lastDistrict){
-  if(wa.mode==='world'&&district.id==='S')say('Баюн',wa.active('S07')?'Добро пожаловать на Спасскую! У меня монетки перестали помещаться в копилку.':'Добро пожаловать на Спасскую! Здесь пахнет свежим хлебом и кофе.');
-  if(wa.mode==='world'&&district.id==='T')say('Жираф',wa.active('T07')?'Привет! Фотоаппарат почему-то снимает только мои ноги. Поможешь?':'Добро пожаловать! Здесь можно сделать чудесные фотографии.');
-  if(wa.mode==='world'&&district.id==='D')say('Тигрица',wa.active('D07')?'Ой, узоры с игрушек перебежали на мой фартук! Поможешь вернуть их на место?':'Добро пожаловать в мастерскую! Здесь рождаются нарядные глиняные игрушки.');
-  if(wa.mode==='world'&&district.id==='A')say('Лис',wa.active('A07')?'Кажется, мост возвращает меня на эту же сторону.':'Привет! В саду много тихих уголков.');
-  if(wa.mode==='world'&&district.id==='P'&&lastDistrict)say('Заяц',wa.active('P07')?'Ушки никак не успевают за мной!':'Добро пожаловать в парк!');
+ if(wa.mode==='world'&&district.id!==lastDistrict){
+  if(lastDistrict){const guide=Nav.guides[district.id];say(guide.name,guide.hello)}
   lastDistrict=district.id;
  }
  setText($('partLabel'),(assignment.isDemo?'ДЕМО · ':'')+'Часть '+(assignment.partIndex+1)+' из '+assignment.parts.length+(pt.closedEarly?' · закрыта досрочно':''));
  const n=pt.docs.filter(d=>d.fixed).length;setText($('progressText'),'Исправлено '+n+' из '+pt.docs.length);const progressWidth=(n/pt.docs.length*100)+'%';if($('progressBar').style.width!==progressWidth)$('progressBar').style.width=progressWidth;
  setText($('saveStatus'),pending?'Ответ принят, не сохранён':memory?'Режим без сохранения':store.locked?'Прогресс локальный · revision '+assignment.revision:'Только чтение · другая вкладка');
- const target=wa.target();setText($('interact'),target?(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]:'Подойти к объекту');$('interact').disabled=!target||busy||wa.mode!=='world';
+ const target=wa.target(),playing=wa.mode==='world'&&$('titleScreen').hidden;
+ const label=target?target.kind==='bug'?(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]:'Поговорить: '+target.name:'Подойти к объекту';
+ setText($('interact'),label);$('interact').disabled=!target||busy||!playing;
+ $('cycleTarget').hidden=!playing||wa.nearest().length<2;$('guideHint').hidden=!playing;$('accessList').hidden=!playing||!Prefs.get('accessList');
  $('skip').hidden=!wa.repair;
  if(wa.prop.state==='autonomy')say('Енот',wa.prop.phase+' табуреточки…');else if(wa.prop.state==='ground'&&$('speech').textContent.includes('табуреточки…'))say('Енот','Теперь она стоит идеально. Кажется.');
 }
-function openPanel(title,type,children){sampleClock();beforePanel=wa.mode;modalType=type;wa.setMode(type==='task'?'task':'menu');$('modalTitle').textContent=title;body.replaceChildren(...children);if(!panel.open)panel.showModal();$('close').focus()}
-function closePanel(){if(busy)return;TheatreScenes.stopCue();sampleClock();if(modalType==='task'){saveDraftNow();currentTask=null;wa.exitRepair()}else if(!$('titleScreen').hidden)wa.setMode('idle');else wa.setMode('world');modalType='';if(panel.open)panel.close();hud()}
+function openPanel(title,type,children){
+ sampleClock();if(!panel.open)returnFocus=document.activeElement;beforePanel=wa.mode;modalType=type;wa.setMode(type==='task'?'task':'menu');Soundscape.update();
+ $('modalTitle').textContent=title;body.replaceChildren(...children);if(!panel.open)panel.showModal();$('modalTitle').tabIndex=-1;$('modalTitle').focus({preventScroll:true})
+}
+function closePanel(){
+ if(busy)return;TheatreScenes.stopCue();sampleClock();const wasTask=modalType==='task',wasDialogue=modalType==='dialogue';
+ if(wasTask){saveDraftNow();currentTask=null;wa.exitRepair()}else if(!$('titleScreen').hidden)wa.setMode('idle');else wa.setMode('world');
+ modalType='';if(panel.open)panel.close();const f=returnFocus;returnFocus=null;
+ if(wasTask||wasDialogue||!f?.isConnected||f.hidden||f.disabled)focusWorld();else f.focus({preventScroll:true});
+ Soundscape.update();hud()
+}
 $('close').onclick=closePanel;panel.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
 function serialize(fn){const run=queue.then(fn);queue=run.catch(()=>{});return run}
 // Accumulate visible gameplay time independently of position writes. Buckets are
@@ -78,8 +110,14 @@ async function showCatalog(){
  openPanel('Кабинет учителя · назначения','teacher',[p('Независимые учебные и демонстрационные записи в этом браузере.'),div('row',btn('Новое назначение',teacher,'primary'),btn('Тестовый банк на 36 ремонтов',()=>download('raccoon-36-test-bank.json',testBank))),...cards,records.length?null:p('Пока нет сохранённых назначений.')])
 }
 $('catalog').onclick=()=>showCatalog().catch(e=>alert(e.message));
-function launch(){currentTask=null;pending=null;lastDistrict='';clockKey=null;wa.poseAtStart(part().position,part().stool);lastSavedPos={...wa.player};lastStoolState=wa.prop.state;wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);$('titleScreen').hidden=true;wa.setMode('world');say('Медведь',dFor('P01')?.fixed?'Давай поищем, кому ещё нужна помощь.':'Давай к пруду. У утки что-то не так с отражением!');hud()}
-function toHome(){if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
+function launch(){
+ currentTask=null;pending=null;lastDistrict='';clockKey=null;wa.poseAtStart(part().position,part().stool);lastSavedPos={...wa.player};lastStoolState=wa.prop.state;
+ wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);$('titleScreen').hidden=true;wa.setMode('world');resetSearch();
+ const district=R.districtAt(wa.player.x).id;lastDistrict=district;
+ const first=dFor('P01');say('Медведь',first&&!first.fixed&&district==='P'&&!part().closedEarly?'Давай к пруду. Стрелки или WASD — идти, E — осмотреть. Потом Енот поставит табуреточку.':'Пойдём, посмотрим, кому ещё нужна помощь. '+Nav.orient(part().docs,district,wa.player,R,part().closedEarly));
+ focusWorld();Soundscape.update();hud()
+}
+function toHome(){if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
 const mk=(id,type,prompt,answers,options=[],hints=[])=>({id,type,prompt,answers,options,hints,images:[],topic:'Пробный банк',caseSensitive:false});
 const options=[{id:'A',text:'12'},{id:'B',text:'18'},{id:'C',text:'24'}];
 const demoBank={schemaVersion:1,title:'Пробный банк P0',settings:{count:12,shuffle:false,frequency:'normal'},tasks:[
@@ -109,18 +147,42 @@ function saveDraftNow(){clearTimeout(draftTimer);if(!currentTask||!assignment||p
  if(JSON.stringify(v)===JSON.stringify(dFor(doc.bugId).draft))return;
  mutate(a=>{let d=a.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===doc.taskId);if(!d.fixed)d.draft=v}).catch(e=>notice(e.message));
 }
-function diagnostics(id,fixed=false){const node=div('diagnostic',fixed&&/^[TD]/.test(id)?R.names[id]+': исправлено.':R.descriptions[id],el('small',{},id==='P01'?'Сравни положение птицы и отражения.':id==='P07'?'Сравни остановку тела и ушей.':id==='S07'?'Квадратная монета не входит в круглое отверстие.':'Сравни видимое движение объекта с обычным.'));if(R.sceneNames[id])P1Scenes.preview(id,node,false,fixed);return node}
+function diagnostics(id,fixed=false){
+ const desc=fixed?Nav.finished[id]:R.descriptions[id],node=div('diagnostic',desc,el('small',{},fixed?'Состояние после ремонта.':'Наблюдай за объектом. Описание помогает заметить сбой без звука, цвета и движения.'));
+ if(R.sceneNames[id])P1Scenes.preview(id,node,false,fixed);else specialDiagnostic(id,node,fixed);
+ return node
+}
+function specialDiagnostic(id,node,fixed=false){
+ const view=el('canvas',{class:'scene-preview',role:'img','aria-label':fixed?Nav.finished[id]:R.descriptions[id]});view.width=600;view.height=210;node.append(view);
+ const g=view.getContext('2d');g.fillStyle='#efe1c9';g.fillRect(0,0,600,210);
+ const mark=(txt,x,y)=>{g.fillStyle='#3a2e26';g.font='600 17px system-ui';g.textAlign='center';g.fillText(txt,x,y)};
+ const arrow=(x,y,X,Y)=>{g.strokeStyle='#58432b';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();const a=Math.atan2(Y-y,X-x);g.beginPath();g.moveTo(X,Y);g.lineTo(X-11*Math.cos(a-.5),Y-11*Math.sin(a-.5));g.lineTo(X-11*Math.cos(a+.5),Y-11*Math.sin(a+.5));g.closePath();g.fillStyle='#58432b';g.fill()};
+ const img=(name,x,y,w,h,flip=false)=>{const im=images[name];if(!im)return;const k=Math.min(w/im.width,h/im.height),ww=im.width*k,hh=im.height*k;g.save();g.translate(x,y);if(flip)g.scale(1,-1);g.drawImage(im,-ww/2,-hh/2,ww,hh);g.restore()};
+ const lineAt=(x,y,X,Y)=>{g.strokeStyle='#7d684d';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();g.setLineDash([])};
+ if(id==='P01'){g.fillStyle='#adc4be';g.fillRect(65,103,470,72);img('park-duck',300,76,108,66);g.globalAlpha=.55;img('park-duck',fixed?300:195,127,108,60,true);g.globalAlpha=1;lineAt(300,106,300,169);if(!fixed)arrow(195,160,287,160);mark('Утка',300,25);mark('Отражение',fixed?300:195,197)}
+ if(id==='P07'){img('rabbit',290,116,150,155);mark('Тело Зайца',290,199);g.strokeStyle='#49372b';g.lineWidth=3;g.beginPath();g.ellipse(286,fixed?54:25,9,24,-.16,0,Math.PI*2);g.ellipse(308,fixed?54:25,9,24,.16,0,Math.PI*2);g.stroke();if(!fixed){lineAt(300,47,300,84);mark('Уши запаздывают',435,36)}else mark('Уши на месте',435,39)}
+ if(id==='A01'){g.fillStyle='#987754';g.fillRect(100,164,400,5);for(let i=0;i<3;i++){let x=160+i*120,y=115-i*15;g.fillStyle='#b1773d';g.beginPath();g.ellipse(x,y,18,8,-.4,0,Math.PI*2);g.fill();arrow(x,y+(fixed?14:-14),x,y+(fixed?43:-43))}mark(fixed?'Падают вниз':'Летят вверх',300,25)}
+ if(id==='A07'){g.fillStyle='#a5c1bd';g.fillRect(240,48,120,128);g.fillStyle='#a5774c';g.fillRect(105,107,390,32);for(let i=0;i<14;i++){g.strokeStyle='#664b35';g.strokeRect(106+i*27,107,25,32)}img('fox',fixed?445:150,77,92,100);arrow(163,159,435,159);if(!fixed)arrow(435,178,163,178);mark('Начало',145,197);mark('Другой берег',445,197)}
+ if(id==='M01'){img('garden-bench',300,153,225,98);img('bear',300,fixed?103:63,108,123);if(!fixed){lineAt(250,113,350,113);arrow(386,78,386,122)}mark(fixed?'Опора на сиденье':'Нет контакта с сиденьем',300,25)}
+ if(id==='S07'){img('bayun-idle',118,115,130,145);g.fillStyle='#a87645';g.fillRect(391,87,130,83);g.fillStyle='#3a2e26';g.beginPath();g.arc(456,88,25,0,Math.PI*2);g.fill();g.fillStyle='#bd974d';g.strokeStyle='#604d31';g.lineWidth=2;g.beginPath();if(fixed)g.arc(290,88,25,0,Math.PI*2);else g.rect(265,63,50,50);g.fill();g.stroke();arrow(330,88,414,88);mark(fixed?'Круглая монета':'Квадратная монета',288,38);mark('Круглое отверстие',454,194)}
+}
+function zoomImage(im){
+ const trigger=el('button',{type:'button',class:'zoom-trigger','aria-label':'Увеличить изображение: '+(im.alt||'иллюстрация к заданию')},el('img',{src:im.dataUrl,alt:im.alt}),el('span',{},'Увеличить изображение'));
+ trigger.addEventListener('click',()=>{const image=el('img',{src:im.dataUrl,alt:im.alt,class:'zoomed'}),d=el('dialog',{class:'image-zoom','aria-label':'Увеличенное изображение'}),close=()=>{d.close();d.remove();trigger.focus({preventScroll:true})};d.append(btn('Закрыть изображение',close),image);document.body.append(d);d.showModal();d.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close()});d.querySelector('button').focus()});
+ return trigger;
+}
 function displayTask(id){
  const doc=dFor(id);if(!doc)return;if(part().closedEarly&&!doc.fixed){notice('Часть досрочно закрыта учителем.');return}if(doc.fixed){openPanel(R.names[id],'view',[el('span',{class:'badge'},'Исправлено'),p('Всё работает как надо.'),btn('Посмотреть в альбоме',showAlbum)]);return}
  if(busy||pending){notice('Ожидается сохранение предыдущего ответа.');return}
  if(!store.locked&&!memory){notice('Другая вкладка уже редактирует эту сессию.');return}
- if(!wa.enterRepair(id))return;const t=assignment.bank.tasks.find(x=>x.id===doc.taskId);currentTask={doc,task:t,started:performance.now()};
+ if(!wa.enterRepair(id))return;resetSearch();const t=assignment.bank.tasks.find(x=>x.id===doc.taskId);currentTask={doc,task:t,started:performance.now()};
  let nodes=[div('row',el('span',{class:'badge'},id),el('span',{class:'muted small'},'Ремонт объекта')),diagnostics(id)];
+ if(id==='P01'&&!doc.attempts.length)nodes.push(p('Енот поставил табуреточку. Реши задание и нажми «Проверить и исправить». Escape или «Вернуться к прогулке» сохранит черновик.'))
  if(id==='P07')nodes.push(p('Заяц: «Я уже приземлился, а уши ещё прыгают!»'));
  if(id==='A07')nodes.push(p('Лис: «Я снова на этой стороне моста. Что за чудеса?»'));
  if(id==='D07')nodes.push(p('Тигрица: «Узор должен украшать игрушку, а не мой фартук!»'));
  if(id==='M01')nodes.push(p('Медведь: «Кажется, скамейка меня не замечает».'));
- nodes.push(div('card',mathText(t.prompt),...t.images.map(im=>el('img',{src:im.dataUrl,alt:im.alt,class:'task-img',onclick:()=>{const img=el('img',{src:im.dataUrl,alt:im.alt,class:'zoomed'});const d=el('dialog',{class:'image-zoom'},btn('Закрыть',()=>{d.close();d.remove()}),img);document.body.append(d);d.showModal();d.addEventListener('cancel',()=>d.remove())}}))));
+ nodes.push(div('card',mathText(t.prompt),...t.images.map(zoomImage)));
  const change=()=>{clearTimeout(draftTimer);draftTimer=setTimeout(saveDraftNow,500)};
  if(t.type.endsWith('Choice'))nodes.push(div('stack',...t.options.map(o=>el('label',{class:'answer-option'},el('input',{type:t.type==='singleChoice'?'radio':'checkbox',name:'answer',value:o.id,checked:Array.isArray(doc.draft)&&doc.draft.includes(o.id),onchange:change}),mathText(o.text)))));
  else nodes.push(el('label',{class:'field'},'Твой ответ',el('input',{id:'answer',maxlength:24000,value:typeof doc.draft==='string'?doc.draft:'',autocomplete:'off',placeholder:['sequence','unorderedNumbers'].includes(t.type)?'Значения через ;':'Введите ответ',oninput:change})));
@@ -145,7 +207,8 @@ async function flushPending(f){
  });
  pending=null;busy=false;wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud();
  if(res.status==='wrong'){if(currentTask&&f?.isConnected){f.textContent='Пока не получилось. Мир не изменился — попробуй ещё раз.';f.className='feedback wrong';$('submit')&&($('submit').disabled=false)}else{closePanel();notice('Неверная попытка сохранена. Можно продолжить.')}return}
- const animate=currentTask&&part().partId===op.partId;currentTask=null;if(panel.open)panel.close();modalType='';wa.exitRepair();if(animate)wa.transition(idFrom(op));say(idFrom(op)==='D07'?'Тигрица':'Енот',idFrom(op)==='D07'?'Ух ты! Орнаменты вернулись на игрушки. Спасибо!':'Готово! '+R.names[idFrom(op)]+' — исправлено.');if(part().docs.every(d=>d.fixed))setTimeout(()=>{if(wa.mode==='world')notice('Часть завершена. Следующая часть — в меню объектов.')},2800);hud();
+ const animate=currentTask&&part().partId===op.partId;currentTask=null;if(panel.open)panel.close();modalType='';returnFocus=null;wa.exitRepair();if(animate)wa.transition(idFrom(op));resetSearch();focusWorld();
+ const id=idFrom(op),guide=Nav.guides[R.districtForBug(id).id];say(id==='M01'?'Медведь':guide.name,id==='M01'?'Вот теперь скамейка меня держит! Спасибо.':Nav.finished[id]+' '+guide.thanks);Soundscape.update();if(part().docs.every(d=>d.fixed))setTimeout(()=>{if(wa.mode==='world')notice('Часть завершена. Следующая часть — в меню объектов.')},2800);hud();
  }catch(e){busy=false;op.tries++;const code=storageCode(e);
   if(code==='REVISION'){try{const latest=await store.read();if(latest?.assignmentId===op.assignmentId&&await verifyProgress(latest)&&R.verifyPending(latest,op)){assignment=latest;sync()}}catch{}}
   f=f?.isConnected?f:body.appendChild(p('','pending-feedback'));
@@ -155,19 +218,52 @@ async function flushPending(f){
 }
 function offerRecovered(){const f=p('','pending-feedback');openPanel('Восстановление ответа','menu',[p('В резервной копии есть принятый, но ещё не подтверждённый ответ. Проверьте и продолжите запись.'),p('Объект: '+R.names[pending.bugId]),p('Ответ: '+(Array.isArray(pending.value)?pending.value.join('; '):pending.value)),f,btn('Продолжить сохранение ответа',()=>flushPending(f),'primary'),btn('Резервная копия',exportBackup)])}
 function idFrom(op){return op.bugId}
-function interact(){const t=wa.target();if(t&&!busy)displayTask(t.id);else notice('Подойди ближе к утке, Зайцу или другому объекту.')}
-$('interact').onclick=interact;$('skip').onclick=()=>wa.clearRepair();
-window.addEventListener('keydown',e=>{if(wa.mode!=='world')return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d','Shift'].includes(k)){e.preventDefault();wa.keys.add(k)}if(k==='e'||k==='Enter'){e.preventDefault();if(!e.repeat)interact()}if(k==='Tab'&&wa.nearest().length>1){e.preventDefault();wa.cycle();hud()}});
-window.addEventListener('keyup',e=>wa.keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>wa.keys.clear());
-const directions={up:[0,-.8],down:[0,.8],left:[-.8,0],right:[.8,0]};document.querySelectorAll('[data-dir]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);wa.setTouch(...directions[b.dataset.dir])});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>wa.setTouch(0,0))});
+function askGuide(district=null){
+ const current=R.districtAt(wa.player.x).id,guide=district?Nav.guides[district]:null,who=guide||{name:'Медведь',portrait:'bear',hello:'Я рядом! Давай поищем, кому нужна помощь.'};
+ const reply=Nav.orient(part().docs,district||current,wa.player,R,part().closedEarly),node=div('dialogue-card',el('img',{src:images[who.portrait]?.src,alt:who.name}),div('dialogue-content',el('strong',{},who.name),p(who.hello),p(reply)));
+ openPanel('Разговор с '+(guide?({P:'Зайцем',A:'Лисом',S:'Баюном',T:'Жирафом',D:'Тигрицей'}[district]):'Медведем'),'dialogue',[node,btn('Продолжить прогулку',()=>{closePanel();focusWorld()},'primary')])
+}
+function interact(){
+ const t=wa.target();if(!t||busy){notice('Подойди ближе к объекту или провожатому.');return}
+ if(t.kind==='guide')askGuide(t.district);else if(t.kind==='bear')askGuide();else displayTask(t.id)
+}
+$('interact').onclick=interact;$('skip').onclick=()=>{wa.clearRepair();focusWorld()};
+$('guideHint').onclick=()=>{if(!assignment||wa.mode!=='world')return;const guide=wa.nearest().find(t=>t.kind==='guide');askGuide(guide?.district||null)};
+$('cycleTarget').onclick=()=>{wa.cycle();hud()};
+window.addEventListener('keydown',e=>{
+ if(wa.mode!=='world'||panel.open||!$('titleScreen').hidden)return;
+ const node=e.target,control=node?.closest?.('button,a,input,select,textarea,summary,[contenteditable]');
+ if(control)return;
+ let k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d','Shift'].includes(k)){e.preventDefault();wa.keys.add(k)}
+ if(k==='e'||k==='Enter'){e.preventDefault();if(!e.repeat)interact()}
+ if(k==='Tab'&&!e.shiftKey&&document.activeElement===$('world')&&wa.cycle(false)){e.preventDefault();hud()}
+});
+window.addEventListener('keyup',e=>wa.keys.delete(e.key.length===1?e.key.toLowerCase():e.key));
+let joyPointer=null,joyRun=false,joyVector={x:0,y:0};
+const stick=$('joystick');
+function updateJoy(e){
+ const r=stick.getBoundingClientRect(),radius=Math.max(1,r.width*.37),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dy),q=Math.min(1,d/radius),x=d?dx/d*q:0,y=d?dy/d*q:0;
+ stick.style.setProperty('--jx',x*radius+'px');stick.style.setProperty('--jy',y*radius+'px');
+ joyVector=q<.15?{x:0,y:0}:{x,y};wa.setTouch(joyVector.x,joyVector.y,joyRun||q>=.9);
+}
+function stopJoy(){joyPointer=null;joyVector={x:0,y:0};stick.style.setProperty('--jx','0px');stick.style.setProperty('--jy','0px');wa.setTouch(0,0,false)}
+stick.addEventListener('pointerdown',e=>{if(wa.mode!=='world'||joyPointer!==null)return;e.preventDefault();joyPointer=e.pointerId;stick.setPointerCapture(e.pointerId);focusWorld();updateJoy(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)updateJoy(e)});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,e=>{if(e.pointerId===joyPointer)stopJoy()});
+$('touchRun').onclick=()=>{joyRun=!joyRun;$('touchRun').setAttribute('aria-pressed',String(joyRun));wa.setTouch(joyVector.x,joyVector.y,joyRun);focusWorld()};
+window.addEventListener('blur',()=>{wa.keys.clear();stopJoy()});
+document.addEventListener('visibilitychange',()=>{searchLast=performance.now();stopJoy();Soundscape.update()});
 function showObjects(){
  if(!assignment){notice('Сначала начните игру');return}
- let docs=part().docs;
+ const docs=part().docs,open=Nav.remaining(docs,part().closedEarly),fixed=docs.filter(d=>d.fixed);
  const areas=R.districts.map(d=>{
-  const count=docs.filter(o=>o.bugId!=='M01'&&!o.fixed&&R.districtForBug(o.bugId)?.id===d.id).length;
-  return div('card object-row',div('',el('strong',{},d.name),p(count&&!part().closedEarly?'Осталось исправить: '+count:'Свободная прогулка')),btn('Идти',()=>{closePanel();if(!wa.navigateDistrict(d.id))notice('Подойди к свободной дорожке и попробуй снова.')},'',false,{'aria-label':'Идти: '+d.name}));
+  const count=open.filter(o=>o.bugId!=='M01'&&R.districtForBug(o.bugId)?.id===d.id).length;
+  return div('card object-row',div('',el('strong',{},d.name),p(count?'Осталось исправить: '+count:'Свободная прогулка')),btn('Идти',()=>{closePanel();if(!wa.navigateDistrict(d.id))notice('Подойди к свободной дорожке и попробуй снова.');focusWorld()},'',false,{'aria-label':'Идти: '+d.name}),btn('К провожатому',()=>{closePanel();if(!wa.navigateGuide(d.id))notice('Подойди к дорожке.');focusWorld()},'',false,{'aria-label':'К провожатому: '+Nav.guides[d.id].name}));
  });
- openPanel('Карта и объекты','menu',[p('Пять районов соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Неисправности'),...docs.map(d=>div('card object-row',div('',el('strong',{},R.names[d.bugId]),p((R.districtForBug(d.bugId)?.name||'Город')+' · '+(d.fixed?'исправлен':part().closedEarly?'закрыт без ремонта':'нужна помощь'))),btn('Подойти',()=>{closePanel();if(!wa.navigate(d.bugId)&&confirm('Маршрут недоступен. Перейти к безопасному якорю?'))wa.snapFor(d.bugId)}),btn('Перейти',()=>{if(confirm('Перейти к безопасному якорю без ходьбы?')){closePanel();wa.snapFor(d.bugId);hud()}}))),el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))]);
+ function row(d){return div('card object-row',div('',el('strong',{},R.names[d.bugId]),p((R.districtForBug(d.bugId)?.name||'Город')+' · '+(d.fixed?'исправлен':'нужна помощь'))),btn('Подойти',()=>{closePanel();if(!wa.navigate(d.bugId)&&confirm('Маршрут недоступен. Перейти к безопасному якорю?'))wa.snapFor(d.bugId);focusWorld()}),btn('Перейти',()=>{if(confirm('Перейти к безопасному якорю без ходьбы?')){closePanel();wa.snapFor(d.bugId);focusWorld();hud()}}))}
+ const own=open.filter(d=>d.bugId!=='M01'),bearDoc=open.find(d=>d.bugId==='M01'),blocks=R.districts.flatMap(area=>{const group=own.filter(d=>R.districtForBug(d.bugId)?.id===area.id);return group.length?[el('h4',{},area.name),...group.map(row)]:[]});
+ openPanel('Карта и объекты','menu',[p('Пять районов соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Оставшиеся неисправности'),...blocks,...(bearDoc?[el('h3',{},'Отдельное поручение Медведя'),row(bearDoc)]:[]),open.length?null:p('В этой части больше нет открытых ремонтов.'),fixed.length?el('details',{},el('summary',{},'Исправленные объекты ('+fixed.length+')'),...fixed.map(row)):null,el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))])
 }
 $('objects').onclick=showObjects;
 function showAlbum(){if(!assignment)return;const nodes=assignment.parts.flatMap((pt,i)=>pt.docs.filter(d=>d.fixed).map(d=>div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId,true),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])),R.sceneNames[d.bugId]?btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);P1Scenes.preview(d.bugId,preview,true);if(d.bugId==='T02'&&!wa.reduced)TheatreScenes.playCue()}):null)));openPanel('Альбом ремонтов','album',nodes.length?nodes:[p('Пока пусто. Первый исправленный объект останется здесь.')])}
@@ -178,7 +274,14 @@ function exportBackup(){if(assignment)download('raccoon-progress.json',backupObj
 function packageObject(a){return {kind:'assignment',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,snapshotHash:a.snapshotKey,bank:a.bank,L:a.L,algorithm:a.algorithm,isDemo:a.isDemo,nickname:a.nickname||'',parts:a.parts.map(pt=>({partId:pt.partId,mapping:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId}))}))}}
 async function closePartEarly(){if(!assignment||assignment.isDemo||pending||R.statusOf(part())==='completed'||part().closedEarly)return;if(!confirm('Досрочно закрыть эту часть? Нерешённые задания не считаются исправленными, большой финал не запускается.'))return;await mutate(a=>{a.parts[a.partIndex].closedEarly=true});showSettings()}
 async function takeover(){if(!assignment||pending||currentTask)return;if(!confirm('Перехватить право записи этого назначения? Предыдущая вкладка потеряет право записи; её неподтверждённый ответ нужно предварительно экспортировать.'))return;await openAssignment(assignment.assignmentId,true)}
-function showSettings(){openPanel('Настройки','menu',[el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:wa.reduced,onchange:e=>wa.reduced=e.target.checked}),'Уменьшить движение'),el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:TheatreScenes.soundEnabled,onchange:e=>TheatreScenes.setSound(e.target.checked)}),'Звук оркестра'),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message))),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Отчёт учителю (JSON)',()=>download('raccoon-report.json',reportObject()),'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',packageObject(assignment)),'',!assignment),assignment&&!assignment.isDemo?btn('Учитель: досрочно закрыть часть',()=>closePartEarly().catch(e=>alert(e.message)),'',!store.locked||part().closedEarly||R.statusOf(part())==='completed'||!!pending):null,assignment&&!store.locked&&!memory?btn('Перехватить право записи',()=>takeover().catch(e=>alert(e.message))):null,btn('Главное меню',()=>{closePanel();toHome()})])}
+function showHowTo(){
+ openPanel('Как играть','help',[p('Гуляй по дорожкам стрелками или WASD. Shift — бег. На сенсорном экране отклоняй джойстик: чем дальше от центра, тем быстрее движение.'),p('Подойди к объекту. E или Enter — действие, Tab на игровой сцене — следующая цель; Shift+Tab выходит к кнопкам. На экране можно выбрать «Другая цель».'),p('В задании Енот ставит табуреточку. Ответ отправляется только кнопкой «Проверить и исправить». Escape сохраняет черновик и возвращает к прогулке.'),el('h3',{},'Пример: утка и отражение'),diagnostics('P01',false),diagnostics('P01',true),p('Это демонстрация без задания и без начисления прогресса. Ориентир провожатого не влияет на учебные подсказки.'),btn('Вернуться',closePanel,'primary')])
+}
+function showSettings(){
+ const prefCheck=(k,label)=>el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:Prefs.get(k),onchange:e=>Prefs.set(k,e.target.checked)}),label);
+ const volume=(k,label)=>{const out=el('output',{},Prefs.get(k)+'%'),input=el('input',{type:'range',min:0,max:100,step:5,value:Prefs.get(k),'aria-label':label,oninput:e=>{Prefs.set(k,+e.target.value);out.textContent=Prefs.get(k)+'%'}});return div('stack',div('settings-row',el('label',{},label),out),input)};
+ const scale=el('select',{'aria-label':'Масштаб интерфейса',onchange:e=>Prefs.set('scale',+e.target.value)},...[100,115,130].map(v=>el('option',{value:String(v),selected:Prefs.get('scale')===v},v+'%')));
+ openPanel('Настройки','menu',[div('setting-section',el('h3',{},'Звук'),prefCheck('music','Фоновая музыка'),volume('musicVolume','Громкость музыки'),prefCheck('effects','Звуки окружения и оркестра'),volume('effectsVolume','Громкость эффектов')),div('setting-section',el('h3',{},'Доступность'),prefCheck('reduced','Уменьшить движение'),prefCheck('glow','Ориентир и контур после 45 секунд поиска'),prefCheck('accessList','Кнопка доступного списка целей'),div('settings-row',el('label',{},'Масштаб интерфейса'),scale)),btn('Как играть',showHowTo),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message))),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Отчёт учителю (JSON)',()=>download('raccoon-report.json',reportObject()),'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',packageObject(assignment)),'',!assignment),assignment&&!assignment.isDemo?btn('Учитель: досрочно закрыть часть',()=>closePartEarly().catch(e=>alert(e.message)),'',!store.locked||part().closedEarly||R.statusOf(part())==='completed'||!!pending):null,assignment&&!store.locked&&!memory?btn('Перехватить право записи',()=>takeover().catch(e=>alert(e.message))):null,btn('Главное меню',()=>{closePanel();toHome()})])}
 $('settings').onclick=showSettings;
 async function decodeImages(preview){
  const seen=new Map();let totalPixels=0,totalRefs=0;
@@ -265,7 +368,7 @@ setInterval(async()=>{
  tickSaving=true;
  try{await mutate(a=>{if(changed){const target=a.parts.find(x=>x.partId===pt.partId);if(target){target.position=p;target.stool=stool}}});if(changed&&part().partId===pt.partId){lastSavedPos=p;lastStoolState=stool.state}}catch(e){notice(e.message)}finally{tickSaving=false}
 },1000);
-setInterval(hud,150);
+setInterval(()=>{hud();searchTick();Soundscape.update()},200);
 document.addEventListener('visibilitychange',()=>{clockKey=null;clockLast=performance.now();if(document.hidden){if(currentTask)saveDraftNow();if(!pending&&!busy)flushClock().catch(e=>notice(e.message))}});
-async function init(){try{await wa.load();try{assignment=await store.open();$('saveStatus').textContent=store.locked?'Хранилище готово':'Другая вкладка · чтение';}catch(e){$('saveStatus').textContent='Хранилище недоступно';if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null}else throw e}if(assignment){if(!await verifyProgress(assignment))throw Error('Сохранение не прошло проверку.');$('resume').hidden=false;await updateRoleButtons()}loading=false}catch(e){$('saveStatus').textContent='Ошибка запуска: '+e.message;notice(e.message)}}
+async function init(){try{applyPrefs();await wa.load();try{assignment=await store.open();$('saveStatus').textContent=store.locked?'Хранилище готово':'Другая вкладка · чтение';}catch(e){$('saveStatus').textContent='Хранилище недоступно';if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null}else throw e}if(assignment){if(!await verifyProgress(assignment))throw Error('Сохранение не прошло проверку.');$('resume').hidden=false;await updateRoleButtons()}loading=false}catch(e){$('saveStatus').textContent='Ошибка запуска: '+e.message;notice(e.message)}}
 init();

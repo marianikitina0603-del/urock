@@ -230,21 +230,32 @@ function prepareGaits(){
 }
 async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
-let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
-const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
+let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
+const keys=new Set();let touch={x:0,y:0,run:false},mouseTarget=null;
 function setDocs(docs){activeDocs=docs}
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
-function transition(id){repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02'&&!reduced)TheatreScenes.playCue()}
-function fraction(id,duration=2.6){return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
-function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
-function nearest(){return Object.keys(R.anchors).map(id=>({id,a:R.anchors[id],d:R.dist(player,R.anchors[id]),active:active(id),fixed:docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a)).sort((a,b)=>Number(b.active)-Number(a.active)||a.d-b.d||a.id.localeCompare(b.id))}
-function target(){const list=nearest();return list[selected%Math.max(1,list.length)]}
-function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402}R.cancelAutonomy(prop);return true}
+function transition(id){repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02')TheatreScenes.playCue()}
+function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
+function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
+function nearest(){
+ const list=Object.keys(R.anchors).map(id=>Nav.targetEntry(id,R.anchors[id],player,R,active(id)?0:2,'bug',{active:active(id),fixed:!!docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a));
+ const district=R.districtAt(player.x).id,guide=Nav.guides[district],a=R.anchors[guide.anchor];
+ if(R.dist(player,a)<87&&R.segment(player,a))list.push(Nav.targetEntry(guide.id,a,player,R,1,'guide',{name:guide.name,district}));
+ if(bear.state==='follow'&&R.dist(player,bear)<110&&R.segment(player,bear))list.push(Nav.targetEntry('bear-dialog',bear,player,R,3,'bear',{name:'Медведь'}));
+ return list.sort(Nav.compareTargets)
+}
+function target(){
+ const list=nearest(),roster=list.map(o=>o.id).sort().join('|');if(roster!==selectionRoster){const previous=new Set(selectionRoster.split('|')),chosen=list.find(o=>o.id===selectedId);if(!chosen||list.some(o=>!previous.has(o.id)&&o.priority<chosen.priority))selectedId=null;selectionRoster=roster}
+ return list.find(o=>o.id===selectedId)||list[0]
+}
+function cycleTarget(wrap=true){const current=target(),list=nearest();if(list.length<2)return false;const i=list.findIndex(o=>o.id===current?.id);if(!wrap&&i===list.length-1){selectedId=null;return false}selectedId=list[(i+1)%list.length].id;return true}
+function resetSelection(){selectedId=null;selectionRoster=''}
+function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];resetSelection();if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402}R.cancelAutonomy(prop);return true}
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
 function navigate(id){return navigatePoint(R.anchors[id])}
 function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -252,7 +263,7 @@ function update(dt){
  if(mode!=='world'||document.hidden)return;
  clock+=dt;let x=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0)+touch.x,y=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0)+touch.y;
  if(x||y)pathTarget=[];else if(pathTarget.length){const a=pathTarget[0];x=a.x-player.x;y=a.y-player.y;if(Math.hypot(x,y)<7){pathTarget.shift();x=y=0}}
- let len=Math.hypot(x,y),speed=keys.has('Shift')||Math.hypot(touch.x,touch.y)>.9?235:145;const moving=len>.02;
+ let len=Math.hypot(x,y),speed=keys.has('Shift')||touch.run||Math.hypot(touch.x,touch.y)>.9?235:145;const moving=len>.02;
  if(moving){R.cancelAutonomy(prop);moveEntity(player,x/len*speed*dt,y/len*speed*dt)}else player.moving=false;
  R.stoolTick(prop,dt,player,moving,false,reduced);
  if(active('M01')&&R.districtAt(player.x).id==='A'&&player.x>1330&&R.dist(player,R.anchors.M01)<245&&bear.state!=='stuck'){
@@ -342,6 +353,7 @@ function autoPose(){
 let vw=1000,vh=600,scale=1,renderDpr=1,propVisual=null;
 function visuallyPlaceProp(p){
  const carried=prop.state==='carried',dst=carried?{x:p.x-p.dir*32,y:p.y-29+(p.moving?Math.sin(p.dist/8)*1.5:0),scale:.68,rot:p.dir*.13}:{x:prop.x,y:prop.y,scale:1,rot:0};
+ if(reduced){propVisual={...dst,state:prop.state,at:0,from:dst};return {...dst,carried}}
  const now=performance.now();
  if(!propVisual||R.dist(propVisual,dst)>450)propVisual={...dst,state:prop.state,at:now,from:dst};
  if(propVisual.state!==prop.state){propVisual={...propVisual,state:prop.state,at:now,from:{x:propVisual.x,y:propVisual.y,scale:propVisual.scale,rot:propVisual.rot}}}
@@ -372,12 +384,17 @@ function draw(){
  // actual single prop: carried uses the back socket of the walking rig.
  list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){rounded(g,p.x+p.dir*16,p.y-52,39,7,2,'#d8b077','#8b704b');for(let i=0;i<6;i++)line(g,[[p.x+p.dir*16+i*6,p.y-52],[p.x+p.dir*16+i*6,p.y-49]],'#6b4c32',1)}}});
  list.sort((a,b)=>a.y-b.y||a.id.localeCompare(b.id)).forEach(o=>o.draw());
+ if(searchMark&&active(searchMark)&&mode==='world'&&!repair){
+  const a=R.anchors[searchMark];if(a&&visible(a.tx,a.ty,100)){
+   const r=reduced?30:30+5*Math.sin(clock*2.7);g.save();g.lineWidth=5;g.strokeStyle='#fff9e9';g.beginPath();g.ellipse(a.tx,a.ty,r,20,0,0,Math.PI*2);g.stroke();g.lineWidth=2.4;g.strokeStyle='#463321';g.setLineDash([6,4]);g.stroke();g.setLineDash([]);g.fillStyle='#fff9e9';g.strokeStyle='#463321';g.lineWidth=2;g.beginPath();g.arc(a.tx,a.ty-37,12,0,Math.PI*2);g.fill();g.stroke();g.font='bold 17px Georgia';g.textAlign='center';g.fillStyle='#463321';g.fillText('?',a.tx,a.ty-31);g.restore()
+  }
+ }
  if(repair){const a=R.anchors[repair.id],f=fraction(repair.id);g.strokeStyle='rgba(255,241,185,'+(1-f)*.8+')';g.lineWidth=2;g.beginPath();g.ellipse(a.tx,a.ty,20+35*f,10+12*f,0,0,6.28);g.stroke()}
  g.restore();
 }
 function tick(now){let raw=lastFrame?now-lastFrame:16;lastFrame=now;if(!document.hidden){if(mode==='world'){frameTimes.push(raw);if(frameTimes.length>2400)frameTimes.shift()}update(Math.min(raw/1000,.1));draw();frames++}requestAnimationFrame(tick)}
 function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a.left)/scale+cam.x,y:(e.clientY-a.top)/scale+cam.y}}
-C.addEventListener('pointerdown',e=>{if(mode!=='world')return;const p=screenPoint(e);if(!R.free(p.x,p.y))return;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
+C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y)=>touch={x,y},cycle:()=>selected++,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};
+document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide:d=>navigate(Nav.guides[d]?.anchor),stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};
