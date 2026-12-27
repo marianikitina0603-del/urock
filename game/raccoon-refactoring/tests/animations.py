@@ -1,5 +1,5 @@
 """Chromium checks for v0.1.1 animation regressions; run with a Chromium path."""
-import threading, pathlib, sys
+import threading, pathlib, sys, time
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from playwright.sync_api import sync_playwright
@@ -13,7 +13,12 @@ try:
   page=b.new_page(viewport={'width':1366,'height':768})
   page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto('http://127.0.0.1:8766/')
+  for _ in range(300):
+   if page.evaluate("typeof loading!=='undefined'&&!loading"):break
+   time.sleep(.1)
+  assert page.evaluate('!loading')
   page.evaluate("start(demoBank,5,true,'p0-fixture-2')")
+  assert page.evaluate("wa.mode==='world'")
   page.wait_for_timeout(600)
   assert page.evaluate('ready && images["rabbit-jump"].complete')
   # The animation is distance-driven. Art stride equals world stride in displayed pixels.

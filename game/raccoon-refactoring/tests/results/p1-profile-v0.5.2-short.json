@@ -1,0 +1,258 @@
+{
+  "target_seconds": 150,
+  "environment": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "",
+    "logical_cpus": 9,
+    "viewport": [
+      1366,
+      768
+    ],
+    "headless": true,
+    "device_pixel_ratio": 1,
+    "browser": "131.0.6778.0"
+  },
+  "samples": [
+    {
+      "frames": 0,
+      "intervalSum": 0,
+      "over33": 0,
+      "longCount": 0,
+      "longMax": 0,
+      "longTotal": 0,
+      "hidden": 0,
+      "prop": "ground",
+      "player": {
+        "x": 330,
+        "y": 470
+      },
+      "bear": {
+        "x": 244,
+        "y": 494,
+        "state": "follow"
+      },
+      "district": "P",
+      "invalid": 0,
+      "worldStats": 1,
+      "steps": 1,
+      "elapsed_seconds": 0,
+      "p95_ms": null,
+      "p99_ms": null,
+      "over33_3_pct": null,
+      "mean_fps": null,
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 143,
+      "Nodes": 289,
+      "LayoutCount": 14,
+      "ScriptDuration": 8.953555,
+      "TaskDuration": 10.418935,
+      "JSHeapUsedSize": 4154432,
+      "JSHeapTotalSize": 5369856
+    },
+    {
+      "frames": 3543,
+      "intervalSum": 60097.6,
+      "over33": 34,
+      "longCount": 5,
+      "longMax": 66,
+      "longTotal": 283,
+      "hidden": 0,
+      "prop": "carried",
+      "player": {
+        "x": 715.6147572722059,
+        "y": 474.7887658301273
+      },
+      "bear": {
+        "x": 860.6949901446301,
+        "y": 499.5224554104902,
+        "state": "follow"
+      },
+      "district": "P",
+      "invalid": 0,
+      "worldStats": 1,
+      "steps": 3544,
+      "elapsed_seconds": 60.1,
+      "p95_ms": 16.8,
+      "p99_ms": 33.3,
+      "over33_3_pct": 0.96,
+      "mean_fps": 58.954,
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 155,
+      "Nodes": 291,
+      "LayoutCount": 121,
+      "ScriptDuration": 22.619699,
+      "TaskDuration": 45.098338,
+      "JSHeapUsedSize": 5504040,
+      "JSHeapTotalSize": 9826304
+    },
+    {
+      "frames": 7117,
+      "intervalSum": 120261.79999999999,
+      "over33": 57,
+      "longCount": 7,
+      "longMax": 66,
+      "longTotal": 391,
+      "hidden": 0,
+      "prop": "carried",
+      "player": {
+        "x": 4977.583381862334,
+        "y": 634.1906192146818
+      },
+      "bear": {
+        "x": 4875.381715856302,
+        "y": 559.0498050055179,
+        "state": "follow"
+      },
+      "district": "D",
+      "invalid": 0,
+      "worldStats": 1,
+      "steps": 7118,
+      "elapsed_seconds": 120.27,
+      "p95_ms": 16.8,
+      "p99_ms": 33.3,
+      "over33_3_pct": 0.801,
+      "mean_fps": 59.179,
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 169,
+      "Nodes": 296,
+      "LayoutCount": 236,
+      "ScriptDuration": 32.193324,
+      "TaskDuration": 78.047986,
+      "JSHeapUsedSize": 6463856,
+      "JSHeapTotalSize": 14020608
+    },
+    {
+      "frames": 8897,
+      "intervalSum": 150193.9,
+      "over33": 67,
+      "longCount": 7,
+      "longMax": 66,
+      "longTotal": 391,
+      "hidden": 0,
+      "prop": "carried",
+      "player": {
+        "x": 4675.577381862343,
+        "y": 452.99861921466936
+      },
+      "bear": {
+        "x": 4612.543916540868,
+        "y": 539.2559408200957,
+        "state": "follow"
+      },
+      "district": "D",
+      "invalid": 0,
+      "worldStats": 1,
+      "steps": 8898,
+      "elapsed_seconds": 150.2,
+      "p95_ms": 16.8,
+      "p99_ms": 33.3,
+      "over33_3_pct": 0.753,
+      "mean_fps": 59.237,
+      "Documents": 1,
+      "Frames": 1,
+      "JSEventListeners": 169,
+      "Nodes": 292,
+      "LayoutCount": 284,
+      "ScriptDuration": 33.536038,
+      "TaskDuration": 94.387946,
+      "JSHeapUsedSize": 6134240,
+      "JSHeapTotalSize": 14282752
+    }
+  ],
+  "district_changes": [
+    {
+      "at": 4.34,
+      "from": "P",
+      "to": "A"
+    },
+    {
+      "at": 10.1,
+      "from": "A",
+      "to": "S"
+    },
+    {
+      "at": 18.34,
+      "from": "S",
+      "to": "T"
+    },
+    {
+      "at": 27.5,
+      "from": "T",
+      "to": "D"
+    },
+    {
+      "at": 35.98,
+      "from": "D",
+      "to": "T"
+    },
+    {
+      "at": 44.36,
+      "from": "T",
+      "to": "S"
+    },
+    {
+      "at": 53.12,
+      "from": "S",
+      "to": "A"
+    },
+    {
+      "at": 58.7,
+      "from": "A",
+      "to": "P"
+    },
+    {
+      "at": 67.21,
+      "from": "P",
+      "to": "A"
+    },
+    {
+      "at": 72.78,
+      "from": "A",
+      "to": "S"
+    },
+    {
+      "at": 81.26,
+      "from": "S",
+      "to": "T"
+    },
+    {
+      "at": 89.88,
+      "from": "T",
+      "to": "D"
+    }
+  ],
+  "error_events": [],
+  "route_failures": [],
+  "random_input_seconds": 55.9,
+  "random_input_events": 76,
+  "collisions": [],
+  "baseline": {
+    "Documents": 1,
+    "Frames": 1,
+    "JSEventListeners": 142,
+    "Nodes": 289,
+    "LayoutCount": 14,
+    "ScriptDuration": 8.905433,
+    "TaskDuration": 10.358538,
+    "JSHeapUsedSize": 3341872,
+    "JSHeapTotalSize": 4845568
+  },
+  "warmup_seconds": 15,
+  "final_gc": {
+    "Documents": 1,
+    "Frames": 1,
+    "JSEventListeners": 143,
+    "Nodes": 289,
+    "LayoutCount": 284,
+    "ScriptDuration": 33.537049,
+    "TaskDuration": 94.409385,
+    "JSHeapUsedSize": 4428576,
+    "JSHeapTotalSize": 6156288
+  },
+  "actual_seconds": 150.2,
+  "heap_growth_gc_pct": 32.52,
+  "status": "complete"
+}

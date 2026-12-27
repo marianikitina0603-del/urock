@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
  p.click('#resume');p.click('#album');assert p.locator('#panelBody .card').count()==36
  # Replay each D scene in full, distinct recipe with no repeat attempt.
  for id in ['D01','D02','D03','D04','D05','D06','D07']:
-  p.locator('#panelBody .card').filter(has_text=id).get_by_role('button',name='Повторить ремонт',exact=True).click()
+  p.locator('#panelBody .card').filter(has=p.get_by_text('Часть 1 · '+id,exact=True)).get_by_role('button',name='Повторить ремонт',exact=True).click()
   wait(p,"!!document.querySelector('canvas.scene-preview')")
   dur=p.evaluate("(id)=>WorkshopScenes.duration(id)",id)
   p.wait_for_timeout(int((dur+1.1)*1000))
