@@ -230,14 +230,15 @@ function prepareGaits(){
 }
 async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
-let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
+const bearFollow=BearCompanion.state();
+let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0,run:false},mouseTarget=null;
 function setDocs(docs){activeDocs=docs}
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02')TheatreScenes.playCue()}
 function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
-function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
+function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
 function nearest(){
  const list=Object.keys(R.anchors).map(id=>Nav.targetEntry(id,R.anchors[id],player,R,active(id)?0:2,'bug',{active:active(id),fixed:!!docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a));
  const district=R.districtAt(player.x).id,guide=Nav.guides[district],a=R.anchors[guide.anchor];
@@ -251,11 +252,11 @@ function target(){
 }
 function cycleTarget(wrap=true){const current=target(),list=nearest();if(list.length<2)return false;const i=list.findIndex(o=>o.id===current?.id);if(!wrap&&i===list.length-1){selectedId=null;return false}selectedId=list[(i+1)%list.length].id;return true}
 function resetSelection(){selectedId=null;selectionRoster=''}
-function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];resetSelection();if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402}R.cancelAutonomy(prop);return true}
+function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];BearCompanion.reset(bearFollow);resetSelection();if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}R.cancelAutonomy(prop);return true}
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
 function navigate(id){return navigatePoint(R.anchors[id])}
 function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -267,12 +268,16 @@ function update(dt){
  if(moving){R.cancelAutonomy(prop);moveEntity(player,x/len*speed*dt,y/len*speed*dt)}else player.moving=false;
  R.stoolTick(prop,dt,player,moving,false,reduced);
  if(active('M01')&&R.districtAt(player.x).id==='A'&&player.x>1330&&R.dist(player,R.anchors.M01)<245&&bear.state!=='stuck'){
-  bear.state='approachM01';let goal={x:1490,y:435};
-  if(R.dist(bear,goal)<15){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false;bear.seatAt=clock}
-  else {if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,goal,20)}let q=bearPath[0]||goal;if(R.dist(bear,q)<10){bearPath.shift();q=bearPath[0]||goal}let d=R.dist(bear,q);if(d)moveEntity(bear,(q.x-bear.x)/d*Math.min(148*dt,d),(q.y-bear.y)/d*Math.min(148*dt,d))}
+  bear.state='approachM01';const goal={x:1490,y:435};
+  if(BearCompanion.approach(bearFollow,bear,goal,dt)){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false;bear.seatAt=clock;BearCompanion.reset(bearFollow)}
  }
  else if(bear.state==='stuck'&&active('M01')&&(R.districtAt(player.x).id==='A'||bear.x>=cam.x-100&&bear.x<=cam.x+vw/scale+100)){bear.moving=false}
- else {if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}if(bear.state==='stuck'&&!active('M01')){bear.y=435;bear.x=1490}if(bear.state==='stuck'&&active('M01')){bear.x=1490;bear.y=435;bearPath=[]}bear.state='follow';const to={x:player.x-player.dir*72,y:player.y+24};const gap=R.dist(bear,to);if(gap>(bear.moving?14:32)){if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,R.free(to.x,to.y)?to:player,20)}let p=bearPath[0]||to;if(R.dist(bear,p)<12){bearPath.shift();p=bearPath[0]||to}let d=R.dist(bear,p);if(d>4)moveEntity(bear,(p.x-bear.x)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d),(p.y-bear.y)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d));else bear.moving=false}else bear.moving=false}
+ else {
+  if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}
+  if(bear.state==='stuck'){bear.x=1490;bear.y=435}
+  if(bear.state!=='follow'){BearCompanion.reset(bearFollow);bear.state='follow'}
+  BearCompanion.tick(bearFollow,bear,player,dt)
+ }
  if(repair&&clock-repair.start>(WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))repair=null;
 }
 function drawMascot(g,n,e,h=111,opts={}){
