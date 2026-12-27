@@ -123,3 +123,40 @@ test('five districts and all 36 normative slots; historical 29 and 22 remain exa
  assert(R.free(4080,540));assert(R.free(4680,540));assert(!R.free(4700,200));
  for(const b of [37,47,100]){const src=bank(Array.from({length:b},(_,i)=>task('n'+i))),a=R.createAssignment(src,36,false,R.READY_ALGORITHM);assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,36));assert(R.verifySnapshot(a))}
 });
+
+test('A07 visible broken round: complete forward leg, fade only on bank, hidden reset, reappearance',()=>{
+ const b=R.gardenBridge,T=R.foxTiming,cycle=R.foxBrokenCycle;
+ let prev=R.foxPose(0,0),far=false,hidden=false,reappear=false,maxVisibleStep=0;
+ for(let t=.005;t<cycle*3;t+=.005){
+  const p=R.foxPose(t,0);assert(R.free(p.x,p.y,20));assert.equal(p.dir,1);
+  if(p.phase==='far-bank') {far=true;assert.equal(p.x,b.right);assert.equal(p.opacity,1);assert(!p.moving)}
+  if(p.phase==='reset'){hidden=true;assert.equal(p.opacity,0);assert.equal(p.x,b.left)}
+  if(p.phase==='reappear'){reappear=true;assert.equal(p.x,b.left);assert(!p.moving)}
+  if(p.opacity>.05&&prev.opacity>.05)maxVisibleStep=Math.max(maxVisibleStep,Math.abs(p.x-prev.x));
+  if(p.moving)assert(p.opacity===1);
+  prev=p;
+ }
+ assert(far&&hidden&&reappear);assert(maxVisibleStep<1,maxVisibleStep);
+ assert(!R.foxPose(4,0,true).moving);assert.equal(R.foxPose(4,0,true).opacity,1);
+ assert(cycle>T.brokenLeg+T.farHold);
+});
+test('A07 correct answer from every sampled phase: reaches far bank then returns with continuous movement and without loss of opacity',()=>{
+ const b=R.gardenBridge;
+ for(let start=0;start<R.foxBrokenCycle;start+=.05){
+  const initial=R.foxPose(start,0),first=R.foxRepairPose(initial,0);
+  assert(Math.abs(first.x-initial.x)<1e-8);
+  let prev=first,far=first.x===b.right,returned=false;
+  for(let t=.01;t<=9;t+=.01){
+   const p=R.foxRepairPose(initial,t);
+   assert(R.free(p.x,p.y,20));assert(Math.abs(p.x-prev.x)<1.1,[start,t,p.x,prev.x]);
+   assert(p.dist+1e-7>=prev.dist);
+   if(t>.3)assert.equal(p.opacity,1);
+   if(p.x>b.right-1e-6&&p.opacity===1)far=true;
+   if(p.dir<0&&p.x<b.right-.01)assert(far,[start,t,p]);
+   if(far&&p.x<=b.left+1e-6&&p.dir<0)returned=true;
+   prev=p;
+  }
+  assert(far&&returned,[start,initial]);
+ }
+ const p=R.foxRepairPose(R.foxPose(4,0),1,true);assert(!p.moving&&p.opacity===1);
+});

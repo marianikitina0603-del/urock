@@ -52,6 +52,10 @@ function parkBackdrop(){
 function gardenBackdrop(){
  const {stream,rect}=R.gardenBridge;G.drawImage(images['garden-stream'],stream.x,stream.y,stream.w,stream.h);
  shadow(G,rect.x+rect.w/2,rect.y+rect.h-3,rect.w*.46,9,.16);G.drawImage(images['garden-bridge'],rect.x,rect.y,rect.w,rect.h);
+ // Small painted lantern on either end of the far railing: visual shore
+ // landmarks, not obstacles. The original walking strip stays clear.
+ const im=images['garden-lantern'],w=22,h=w*im.height/im.width;
+ for(const x of [R.gardenBridge.left-10,R.gardenBridge.right+10])G.drawImage(im,x-w/2,rect.y+19-h,w,h);
  worldSign(G,1062,585,'Александровский сад');worldSign(G,1585,585,'Спасская улица →');
 }
 function bridgeFront(g){
@@ -155,14 +159,28 @@ function prepareGaits(){
 async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 const bearFollow=BearCompanion.state();
-let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
+let plannedSelection=null,p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0,run:false},mouseTarget=null;
-function setDocs(docs){activeDocs=docs}
+let foxEpoch=0,foxJourney=null;
+function setDocs(docs){
+ const was=active('A07'),initial=was?R.foxPose(clock-foxEpoch,0,reduced):null;
+ activeDocs=docs;
+ if(was!==active('A07')){
+  // The committed answer arrives while the task is open. Capture exactly
+  // the pose that was visible, then finish a real crossing after the panel.
+  foxJourney=was&&docFor('A07')?.fixed&&mode==='task'?{initial,start:clock}:null;
+  foxEpoch=clock;
+ }
+}
+function foxWorldPose(){
+ return foxJourney&&!active('A07')?R.foxRepairPose(foxJourney.initial,clock-foxJourney.start,reduced):
+  R.foxPose(clock-foxEpoch,active('A07')?0:1,reduced);
+}
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02')TheatreScenes.playCue()}
 function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
-function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
+function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){plannedSelection=null;TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
 function nearest(){
  const list=Object.keys(R.anchors).map(id=>Nav.targetEntry(id,R.anchors[id],player,R,active(id)?0:2,'bug',{active:active(id),fixed:!!docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a));
  const district=R.districtAt(player.x).id,guide=Nav.guides[district],a=R.anchors[guide.anchor];
@@ -172,22 +190,24 @@ function nearest(){
 }
 function target(){
  const list=nearest(),roster=list.map(o=>o.id).sort().join('|');if(roster!==selectionRoster){const previous=new Set(selectionRoster.split('|')),chosen=list.find(o=>o.id===selectedId);if(!chosen||list.some(o=>!previous.has(o.id)&&o.priority<chosen.priority))selectedId=null;selectionRoster=roster}
+ if(plannedSelection&&list.some(o=>o.id===plannedSelection)){selectedId=plannedSelection;plannedSelection=null}
  return list.find(o=>o.id===selectedId)||list[0]
 }
-function cycleTarget(wrap=true){const current=target(),list=nearest();if(list.length<2)return false;const i=list.findIndex(o=>o.id===current?.id);if(!wrap&&i===list.length-1){selectedId=null;return false}selectedId=list[(i+1)%list.length].id;return true}
-function resetSelection(){selectedId=null;selectionRoster=''}
+function cycleTarget(wrap=true){plannedSelection=null;const current=target(),list=nearest();if(list.length<2)return false;const i=list.findIndex(o=>o.id===current?.id);if(!wrap&&i===list.length-1){selectedId=null;return false}selectedId=list[(i+1)%list.length].id;return true}
+function resetSelection(){selectedId=null;selectionRoster='';plannedSelection=null}
 function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];BearCompanion.reset(bearFollow);resetSelection();if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}R.cancelAutonomy(prop);return true}
-function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
-function navigate(id){return navigatePoint(R.anchors[id])}
-function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
+function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;plannedSelection=null;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
+function navigate(id){const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
+function navigateGuide(d){const ok=navigatePoint(R.anchors[Nav.guides[d]?.anchor]);if(ok&&d==='A'){resetSelection();plannedSelection=Nav.guides[d].id}return ok}
+function navigateDistrict(id){plannedSelection=null;return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
+function poseAtStart(p,savedStool){foxEpoch=clock;foxJourney=null;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
 function update(dt){
  if(mode!=='world'||document.hidden)return;
  clock+=dt;let x=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0)+touch.x,y=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0)+touch.y;
- if(x||y)pathTarget=[];else if(pathTarget.length){const a=pathTarget[0];x=a.x-player.x;y=a.y-player.y;if(Math.hypot(x,y)<7){pathTarget.shift();x=y=0}}
+ if(x||y){pathTarget=[];plannedSelection=null}else if(pathTarget.length){const a=pathTarget[0];x=a.x-player.x;y=a.y-player.y;if(Math.hypot(x,y)<7){pathTarget.shift();x=y=0}}
  let len=Math.hypot(x,y),speed=keys.has('Shift')||touch.run||Math.hypot(touch.x,touch.y)>.9?235:145;const moving=len>.02;
  if(moving){R.cancelAutonomy(prop);moveEntity(player,x/len*speed*dt,y/len*speed*dt)}else player.moving=false;
  R.stoolTick(prop,dt,player,moving,false,reduced);
@@ -273,7 +293,16 @@ function drawLeaves(g,o={}){
 }
 function fox(g,pose,o={}){
  g.save();g.globalAlpha=pose.opacity;drawMascot(g,'fox',pose,82);g.restore();
- if((o.less??reduced)&&(o.bad??active('A07'))){g.setLineDash([5,3]);line(g,[[1080,249],[1298,249],[1080,244]],'#6b5144',2);g.setLineDash([])}
+ if((o.less??reduced)&&(o.bad??active('A07'))){
+  // Static accessibility equivalent: explicit forward arrow and broken,
+  // dashed return path. No animation is forced in reduced-motion mode.
+  const b=R.gardenBridge,l=b.left+8,r=b.right-8;
+  g.save();g.strokeStyle='#fffae9';g.lineJoin=g.lineCap='round';g.lineWidth=5;
+  g.beginPath();g.moveTo(l,235);g.lineTo(r,235);g.lineTo(r-9,229);g.moveTo(r,235);g.lineTo(r-9,241);g.stroke();
+  g.strokeStyle='#614838';g.lineWidth=2;g.stroke();g.setLineDash([5,4]);
+  g.beginPath();g.moveTo(r,251);g.quadraticCurveTo(r,220,r-20,219);g.lineTo(l+20,219);g.quadraticCurveTo(l,219,l,251);g.stroke();g.setLineDash([]);
+  line(g,[[l-6,243],[l,251],[l+6,243]],'#614838',2);g.restore();
+ }
 }
 function benchBearY(y,fix,time,less){return y-28*(1-fix)-(less?0:Math.sin(time*3)*2*(1-fix))}
 let homeOffset=0;
@@ -314,7 +343,7 @@ function draw(){
  for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});
  if(visible(1280,705,240))list.push({y:706,id:'garden-leaves',draw:()=>drawLeaves(g)});
- if(visible(1185,305,220)){const pose=R.foxPose(clock,fraction('A07'),reduced);list.push({y:pose.y,id:'fox',draw:()=>fox(g,pose)},{y:R.gardenBridge.frontY,id:'garden-bridge-front',draw:()=>bridgeFront(g)})}
+ if(visible(1185,305,220)){const pose=foxWorldPose();list.push({y:pose.y,id:'fox',draw:()=>fox(g,pose)},{y:R.gardenBridge.frontY,id:'garden-bridge-front',draw:()=>bridgeFront(g)})}
  if(visible(2260,493,150))list.push({y:495,id:'bayun',draw:()=>bayun(g)});
  if(visible(1875,754,70))list.push({y:754,id:'planter-west',draw:()=>streetPlanter(g,1875,754,85)});
  if(visible(2519,754,70))list.push({y:754,id:'planter-east',draw:()=>streetPlanter(g,2519,754,92)});
@@ -334,7 +363,7 @@ function draw(){
 }
 function tick(now){let raw=lastFrame?now-lastFrame:16;lastFrame=now;if(!document.hidden){if(mode==='world'){frameTimes.push(raw);if(frameTimes.length>2400)frameTimes.shift()}update(Math.min(raw/1000,.1));draw();frames++}requestAnimationFrame(tick)}
 function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a.left)/scale+cam.x,y:(e.clientY-a.top)/scale+cam.y}}
-C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
+C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;plannedSelection=null;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide:d=>navigate(Nav.guides[d]?.anchor),stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};

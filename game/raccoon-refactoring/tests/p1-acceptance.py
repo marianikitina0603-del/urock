@@ -78,7 +78,7 @@ with sync_playwright() as pw:
    assert p.locator('.scene-preview').get_attribute('aria-label')
    p.get_by_role('button',name='Назад',exact=True).click()
    card.get_by_role('button',name='Повторить ремонт',exact=True).click();first=canvas(p)
-   dur=p.evaluate("(id)=>id.startsWith('T')?TheatreScenes.duration(id):id.startsWith('D')?WorkshopScenes.duration(id):['P07','A07'].includes(id)?8.5:4.2",id)
+   dur=p.evaluate("(id)=>id.startsWith('T')?TheatreScenes.duration(id):id.startsWith('D')?WorkshopScenes.duration(id):id==='A07'?11:id==='P07'?8.5:4.2",id)
    p.wait_for_timeout(900);middle=canvas(p)
    p.wait_for_timeout(int((dur+.8)*1000));last=canvas(p)
    assert first!=middle or middle!=last, 'No animation change '+id

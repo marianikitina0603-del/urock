@@ -173,17 +173,50 @@ const gardenObjects=[
  ...[[1375,407],[1648,552],[965,620]].map(([x,y],i)=>({id:'garden-lamp-'+i,asset:'garden-lantern',x,y,w:33,foot:{x:x-9,y:y-14,w:18,h:14}})),
  ...[[990,397,85],[1365,555,92],[1570,600,92],[1390,218,87],[1610,326,80]].map(([x,y,w],i)=>({id:'garden-flower-'+i,asset:'park-flowers',x,y,w,foot:{x:x-w*.38,y:y-19,w:w*.76,h:19}}))
 ];
+// A07 has two distinct routes, never a blend of their positions. The broken
+// route visibly reaches the far bank, pauses, vanishes, and reappears at the
+// starting bank. A fixed route completes both legs with no hidden reset.
+const foxTiming={brokenLeg:5.2,farHold:.65,fadeOut:.38,hidden:.22,fadeIn:.42,normalLeg:3.6,turnHold:.25};
+const foxLength=gardenBridge.right-gardenBridge.left;
+const foxBrokenCycle=foxTiming.brokenLeg+foxTiming.farHold+foxTiming.fadeOut+foxTiming.hidden+foxTiming.fadeIn;
+function foxAt(x,dir,distance,moving,opacity=1,phase='walk'){
+ return {x,y:gardenBridge.y,dir,dist:distance,moving,opacity,phase};
+}
+function foxNormalPose(time,distanceOffset=0){
+ const {normalLeg:leg,turnHold:hold}=foxTiming,period=2*(leg+hold),t=Math.max(0,time);
+ const cycles=Math.floor(t/period),u=t-cycles*period,d=distanceOffset+cycles*2*foxLength,v=foxLength/leg;
+ if(u<leg)return foxAt(gardenBridge.left+u*v,1,d+u*v,true);
+ if(u<leg+hold)return foxAt(gardenBridge.right,1,d+foxLength,false,1,'far-bank');
+ const back=u-leg-hold;
+ if(back<leg)return foxAt(gardenBridge.right-back*v,-1,d+foxLength+back*v,true);
+ return foxAt(gardenBridge.left,-1,d+2*foxLength,false,1,'near-bank');
+}
 function foxPose(time,fix=1,reduced=false){
- // Bug: the fox crosses, disappears at the far end, then reappears
- // at its starting side. Repair restores the return journey.
- const t=reduced?2:((time%6)+6)%6, normal=t<3?t/3:2-t/3;
- const broken=t<5.2?t/5.2:t<5.6?1:0;
- const opacity=t<5.2?1:t<5.5?1-(t-5.2)/.3:t<5.65?0:Math.min(1,(t-5.65)/.35);
- // While blending, hide the discontinuity at the reset, not the fox's feet.
- const p=broken*(1-fix)+normal*fix, back=t>=3&&fix>.4;
- return {x:gardenBridge.left+(gardenBridge.right-gardenBridge.left)*p,y:gardenBridge.y,
-  dir:back?-1:1,dist:(gardenBridge.right-gardenBridge.left)*(back?1-p:p),
-  moving:!reduced&&(fix>0||t<5.2),opacity:reduced||fix>=1?1:opacity};
+ // Intermediate fractions from callers of older controllers no longer blend
+ // coordinates; repairs must use foxRepairPose with a captured initial pose.
+ const t=reduced?2:Math.max(0,time),b=foxTiming;
+ if(fix>=1){const p=foxNormalPose(t);return reduced?{...p,moving:false}:p}
+ const u=t%foxBrokenCycle,base=Math.floor(t/foxBrokenCycle)*foxLength;
+ if(u<b.brokenLeg){const k=u/b.brokenLeg;return foxAt(gardenBridge.left+foxLength*k,1,base+foxLength*k,!reduced)}
+ const f=u-b.brokenLeg;
+ if(f<b.farHold)return foxAt(gardenBridge.right,1,base+foxLength,false,1,'far-bank');
+ if(f<b.farHold+b.fadeOut)return foxAt(gardenBridge.right,1,base+foxLength,false,1-(f-b.farHold)/b.fadeOut,'vanish');
+ if(f<b.farHold+b.fadeOut+b.hidden)return foxAt(gardenBridge.left,1,base+foxLength,false,0,'reset');
+ return foxAt(gardenBridge.left,1,base+foxLength,false,Math.min(1,(f-b.farHold-b.fadeOut-b.hidden)/b.fadeIn),'reappear');
+}
+function foxRepairPose(initial,elapsed,reduced=false){
+ if(reduced)return foxPose(0,1,true);
+ const b=foxTiming,v=foxLength/b.normalLeg,t=Math.max(0,elapsed),
+  x=clamp(initial.x,gardenBridge.left,gardenBridge.right),opacity=clamp(initial.opacity,0,1),
+  restore=opacity<.999?.28:0,forward=(gardenBridge.right-x)/v,base=initial.dist;
+ if(t<restore)return foxAt(x,1,base,false,opacity+(1-opacity)*t/restore,'restore');
+ const u=t-restore;
+ if(u<forward)return foxAt(x+u*v,1,base+u*v,true);
+ const farDist=base+gardenBridge.right-x,back=u-forward-b.turnHold;
+ if(back<0)return foxAt(gardenBridge.right,1,farDist,false,1,'far-bank');
+ if(back<b.normalLeg)return foxAt(gardenBridge.right-back*v,-1,farDist+back*v,true);
+ if(back<b.normalLeg+b.turnHold)return foxAt(gardenBridge.left,-1,farDist+foxLength,false,1,'near-bank');
+ return foxNormalPose(back-b.normalLeg-b.turnHold,farDist+foxLength);
 }
 const world={w:5280,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1105,y:95,w:160,h:179},{x:1105,y:333,w:160,h:99},...parkObjects.map(o=>o.foot),...gardenObjects.map(o=>o.foot),
  // The storefronts are visual scenery, not traversable interiors.
@@ -252,5 +285,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,foxRepairPose,foxTiming,foxBrokenCycle,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

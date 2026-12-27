@@ -29,11 +29,20 @@ const Finale=(()=>{
  function play(node,captionNode,done){const c=view(node,'Медведь поздравляет Енота. Енот измеряет табуреточку и перемещает её на два сантиметра.');timeline(c,duration,(g,t,less)=>{paint(g,t,less);const msg=caption(t);if(captionNode.textContent!==msg)captionNode.textContent=msg},done);return c}
  const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1280,627,1.45],A07:[1185,285,1.22],M01:[1490,350,1.65],S07:[2260,440,1.65]};
  function repair(id,node){const area=areas[id];if(!area)return false;const c=view(node,Nav.finished[id],600,250);
-  timeline(c,id==='P07'||id==='A07'?7.5:4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
+  if(id==='A07'){
+   // Show the faulty reset first, then a complete repaired round trip.
+   // Isolated from the actual fox's saved state and the world clock.
+   const lead=R.foxTiming.brokenLeg-.8,cut=R.foxBrokenCycle-lead+.15,initial=R.foxPose(lead+cut,0),
+    seconds=cut+2*(R.foxTiming.normalLeg+R.foxTiming.turnHold)+.3;
+   timeline(c,seconds,(g,t,less)=>{
+    const bad=!less&&t<cut,pose=less?R.foxPose(0,1,true):bad?R.foxPose(lead+t,0):R.foxRepairPose(initial,t-cut);
+    local(g,...area,600,250);fox(g,pose,{less,bad});bridgeFront(g);
+   });return true;
+  }
+  timeline(c,id==='P07'?7.5:4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
    if(id==='P01')drawPond(g,o);
    if(id==='P07')rabbit(g,o);
    if(id==='A01')drawLeaves(g,o);
-   if(id==='A07'){fox(g,R.foxPose(t,f,less),o);bridgeFront(g)}
    if(id==='M01'){const bench=R.gardenObjects.find(x=>x.id==='garden-m01-bench');parkSprite(g,bench);drawMascot(g,'bear',{x:1490,y:benchBearY(402,f,t,less),dir:1,dist:0,moving:false},136)}
    if(id==='S07')bayun(g,o);
   });return true
