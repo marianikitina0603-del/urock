@@ -17,7 +17,7 @@ errors=[];out={}
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1] if len(sys.argv)>1 else None,args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
  p=b.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept());p.goto(url);wait(p,'!loading')
- p.click('#demo');wait(p,'assignment!==null');p.wait_for_timeout(2400);p.click('#objects')
+ p.evaluate("start(demoBank,5,true,'p0-fixture-2')");wait(p,'assignment!==null');p.wait_for_timeout(2400);p.click('#objects')
  p.get_by_role('button',name='Часть 2 · 0/4').click();wait(p,'assignment.partIndex===1');t0=p.evaluate('assignment.parts[0].activeSeconds');assert t0>=1.5
  p.wait_for_timeout(2400);assert p.evaluate('part().activeSeconds')>=1.5;assert p.evaluate('assignment.parts[0].activeSeconds')==t0
  p.evaluate("()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}")

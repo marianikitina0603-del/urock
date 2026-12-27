@@ -19,8 +19,8 @@ try:
   errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
   page.on('dialog',lambda d:d.accept())
   page.goto('http://127.0.0.1:8767/')
-  wait(page,"!loading");page.click('#demo');wait(page,"worldAPI.mode==='world'")
-  assert page.evaluate("worldAPI.active('S07') && R.districts.length===3")
+  wait(page,"!loading");page.evaluate("start(demoBank,5,true,'p0-fixture-2')");wait(page,"worldAPI.mode==='world'")
+  assert page.evaluate("worldAPI.active('S07') && R.districts.length===5")
   assert page.evaluate("R.free(2350,540)&&!R.free(2150,250)&&!R.free(2290,477)")
   # Check every district path, and the original five targets.
   assert page.evaluate("""() => R.districts.every(d=>R.route({x:330,y:470},d.walk).length) && Object.values(R.anchors).every(a=>R.free(a.x,a.y))""")

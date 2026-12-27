@@ -228,7 +228,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G)}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
@@ -262,7 +262,7 @@ function update(dt){
  }
  else if(bear.state==='stuck'&&active('M01')&&(R.districtAt(player.x).id==='A'||bear.x>=cam.x-100&&bear.x<=cam.x+vw/scale+100)){bear.moving=false}
  else {if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}if(bear.state==='stuck'&&!active('M01')){bear.y=435;bear.x=1490}if(bear.state==='stuck'&&active('M01')){bear.x=1490;bear.y=435;bearPath=[]}bear.state='follow';const to={x:player.x-player.dir*72,y:player.y+24};const gap=R.dist(bear,to);if(gap>(bear.moving?14:32)){if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,R.free(to.x,to.y)?to:player,20)}let p=bearPath[0]||to;if(R.dist(bear,p)<12){bearPath.shift();p=bearPath[0]||to}let d=R.dist(bear,p);if(d>4)moveEntity(bear,(p.x-bear.x)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d),(p.y-bear.y)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d));else bear.moving=false}else bear.moving=false}
- if(repair&&clock-repair.start>(TheatreScenes.duration(repair.id)||3))repair=null;
+ if(repair&&clock-repair.start>(WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))repair=null;
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
@@ -353,11 +353,11 @@ function paintProp(g,v){if(!v.carried)shadow(g,v.x,v.y,27*v.scale,7*v.scale,.24)
 function resize(){const rect=C.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);renderDpr=dpr;C.width=Math.round(rect.width*dpr);C.height=Math.round(rect.height*dpr);vw=rect.width;vh=rect.height;scale=Math.max(.56,vw/1250,Math.min(1.12,vw/1000,vh/570));ctx.setTransform(dpr,0,0,dpr,0,0)}
 function draw(){
  if(!ready)return;const g=ctx,dpr=renderDpr;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#b0b996';g.fillRect(0,0,vw,vh);
- const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook+.12*R.clamp((player.x-2770)/240,0,1)),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
+ const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook+.12*R.clamp((player.x-2770)/240,0,1)-.10*R.clamp((player.x-3990)/240,0,1)),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
  if(visible(490,235,290))drawPond(g);if(typeof P1Scenes!=='undefined')P1Scenes.ground(g,visible);
- const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);TheatreScenes.add(g,list,visible);
+ const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);TheatreScenes.add(g,list,visible);WorkshopScenes.add(g,list,visible);
  // Separate props are sorted by ground contact, not by painted top edge.
  for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});

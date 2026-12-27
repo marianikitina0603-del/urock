@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  def page(accept=True):
   p=b.new_page(viewport={'width':1366,'height':768});p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept() if accept else d.dismiss());p.goto(url);wait(p,'!loading');return p
  def demo(p):
-  p.click('#demo');wait(p,'assignment!==null && document.querySelector("#titleScreen").hidden')
+  p.evaluate("start(demoBank,5,true,'p0-fixture-2')");wait(p,'assignment!==null && document.querySelector("#titleScreen").hidden')
  p=page();demo(p)
  task(p,'P01');before=p.evaluate('part().activeSeconds');p.wait_for_timeout(3600);after=p.evaluate('part().activeSeconds');assert after-before>=2.0,(before,after)
  p.click('#close');p.click('#settings');p.wait_for_timeout(1300);m=p.evaluate('part().activeSeconds');p.wait_for_timeout(2300);assert p.evaluate('part().activeSeconds')==m

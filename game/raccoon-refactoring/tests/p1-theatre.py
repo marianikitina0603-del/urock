@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  p.evaluate("worldAPI.snapFor('P01')");p.click('#interact');p.fill('#answer','2');p.click('#submit');wait(p,"dFor('P01').fixed")
  old=p.evaluate('assignment.assignmentId');oldmap=p.evaluate('part().docs.map(d=>[d.taskId,d.bugId,d.fixed])')
  p.reload();wait(p,"!loading&&assignment?.algorithm==='p1-ready-22'");assert p.evaluate('part().docs.map(d=>[d.taskId,d.bugId,d.fixed])')==oldmap
- p.click('#test29');wait(p,"assignment?.parts[0]?.docs.length===29&&document.querySelector('#titleScreen').hidden")
+ p.evaluate("start(testBank29,29,true,R.LEGACY_THEATRE_ALGORITHM,'Проверка 29 сцен')");wait(p,"assignment?.parts[0]?.docs.length===29&&document.querySelector('#titleScreen').hidden")
  assert p.evaluate("R.READY29.every(b=>worldAPI.active(b))")
  assert p.evaluate("TheatreScenes.cfg.T03.d===6.25&&TheatreScenes.state('T01',1,0).direction===-1&&TheatreScenes.state('T01',1,1).direction===1&&TheatreScenes.state('T01',1,.5,false,1.4).direction===0")
  assert p.evaluate("TheatreScenes.state('T02',1,0).beats.some((b,i,a)=>b!==a[0])&&TheatreScenes.state('T02',1,1).beats.every((b,i,a)=>b===a[0])")

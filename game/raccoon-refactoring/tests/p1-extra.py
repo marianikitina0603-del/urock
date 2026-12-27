@@ -23,5 +23,5 @@ with sync_playwright() as pw:
  t=lambda id,n:{'id':id,'type':'number','prompt':id,'answers':['1'],'options':[],'hints':[],'images':[im]*n}
  bank={'schemaVersion':1,'title':'limit','tasks':[t('accepted',400),t('rejected',1)],'settings':{'count':2,'shuffle':False,'frequency':'normal'}}
  p.locator('#bankFile').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps(bank).encode()});wait("document.querySelector('#modalTitle').textContent==='Предпросмотр импорта'");assert 'Принято 1' in p.locator('#panelBody').inner_text();assert 'Отклонено 1' in p.locator('#panelBody').inner_text()
- assert not errors,errors;print('23 scene states + reduced-motion; CSV BOM and formula escaping; 400-reference cap PASS',flush=True)
+ assert not errors,errors;print('30 scene states + reduced-motion; CSV BOM and formula escaping; 400-reference cap PASS',flush=True)
  b.close()

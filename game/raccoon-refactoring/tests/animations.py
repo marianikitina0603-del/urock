@@ -13,7 +13,7 @@ try:
   page=b.new_page(viewport={'width':1366,'height':768})
   page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto('http://127.0.0.1:8766/')
-  page.locator('#demo').click()
+  page.evaluate("start(demoBank,5,true,'p0-fixture-2')")
   page.wait_for_timeout(600)
   assert page.evaluate('ready && images["rabbit-jump"].complete')
   # The animation is distance-driven. Art stride equals world stride in displayed pixels.

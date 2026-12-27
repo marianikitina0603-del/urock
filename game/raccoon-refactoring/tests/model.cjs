@@ -23,7 +23,7 @@ test('Spasskaya travel, building collisions and district lookup',()=>{
 });
 test('new six-target fixture keeps legacy mapping compatible',()=>{
  const b=bank(Array.from({length:6},(_,i)=>task('s'+i)));
- const a=R.createAssignment(b,6),old=R.createAssignment(b,5,false,'p0-fixture-1');
+ const a=R.createAssignment(b,6,false,'p0-fixture-2'),old=R.createAssignment(b,5,false,'p0-fixture-1');
  assert.equal(a.algorithm,'p0-fixture-2');assert.equal(a.parts.length,1);assert.equal(new Set(a.parts[0].docs.map(d=>d.bugId)).size,6);
  assert(a.parts[0].docs.some(d=>d.bugId==='S07'));assert(old.parts.flatMap(p=>p.docs).every(d=>d.bugId!=='S07'));
 });
@@ -94,9 +94,9 @@ test('early closure is not completion and prevents attempts',()=>{let a=R.create
 test('Theatre district 29 ready slots, legacy mapping and both walking radii',()=>{
  assert.equal(R.READY29.length,29);assert.equal(new Set(R.READY29).size,29);
  assert.deepEqual(R.READY29.filter(id=>!id.startsWith('T')),R.READY22);
- assert.equal(R.districtAt(2880).id,'T');assert.equal(R.districts.length,4);
+ assert.equal(R.districtAt(2880).id,'T');assert.equal(R.districts.length,5);
  for(let n=1;n<=29;n++){
-  const src=bank(Array.from({length:n},(_,i)=>task('t'+i))),a=R.createAssignment(src,n,false,R.READY_ALGORITHM);
+  const src=bank(Array.from({length:n},(_,i)=>task('t'+i))),a=R.createAssignment(src,n,false,R.LEGACY_THEATRE_ALGORITHM);
   assert.deepEqual(a.parts[0].docs.map(d=>d.bugId),R.READY29.slice(0,n));assert(R.verifySnapshot(a));
   if(n<=22){const old=R.createAssignment(src,n,false,R.LEGACY_READY_ALGORITHM);assert(R.verifySnapshot(old));assert.deepEqual(old.parts[0].docs.map(d=>d.bugId),R.READY22.slice(0,n))}
  }
@@ -105,4 +105,21 @@ test('Theatre district 29 ready slots, legacy mapping and both walking radii',()
   for(const r of [17,20]){assert(R.free(a.x,a.y,r),id);const path=R.route({x:2700,y:540},a,r);assert(path.length,id);let p={x:2700,y:540};for(const q of path){assert(R.segment(p,q,r),id+JSON.stringify(q));p=q}}
  }
  assert(!R.free(3480,240));assert(R.free(2880,540));assert(R.free(3450,540));
+});
+test('five districts and all 36 normative slots; historical 29 and 22 remain exact',()=>{
+ assert.equal(R.READY_ALGORITHM,R.NORMATIVE_ALGORITHM);assert.equal(R.districts.length,5);assert.equal(R.districtAt(4080).id,'D');
+ assert.deepEqual(R.normative(36),R.ORDER);assert.equal(new Set(R.ORDER).size,36);
+ for(let n=1;n<=36;n++){
+  const src=bank(Array.from({length:n},(_,i)=>task('all'+i))), a=R.createAssignment(src,n,false,R.READY_ALGORITHM);
+  assert.deepEqual(a.parts[0].docs.map(d=>d.bugId),R.ORDER.slice(0,n));assert(R.verifySnapshot(a));
+  for(const [alg,expected] of [[R.LEGACY_READY_ALGORITHM,R.READY22],[R.LEGACY_THEATRE_ALGORITHM,R.READY29]]){
+   if(n<=expected.length){const old=R.createAssignment(src,n,false,alg);assert.deepEqual(old.parts[0].docs.map(d=>d.bugId),expected.slice(0,n));assert(R.verifySnapshot(old))}
+  }
+ }
+ for(const id of R.ORDER.filter(id=>id.startsWith('D'))){
+  const a=R.anchors[id];assert.equal(R.districtForBug(id).id,'D');
+  for(const r of [17,20]){assert(R.free(a.x,a.y,r),id);const path=R.route({x:3950,y:540},a,r);assert(path.length,id);let p={x:3950,y:540};for(const q of path){assert(R.segment(p,q,r),id+JSON.stringify(q));p=q}}
+ }
+ assert(R.free(4080,540));assert(R.free(4680,540));assert(!R.free(4700,200));
+ for(const b of [37,47,100]){const src=bank(Array.from({length:b},(_,i)=>task('n'+i))),a=R.createAssignment(src,36,false,R.READY_ALGORITHM);assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,36));assert(R.verifySnapshot(a))}
 });

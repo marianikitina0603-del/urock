@@ -46,7 +46,7 @@ with sync_playwright() as pw:
  bank={'schemaVersion':1,'title':'Большой проверочный банк','tasks':[{'id':f't{i}','type':'number','prompt':f'{i}+1 '+(' ' * 6000),'answers':[str(i+1)],'options':[],'hints':[],'images':[{'dataUrl':data,'alt':'Тест PNG'}] if i==0 else []} for i in range(100)],'settings':{'count':100,'shuffle':False,'frequency':'normal'}}
  worker=[];p.on('worker',lambda w:worker.append(w.url));upload(p,bank);wait(p,"document.querySelector('#modalTitle').textContent==='Предпросмотр импорта'")
  assert p.locator('#partSize').input_value()=='12';assert '12 + 11 + 11' in p.locator('#panelBody').inner_text();assert len(worker)>0,worker
- p.fill('#partSize','36');assert '34 + 33 + 33' in p.locator('#panelBody').inner_text();assert p.get_by_role('button',name='Запустить назначение').is_disabled()
+ p.fill('#partSize','36');assert '34 + 33 + 33' in p.locator('#panelBody').inner_text();assert p.get_by_role('button',name='Запустить назначение').is_enabled()
  p.fill('#partSize','12');p.fill('#nickname','Учебное 1');click(p,'Запустить назначение');wait(p,"assignment?.nickname==='Учебное 1'")
  ids2=p.evaluate('assignment.assignmentId');assert p.evaluate('assignment.parts.length===9')
  # 5 large independent assignments; two distinct snapshot manifests; one shared resource.

@@ -24,7 +24,7 @@ with sync_playwright() as p:
  context=b.new_context(viewport={'width':1366,'height':768})
  page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
  page.goto(url);wait(page,"document.querySelector('#saveStatus').textContent.includes('готово')")
- page.click('#demo');wait(page,"document.querySelector('#titleScreen').hidden")
+ page.evaluate("start(demoBank,5,true,'p0-fixture-2')");wait(page,"document.querySelector('#titleScreen').hidden")
  assert page.locator('#progressText').inner_text()=='Исправлено 0 из 4'
  page.keyboard.down('d');page.wait_for_timeout(650);page.keyboard.up('d')
  assert page.evaluate('worldAPI.player.x')>350
