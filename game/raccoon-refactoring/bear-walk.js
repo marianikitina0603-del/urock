@@ -197,7 +197,7 @@ function drawCompanion(ctx,image,name,phase,weight=1,dir=1){
   // Continuous strip warp: upper legs remain embedded in the torso; ankle
   // and pad move as one. The final rows translate without stretching toes.
   const source=t[which];
-  for(let y=hip-8;y<490;y+=2){
+  for(let y=hip-8;y<(rig.legBottom||490);y+=2){
    const z=blend(y+1),ny=destY(y),end=destY(y+2);
    ctx.drawImage(source,0,y,512,2,dx*z,ny,512,Math.max(.7,end-ny+.22));
   }

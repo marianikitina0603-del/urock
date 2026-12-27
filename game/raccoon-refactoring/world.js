@@ -140,10 +140,13 @@ function stool(g,x,y,scale=1){shadow(g,x,y,29*scale,8*scale,.24);crop(g,images.p
 function loadImage(name){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{images[name]=i;ok(i)};i.onerror=()=>no(Error('Не загружен '+name));i.src='assets/'+name+'.webp'})}
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function prepareGaits(){
- const rig={stride:156,hip:386,sole:500,center:319,
- body:'M0 0 H512 V436 Q420 433 402 441 Q370 446 337 434 Q306 439 275 435 L266 379 Q249 392 212 407 L212 512 H0 Z',
- far:{x:366,sole:496,path:'M326 388 Q372 378 409 396 L407 438 Q416 451 413 482 Q402 501 363 497 L329 491 Q321 479 328 459 L320 435 Z'},
- near:{x:285,sole:501,path:'M243 385 Q299 373 337 394 L329 432 Q314 449 315 461 Q327 480 315 495 Q288 507 254 499 Q232 490 237 468 L230 438 Z'}};
+ // Raccoon's tail and pelvis must be one uninterrupted painted piece.
+ // In particular, keep the full rounded root below y=407; the old hard
+ // vertical x=212 clip left an exposed slit between tail and moving thigh.
+ const rig={stride:156,hip:386,sole:500,center:319,legBottom:512,
+ body:'M0 0 H512 V421 Q421 421 403 431 Q380 444 347 442 Q326 447 310 444 Q281 449 259 445 Q239 446 232 451 Q226 462 219 466 L219 512 H0 Z',
+ far:{x:366,sole:496,path:'M317 379 Q365 374 410 399 L406 437 Q402 452 397 460 Q418 470 414 489 Q402 499 363 497 L322 494 Q311 485 315 466 L312 445 L310 410 Z'},
+ near:{x:285,sole:501,path:'M212 379 Q264 369 309 380 Q335 394 337 421 Q325 443 314 455 L313 469 Q327 484 320 499 Q285 509 238 502 Q222 499 221 483 L224 459 Q214 442 211 422 L207 402 Z'}};
  KareliaWalk.companionRigs.raccoon=rig;
  const foxRig={stride:148,hip:379,sole:478,center:315,
  body:'M0 0 H512 V414 Q428 422 401 416 Q360 425 327 418 Q278 426 222 414 L215 512 H0 Z',
