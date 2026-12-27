@@ -1,13 +1,30 @@
 'use strict';
 const $=id=>document.getElementById(id), wa=worldAPI, store=new ProgressStore(), panel=$('panel'), body=$('panelBody');
 let finalPlaying=null,finalIdleSince=0,finalAutoFailed=null;
-let assignment=null, pending=null, loading=true, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='',returnFocus=null;
+let assignment=null, pending=null, loading=true, starting=false, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='',returnFocus=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null)continue;if(k==='class')n.className=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(['checked','disabled','value','hidden','selected'].includes(k))n[k]=v;else n.setAttribute(k,String(v))}for(const c of children.flat(Infinity))if(c!=null&&c!==false)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n};
 const p=(t,c='')=>el('p',{class:c},t),div=(c,...x)=>el('div',{class:c},...x),btn=(t,fn,c='',disabled=false,attrs={})=>el('button',{type:'button',class:c,onclick:fn,disabled,...attrs},t);
 function mathText(text){const node=div('task-text'),re=/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;for(const part of String(text).split(re)){if(!part)continue;const display=part.startsWith('$$')||part.startsWith('\\[');if((part.startsWith('$')||part.startsWith('\\(')||part.startsWith('\\['))&&globalThis.katex){const cut=part.startsWith('$$')||part.startsWith('\\')?2:1,span=el('span',{class:display?'math-display':''});try{katex.render(part.slice(cut,-cut),span,{output:'mathml',displayMode:display,trust:false,throwOnError:true,strict:'warn',maxExpand:200,maxSize:8});node.append(span)}catch{node.append(document.createTextNode(part))}}else node.append(document.createTextNode(part))}return node}
 function download(name,data){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function say(who,text){const n=$('speech');if(n.dataset.text===text&&n.dataset.who===who)return;n.dataset.text=text;n.dataset.who=who;n.replaceChildren(el('b',{},who),el('span',{},text))}
 function notice(text){$('status').textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{$('status').textContent=''},4000)}
+// Keep every title-screen entry point unavailable until art AND IndexedDB
+// are ready. The window between rendering the title and opening the DB is
+// significant on a cold network connection.
+const launchControlIds=['demo','resume','resumeOther','teacher','catalog','test36','objects','album','settings','home'];
+function setLaunchControls(){
+ const wait=loading||starting;
+ for(const id of launchControlIds)$(id).disabled=wait;
+ $('titleButtons').setAttribute('aria-busy',String(wait));
+}
+function launchStatus(message='',error=false){
+ const n=$('launchStatus');n.hidden=!message;n.textContent=message;n.classList.toggle('startup-error',error);
+}
+$('retryStartup').onclick=()=>location.reload();
+function startFromTitle(bank,L,nickname=''){
+ if(loading||starting)return;
+ return start(bank,L,true,R.NORMATIVE_ALGORITHM,nickname).catch(e=>{launchStatus('Не удалось начать игру: '+e.message,true);notice(e.message)});
+}
 function part(){return assignment?.parts[assignment.partIndex]}function dFor(bug){return part()?.docs.find(d=>d.bugId===bug)}
 function sync(){if(assignment)wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud()}
 function setText(n,v){if(n.textContent!==v)n.textContent=v}
@@ -36,6 +53,7 @@ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>sta
 
 
 function hud(){
+ if(loading)return;
  wa.setHomeOffset(assignment?.homeOffset);
  const pt=part();if(!pt)return;
  const district=R.districtAt(wa.player.x);setText($('district'),district.name);
@@ -86,21 +104,28 @@ async function updateRoleButtons(){
  try{const other=assignment&&await store.readRole(!assignment.isDemo);alt.hidden=!other;if(other){alt.textContent=other.isDemo?'Продолжить сохранённое демо':'Продолжить учебное назначение';alt.onclick=()=>openAssignment(other.assignmentId).catch(e=>alert(e.message))}}catch{alt.hidden=true}
 }
 async function openAssignment(id,force=false){
+ if(loading||starting)return;
  if(pending||currentTask)throw Error('Сначала завершите ответ или сохраните резерв.');
  await flushClock();const a=await serialize(()=>store.select(id,force));
  if(!a||!await verifyProgress(a)||!playable(a))throw Error('Назначение не готово для этой версии.');
  assignment=a;timeBuckets.clear();clockKey=null;await updateRoleButtons();closePanel();launch()
 }
 async function installAssignment(a,expected){
+ if(loading)throw new StorageFault('NOT_READY','Игра ещё загружается.');
  if(pending)throw Error('Сначала завершите сохранение ответа.');
  await flushClock();assignment=await serialize(()=>store.install(a,expected));timeBuckets.clear();clockKey=null;await updateRoleButtons();
 }
 async function start(bank,L,isDemo,algorithm=R.READY_ALGORITHM,nickname=''){
- const a=R.createAssignment(bank,L,isDemo,algorithm);a.bankHash=await R.hash(bank);a.nickname=nickname.trim().slice(0,80);
- await installAssignment(a);closePanel();launch()
+ if(loading)throw new StorageFault('NOT_READY','Дождитесь загрузки игры и хранилища.');
+ if(starting)return;
+ starting=true;setLaunchControls();launchStatus('Готовим назначение…');
+ try{
+  const a=R.createAssignment(bank,L,isDemo,algorithm);a.bankHash=await R.hash(bank);a.nickname=nickname.trim().slice(0,80);
+  await installAssignment(a);closePanel();launch();launchStatus()
+ }finally{starting=false;setLaunchControls();if(!$('titleScreen').hidden)launchStatus(memory?'Режим без сохранения. Прогресс можно выгрузить вручную.':'')}
 }
 async function showCatalog(){
- if(loading||currentTask)return;
+ if(loading||starting||currentTask)return;
  const records=await store.list();
  const cards=records.map(a=>{
   const fixed=a.parts.flatMap(p=>p.docs).filter(d=>d.fixed).length,total=a.parts.reduce((n,p)=>n+p.docs.length,0);
@@ -121,7 +146,7 @@ function launch(){
  if(R.finalState(assignment)==='finalPending')say('Медведь','Все части завершены! Посмотрим, что получилось?');else if(assignment.finalShown)say('Медведь','Всё исправлено. Теперь можно просто гулять!');
  focusWorld();Soundscape.update();hud()
 }
-function toHome(){if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
+function toHome(){if(loading||starting)return;if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
 const mk=(id,type,prompt,answers,options=[],hints=[])=>({id,type,prompt,answers,options,hints,images:[],topic:'Пробный банк',caseSensitive:false});
 const options=[{id:'A',text:'12'},{id:'B',text:'18'},{id:'C',text:'24'}];
 const demoBank={schemaVersion:1,title:'Пробный банк P0',settings:{count:12,shuffle:false,frequency:'normal'},tasks:[
@@ -138,12 +163,12 @@ const demoBank={schemaVersion:1,title:'Пробный банк P0',settings:{cou
  mk('demo-11','number','Вычисли $2^5$.',['32']),
  mk('demo-12','number','Вычисли $7,5-2,8$.',['4,7'])
 ]};
-$('demo').onclick=async()=>{if(loading)return;try{await start(demoBank,12,true,R.NORMATIVE_ALGORITHM)}catch(e){notice(e.message);alert(e.message)}};
+$('demo').onclick=()=>startFromTitle(demoBank,12);
 const testBank22={schemaVersion:1,title:'Проверка 22 ремонтов',settings:{count:22,shuffle:false,frequency:'normal'},tasks:Array.from({length:22},(_,i)=>mk('p1-'+(i+1),'number','Проверочный пример: $'+(i+1)+'+1$.',[String(i+2)]))};
 const testBank29={schemaVersion:1,title:'Проверка 29 ремонтов',settings:{count:29,shuffle:false,frequency:'normal'},tasks:Array.from({length:29},(_,i)=>mk('p17-'+(i+1),'number','Проверочный пример: $'+(i+1)+'+1$.',[String(i+2)]))};
 const testBank={schemaVersion:1,title:'Проверка 36 ремонтов',settings:{count:36,shuffle:false,frequency:'normal'},tasks:Array.from({length:36},(_,i)=>mk('p18-'+(i+1),'number','Проверочный пример: $'+(i+1)+'+1$.',[String(i+2)]))};
-$('test36').onclick=()=>start(testBank,36,true,R.NORMATIVE_ALGORITHM,'Проверка 36 сцен').catch(e=>alert(e.message));
-$('resume').onclick=()=>{if(assignment)launch()};$('home').onclick=toHome;
+$('test36').onclick=()=>startFromTitle(testBank,36,'Проверка 36 сцен');
+$('resume').onclick=()=>{if(!loading&&!starting&&assignment)launch()};$('home').onclick=toHome;
 function draftValue(){
  if(!currentTask)return '';const t=currentTask.task;if(t.type.endsWith('Choice'))return [...body.querySelectorAll('input:checked')].map(e=>e.value);return body.querySelector('#answer')?.value??'';
 }
@@ -364,7 +389,7 @@ async function parseImport(f){
   return await new Promise((resolve,reject)=>{let url=typeof IMPORT_WORKER_SOURCE==='string'?URL.createObjectURL(new Blob([IMPORT_WORKER_SOURCE],{type:'text/javascript'})):'import-worker.js',w;try{w=new Worker(url)}catch(e){if(url.startsWith('blob:'))URL.revokeObjectURL(url);reject(e);return}const close=()=>{clearTimeout(timer);w.terminate();if(url.startsWith('blob:'))URL.revokeObjectURL(url)};const timer=setTimeout(()=>{close();reject(Error('Проверка файла превысила лимит времени.'))},60000);w.onmessage=e=>{close();if(e.data.error)reject(new Error(e.data.error));else resolve(e.data)};w.onerror=()=>{close();reject(new Error('Worker недоступен.'))};w.postMessage({file:f,ext})})
  }catch(e){if(e.message!=='Worker недоступен.')throw e;return parse()}
 }
-function teacher(){if(loading||currentTask||pending)return;const file=el('input',{type:'file',accept:'.json,.csv,.tsv',id:'bankFile'}),feedback=p('','feedback');file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;feedback.textContent='Проверяем файл…';try{if(f.size>64*1024*1024)throw Error('Файл больше 64 МиБ.');if(!/\.json$/i.test(f.name)&&f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');const {obj:b,preview}=await parseImport(f);if(b.kind==='progress'){await importBackup(b);return}if(b.kind==='assignment'){await importPackage(b);return}if(b.kind==='report'){showImportedReport(b);return}if(f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');previewData=await decodeImages(preview||R.preview(b));showPreview(previewData)}catch(e){feedback.textContent='Импорт отменён: '+e.message}});openPanel('Банк учителя','teacher',[p('JSON v1, CSV или TSV из редактора «Овечки», пакет назначения, резерв или отчёт.'),el('label',{class:'field'},'Выбрать файл',file),feedback,btn('Скачать пример банка',()=>download('raccoon-demo-bank.json',demoBank)),btn('Скачать банк для проверки 36 сцен',()=>download('raccoon-36-test-bank.json',testBank)),el('a',{href:'../sheep-deadline/',target:'_blank',rel:'noopener'},'Подготовить задания в редакторе «Овечки»'),p('P1: доступны все 36 ремонтов. Новые назначения используют нормативную очередь v1.3; предыдущие раскладки сохраняются.','warning'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message)))])}
+function teacher(){if(loading||starting||currentTask||pending)return;const file=el('input',{type:'file',accept:'.json,.csv,.tsv',id:'bankFile'}),feedback=p('','feedback');file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;feedback.textContent='Проверяем файл…';try{if(f.size>64*1024*1024)throw Error('Файл больше 64 МиБ.');if(!/\.json$/i.test(f.name)&&f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');const {obj:b,preview}=await parseImport(f);if(b.kind==='progress'){await importBackup(b);return}if(b.kind==='assignment'){await importPackage(b);return}if(b.kind==='report'){showImportedReport(b);return}if(f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');previewData=await decodeImages(preview||R.preview(b));showPreview(previewData)}catch(e){feedback.textContent='Импорт отменён: '+e.message}});openPanel('Банк учителя','teacher',[p('JSON v1, CSV или TSV из редактора «Овечки», пакет назначения, резерв или отчёт.'),el('label',{class:'field'},'Выбрать файл',file),feedback,btn('Скачать пример банка',()=>download('raccoon-demo-bank.json',demoBank)),btn('Скачать банк для проверки 36 сцен',()=>download('raccoon-36-test-bank.json',testBank)),el('a',{href:'../sheep-deadline/',target:'_blank',rel:'noopener'},'Подготовить задания в редакторе «Овечки»'),p('P1: доступны все 36 ремонтов. Новые назначения используют нормативную очередь v1.3; предыдущие раскладки сохраняются.','warning'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message)))])}
 $('teacher').onclick=teacher;
 function reportCSV(report){const blob=new Blob([Reports.csv(report)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'raccoon-report.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function showImportedReport(b,back=teacher){
@@ -415,7 +440,7 @@ async function importPackage(b,role){
 }
 setInterval(sampleClock,200);
 setInterval(async()=>{
- if(!assignment||pending||busy||tickSaving||!store.locked&&!memory)return;
+ if(loading||!assignment||pending||busy||tickSaving||!store.locked&&!memory)return;
  const pt=part(),p={x:wa.player.x,y:wa.player.y},world=wa.mode==='world'&&!document.hidden&&R.free(p.x,p.y)&&wa.prop.state!=='autonomy';
  const stool={state:wa.prop.state==='ground'?'ground':'carried',x:wa.prop.x,y:wa.prop.y};
  const changed=world&&(!lastSavedPos||R.dist(lastSavedPos,p)>5||lastStoolState!==wa.prop.state);
@@ -424,7 +449,30 @@ setInterval(async()=>{
  tickSaving=true;
  try{await mutate(a=>{if(changed){const target=a.parts.find(x=>x.partId===pt.partId);if(target){target.position=p;target.stool=stool}}});if(changed&&part().partId===pt.partId){lastSavedPos=p;lastStoolState=stool.state}}catch(e){notice(e.message)}finally{tickSaving=false}
 },1000);
-setInterval(()=>{hud();searchTick();Soundscape.update();finaleTick()},200);
+setInterval(()=>{if(!loading){hud();searchTick();Soundscape.update();finaleTick()}},200);
 document.addEventListener('visibilitychange',()=>{clockKey=null;clockLast=performance.now();if(document.hidden){if(currentTask)saveDraftNow();if(!pending&&!busy)flushClock().catch(e=>notice(e.message))}});
-async function init(){try{applyPrefs();await wa.load();try{assignment=await store.open();$('saveStatus').textContent=store.locked?'Хранилище готово':'Другая вкладка · чтение';}catch(e){$('saveStatus').textContent='Хранилище недоступно';if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null}else throw e}if(assignment){if(!await verifyProgress(assignment))throw Error('Сохранение не прошло проверку.');$('resume').hidden=false;await updateRoleButtons()}loading=false}catch(e){$('saveStatus').textContent='Ошибка запуска: '+e.message;notice(e.message)}}
+async function init(){
+ setLaunchControls();launchStatus('Загружаем игру и проверяем сохранения…');
+ try{
+  applyPrefs();await wa.load();launchStatus('Открываем хранилище прогресса…');
+  let restored=null;
+  try{
+   restored=await store.open();
+   $('saveStatus').textContent=store.locked?'Хранилище готово':'Другая вкладка · чтение';
+  }catch(e){
+   $('saveStatus').textContent='Хранилище недоступно';
+   if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null;$('saveStatus').textContent='Режим без сохранения: вы можете выгрузить резерв вручную.'}else throw e
+  }
+  if(restored&&!await verifyProgress(restored))throw Error('Сохранение не прошло проверку.');
+  assignment=restored;
+  if(assignment){$('resume').hidden=false;await updateRoleButtons()}
+  loading=false;setLaunchControls();launchStatus(memory?'Режим без сохранения. Прогресс можно выгрузить вручную.':'');
+ }catch(e){
+  loading=true;assignment=null;setLaunchControls();$('resume').hidden=true;$('resumeOther').hidden=true;
+  const message='Ошибка запуска: '+e.message;
+  $('saveStatus').textContent=message;
+  launchStatus(message+(storageCode(e)==='BLOCKED'?' Закройте другие вкладки игры и обновите страницу.':' Обновите игру и попробуйте снова.'),true);
+  $('retryStartup').hidden=false;await store.releaseCurrent().catch(()=>{});
+ }
+}
 init();

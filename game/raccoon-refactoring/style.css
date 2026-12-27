@@ -95,3 +95,8 @@ details[open] summary::before{content:'▾'}
 .finale-speech{min-height:3em;font-family:Georgia,serif;font-weight:600;font-size:calc(18px * var(--ui-scale));padding:10px 13px;background:#f0e2c6;border-radius:10px}
 #panelBody .card details{overflow-wrap:anywhere}
 @media print{#panel .card{break-inside:auto}#panel details{break-inside:avoid}#panel::backdrop{display:none!important}}
+
+/* Startup state: disable the menu until local storage and artwork are ready. */
+.title-main .launch-status{font-size:calc(14px * var(--ui-scale));line-height:1.45;margin:10px 0;padding:9px 12px;border:1px solid #c5b594;border-radius:10px;background:#fff8e9;color:#534632}
+.title-main .launch-status.startup-error{border-color:#b77757;background:#fae3c9;color:#703c29}
+.title-buttons #retryStartup{grid-column:1/-1}

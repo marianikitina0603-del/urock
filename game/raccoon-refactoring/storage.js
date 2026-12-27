@@ -31,7 +31,7 @@ async function unpackSnapshot(manifest,getResource){
 }
 class ProgressStore{
  constructor(){this.owner=crypto.randomUUID();this.db=null;this.fence=null;this.memory=false;this.locked=false;this.invalidated=false;this.currentId=null;this.bankCache=new Map();this.memMap=new Map()}
- async tx(names,mode,fn){const t=this.db.transaction(names,mode),finish=done(t);try{const r=await fn(t);await finish;return r}catch(e){try{t.abort()}catch{}await finish.catch(()=>{});throw e}}
+ async tx(names,mode,fn){if(this.invalidated)throw new StorageFault('VERSION','Версия хранилища изменилась. Обновите игру.');if(!this.db)throw new StorageFault('NOT_READY','Хранилище ещё не открыто. Дождитесь загрузки игры.');const t=this.db.transaction(names,mode),finish=done(t);try{const r=await fn(t);await finish;return r}catch(e){try{t.abort()}catch{}await finish.catch(()=>{});throw e}}
  async get(name,key){return this.tx([name],'readonly',t=>request(t.objectStore(name).get(key)))}
  async open(){
   this.db=await new Promise((ok,no)=>{const r=indexedDB.open('urock-raccoon-p0',2);let blocked=false;r.onupgradeneeded=()=>{for(const n of ['progress','meta','assignments','snapshots','resources','labels'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n)};r.onsuccess=()=>{if(blocked)r.result.close();else ok(r.result)};r.onerror=()=>no(r.error);r.onblocked=()=>{blocked=true;no(new StorageFault('BLOCKED','Хранилище заблокировано другой вкладкой.'))}});
