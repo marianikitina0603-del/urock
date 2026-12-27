@@ -6,96 +6,53 @@ const G=scene.getContext('2d');let seed=4721;const rand=()=>((seed=Math.imul(see
 function ellipse(g,x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
 function line(g,points,color,width=2){g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
 function rounded(g,x,y,w,h,r,fill,stroke){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.stroke()}}
-function shadow(g,x,y,w=30,h=8,a=.24){ellipse(g,x,y,w,h,'rgba(49,43,39,'+a+')')}
-function tree(g,x,y,s=1,autumn=false){
- g.save();g.translate(x,y);g.scale(s,s);shadow(g,16,-2,67,13,.13);
- const trunk=g.createLinearGradient(-14,0,18,0);trunk.addColorStop(0,'#654936');trunk.addColorStop(.5,'#b19167');trunk.addColorStop(1,'#75533c');rounded(g,-13,-96,25,98,8,trunk);
- line(g,[[0,-42],[-24,-93]],'#886649',6);line(g,[[0,-47],[29,-111]],'#886649',7);
- const colors=autumn?['#8d905e','#b7a365','#d1b571','#a2a46a']:['#68866b','#7b9978','#91a983','#a7b98c'];
- for(let i=0;i<32;i++){const ang=rand()*6.28,rad=Math.sqrt(rand())*55;ellipse(g,Math.cos(ang)*rad, -107+Math.sin(ang)*rad*.69,19+rand()*18,17+rand()*17,colors[i%4])}
- for(let i=0;i<52;i++){const a=rand()*6.28,r=rand()*56;ellipse(g,Math.cos(a)*r,-112+Math.sin(a)*r*.72,3+rand()*4,2+rand()*3,'rgba(239,227,175,.22)')}
- g.restore()
+let shadowArt;function shadow(g,x,y,w=30,h=8,a=.24){if(!shadowArt){shadowArt=canvas(96,48);const q=shadowArt.getContext('2d');q.save();q.translate(48,24);q.scale(1,.5);const v=q.createRadialGradient(0,0,3,0,0,48);v.addColorStop(0,'rgba(52,42,30,1)');v.addColorStop(.65,'rgba(52,42,30,.68)');v.addColorStop(1,'rgba(52,42,30,0)');q.fillStyle=v;q.fillRect(-48,-48,96,96);q.restore()}g.save();g.globalAlpha*=a*1.35;g.drawImage(shadowArt,x-w*1.1,y-h*1.1,w*2.2,h*2.2);g.restore()}
+// One shared, cached watercolor ground plane. Zone edges are logical only;
+// all texture phases are world-space and the material bands overlap softly.
+function texturedLayer(g,name,left,right,xStops,yStops,scale=360){
+ const w=right-left,layer=canvas(w,H),q=layer.getContext('2d');
+ q.save();q.translate(-left,0);q.fillStyle=PaintedArt.material(q,name,scale);q.fillRect(left,0,w,H);q.restore();
+ for(const [axis,stops] of [['x',xStops],['y',yStops]])if(stops){const grad=axis==='x'?q.createLinearGradient(0,0,w,0):q.createLinearGradient(0,0,0,H);for(const [at,a] of stops)grad.addColorStop(at,`rgba(0,0,0,${a})`);q.globalCompositeOperation='destination-in';q.fillStyle=grad;q.fillRect(0,0,w,H)}
+ g.drawImage(layer,left,0);layer.width=layer.height=1;
 }
-function bench(g,x,y){g.save();g.translate(x,y);shadow(g,0,3,72,10,.23);for(let dx of [-50,48]){line(g,[[dx,-22],[dx-7,0]],'#503d33',8);line(g,[[dx,-54],[dx,0]],'#503d33',7)}
- for(let i=0;i<3;i++)rounded(g,-65,-63+i*13,130,11,3,i%2?'#a4835d':'#bb976d','#7c634b');
- rounded(g,-68,-26,136,18,5,'#b99568','#72533b');line(g,[[-68,-24],[66,-24]],'#e3bd89',2);g.restore()}
-function path(g,points,width){line(g,points,'#a4a17c',width+7);line(g,points,'#d7c6a4',width);line(g,points,'#e3d3b3',width-18)}
-function garden(){
- const g=G,grad=g.createLinearGradient(0,0,1700,H);
- grad.addColorStop(0,'#abc3a2');grad.addColorStop(.55,'#95ad86');grad.addColorStop(1,'#b4b990');
- g.fillStyle=grad;g.fillRect(0,0,1700,H);
- path(g,[[55,500],[280,458],[520,450],[785,502],[982,470],[1210,440],[1650,490],[1715,490]],115);
-}
-// Watercolor ground and pond art share the original geometry. Paths are
-// painted with the gravel material, not flattened into a perspective photo.
-function parkBackdrop(){
- const pw=970, layer=canvas(pw,H),g=layer.getContext('2d'),im=images['park-terrain'],hw=im.width/2;
- g.drawImage(im,0,0,hw,im.height,0,0,pw,H);
- g.fillStyle='rgba(216,218,180,.13)';g.fillRect(0,0,pw,H);
- const gravel=canvas(420,420),pg=gravel.getContext('2d');
- pg.drawImage(im,hw,0,hw,im.height,0,0,420,420);
- const material=g.createPattern(gravel,'repeat');
- // Paint the union of paths in successive passes so their borders vanish
- // at junctions instead of tracing old outlines through the intersections.
+function path(g,points,width,material){line(g,points,'rgba(125,124,82,.12)',width+12);line(g,points,'rgba(219,192,139,.55)',width+5);line(g,points,material,width)}
+function terrainBackdrop(){
+ const g=G;g.fillStyle=PaintedArt.material(g,'terrain-grass',585);g.fillRect(0,0,W,H);
+ // Warm gravel takes over from the park without a cut at x=1700.
+ texturedLayer(g,'terrain-gravel',1470,W,[[0,0],[.025,0],[.095,1],[1,1]],null,530);
  const trails=[
-  [[[55,500],[280,458],[520,450],[785,502],[982,470]],115],
+  [[[55,500],[280,458],[520,450],[785,502],[982,470],[1210,440],[1650,490],[1790,490],[1880,496]],115],
   [[[340,807],[345,630],[370,465],[270,397],[115,276]],69],
-  [[[129,350],[147,403],[212,470]],64],
-  [[[845,350],[837,410],[785,502]],62],
-  [[[300,625],[197,640],[162,661]],57],
-  [[[575,468],[599,579],[682,650]],57]
+  [[[129,350],[147,403],[212,470]],64],[[[845,350],[837,410],[785,502]],62],
+  [[[300,625],[197,640],[162,661]],57],[[[575,468],[599,579],[682,650]],57],
+  [[[1040,480],[1037,370],[1045,305]],72],[[[1340,305],[1340,380],[1415,450]],64],
+  [[[1165,450],[1160,590],[1150,705],[1115,810]],84],[[[1160,660],[1225,700],[1380,720]],65],
+  [[[1630,480],[1630,350],[1580,315]],75],[[[1400,540],[1450,650],[1500,710],[1620,770]],66]
  ];
- for(const [pts,w] of trails)line(g,pts,'rgba(91,106,65,.19)',w+9);
- for(const [pts,w] of trails)line(g,pts,'#c9b68a',w+2);
- for(const [pts,w] of trails)line(g,pts,material,w);
- // The pond outline is aligned to the stable model, with the rim outside
- // the water clipping ellipse so the duck can never drift onto the shore.
- g.drawImage(images['park-pond'],210,89,560,293);
- // Walking orientations are labelled on the same accessible HUD and map.
- const signX=132,signY=589;
- line(g,[[signX,signY],[signX,signY-43]],'#806146',6);
- rounded(g,signX-84,signY-61,168,26,6,'#eee0bc','#886745');
- g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText('Парк имени Кирова',signX,signY-43);
- // Fade the last few metres into the existing Alexandrovsky garden.
- const blend=g.createLinearGradient(885,0,pw,0);
- blend.addColorStop(0,'rgba(0,0,0,1)');blend.addColorStop(1,'rgba(0,0,0,0)');
- g.globalCompositeOperation='destination-in';g.fillStyle=blend;g.fillRect(0,0,pw,H);
- G.drawImage(layer,0,0);
+ const gravel=PaintedArt.material(g,'terrain-gravel',530);
+ for(const [pts,w] of trails)line(g,pts,'rgba(89,101,63,.10)',w+11);
+ for(const [pts,w] of trails)line(g,pts,'rgba(214,191,142,.40)',w+5);
+ for(const [pts,w] of trails)line(g,pts,gravel,w);
+ // A single continuous, globally aligned stone surface covers Spasskaya and
+ // Theatre Square. A shared same-phase lane continues into the courtyard.
+ texturedLayer(g,'terrain-stone',1530,4340,[[0,0],[.04,0],[.12,1],[.85,1],[1,0]],[[0,0],[.385,0],[.451,1],[1,1]],380);
+ texturedLayer(g,'terrain-stone',3900,W,[[0,0],[.07,0],[.31,1],[1,1]],[[0,0],[.51,0],[.57,1],[.70,1],[.765,0],[1,0]],380);
+ // The stone apron is also continuous, feathered rather than outlined.
+ texturedLayer(g,'terrain-apron',1555,4300,[[0,0],[.09,1],[.85,1],[1,0]],[[0,0],[.38,0],[.414,1],[.45,1],[.48,0],[1,0]],410);
+ // A subtle far-field warm wash softens the space behind all façades.
+ const wash=g.createLinearGradient(0,0,0,390);wash.addColorStop(0,'rgba(225,219,190,.18)');wash.addColorStop(1,'rgba(225,219,190,0)');g.fillStyle=wash;g.fillRect(0,0,W,390);
 }
-// Painted Alexandrovsky garden: ground and water are cached once; all
-// tall objects, fox and the bridge's front edge share a contact-depth list.
+function worldSign(g,x,y,t,w=174){
+ PaintedArt.bottom(g,'sign-post',x,y,14,55);PaintedArt.box(g,'sign-board',x-w/2,y-64,w,29);
+ g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText(t,x,y-46);
+}
+function parkBackdrop(){
+ G.drawImage(images['park-pond'],210,89,560,293);worldSign(G,132,589,'Парк имени Кирова',168);
+}
 function gardenBackdrop(){
- const left=885,right=1700,pw=right-left,layer=canvas(pw,H),g=layer.getContext('2d'),
-  im=images['park-terrain'],hw=im.width/2;
- g.drawImage(im,0,0,hw,im.height,0,0,pw,H);
- g.fillStyle='rgba(233,214,166,.14)';g.fillRect(0,0,pw,H);
- const gravel=canvas(420,420);gravel.getContext('2d').drawImage(im,hw,0,hw,im.height,0,0,420,420);
- const material=g.createPattern(gravel,'repeat');
- g.save();g.translate(-left,0);
- const trails=[
-  [[[880,484],[982,470],[1210,440],[1650,490],[1720,490]],115],
-  [[[1040,480],[1037,370],[1045,305]],72],
-  [[[1340,305],[1340,380],[1415,450]],64],
-  [[[1165,450],[1160,590],[1150,705],[1115,810]],84],
-  [[[1160,660],[1225,700],[1380,720]],65],
-  [[[1630,480],[1630,350],[1580,315]],75],
-  [[[1400,540],[1450,650],[1500,710],[1620,770]],66]
- ];
- for(const [pts,w] of trails)line(g,pts,'rgba(91,106,65,.19)',w+9);
- for(const [pts,w] of trails)line(g,pts,'#c9b68a',w+2);
- for(const [pts,w] of trails)line(g,pts,material,w);
- const {stream,rect}=R.gardenBridge;
- g.drawImage(images['garden-stream'],stream.x,stream.y,stream.w,stream.h);
- shadow(g,rect.x+rect.w/2,rect.y+rect.h-3,rect.w*.46,9,.16);
- g.drawImage(images['garden-bridge'],rect.x,rect.y,rect.w,rect.h);
- function sign(x,y,t){
-  line(g,[[x,y],[x,y-48]],'#795b43',6);rounded(g,x-87,y-66,174,26,6,'#eee0bc','#886745');
-  g.font='600 13px Georgia';g.fillStyle='#4b3b2d';g.textAlign='center';g.fillText(t,x,y-48);
- }
- sign(1062,585,'Александровский сад');sign(1585,585,'Спасская улица →');
- g.restore();
- const blend=g.createLinearGradient(0,0,86,0);blend.addColorStop(0,'rgba(0,0,0,0)');blend.addColorStop(1,'rgba(0,0,0,1)');
- g.globalCompositeOperation='destination-in';g.fillStyle=blend;g.fillRect(0,0,pw,H);G.drawImage(layer,left,0);
+ const {stream,rect}=R.gardenBridge;G.drawImage(images['garden-stream'],stream.x,stream.y,stream.w,stream.h);
+ shadow(G,rect.x+rect.w/2,rect.y+rect.h-3,rect.w*.46,9,.16);G.drawImage(images['garden-bridge'],rect.x,rect.y,rect.w,rect.h);
+ worldSign(G,1062,585,'Александровский сад');worldSign(G,1585,585,'Спасская улица →');
 }
 function bridgeFront(g){
  // Overlay just the near railing/fascia, not the walking deck.
@@ -113,48 +70,19 @@ function parkSprite(g,o){
 // A contiguous third district. Its painted building row is pre-rendered once;
 // the pedestrian street shares the same world coordinates and collision grid.
 function streetBackdrop(){
- const g=G,left=1700,right=2880;
- const base=g.createLinearGradient(left,0,right,H);base.addColorStop(0,'#a8b597');base.addColorStop(.43,'#dccbb1');base.addColorStop(1,'#c7b9a2');
- g.fillStyle=base;g.fillRect(left,0,right-left,H);
- g.fillStyle='#cec0a3';g.fillRect(left,338,right-left,H-338);
- // Hand-set paving, an uninterrupted wide pedestrian lane, not a road for cars.
- const tiles=['#d8cbb1','#d0bea5','#c6b59e','#e0d1b6','#cdbfa9','#d4c7af'];
- for(let row=0;row<24;row++){let y=346+row*23;for(let x=left-22+(row%2)*24;x<right;x+=48){
-  g.save();g.beginPath();g.rect(left,338,right-left,H-338);g.clip();
-  rounded(g,x+1,y+1,46,21,3,tiles[Math.floor(rand()*tiles.length)],'#b9ab94');g.restore();
- }}
- // Lighter stone apron under the storefronts; entrance from the garden.
- g.fillStyle='#e2d2b7';g.fillRect(left,348,right-left,46);line(g,[[left,394],[right,394]],'#a9957b',3);
- for(let x=left+12;x<right;x+=40)line(g,[[x,354],[x,390]],'#c5b49b',1.2);
- const edge=g.createLinearGradient(1650,0,1740,0);edge.addColorStop(0,'rgba(226,211,179,0)');edge.addColorStop(1,'rgba(226,211,179,1)');
- g.fillStyle=edge;g.fillRect(1650,446,90,90);
- // The three façades are a single optimized transparent artwork.
- shadow(g,2165,360,439,20,.14);
- g.drawImage(images['street-houses'],1730,68,870,290);
- // Quiet planted turn at the far end of the lane, with a matching collision footprint.
- rounded(g,2630,125,170,243,28,'#a4b18b','#8e9b77');rounded(g,2640,137,150,221,24,'#96ac83');
- tree(g,2690,280,1.05);tree(g,2760,320,.82,true);
- const shopSign=(x,y,label,w)=>{rounded(g,x-w/2,y-13,w,26,4,'#e8d8ae','#805e46');g.fillStyle='#503e30';g.font='600 15px Georgia';g.textAlign='center';g.fillText(label,x,y+5)};
- // S01 plaques are drawn as separate moving props by the P1 registry.
- function lantern(x,y){
-  shadow(g,x,y,16,5,.18);line(g,[[x,y],[x,y-87]],'#5a4739',5);line(g,[[x,y-87],[x+15,y-97]],'#5a4739',3);
-  rounded(g,x+5,y-120,22,32,4,'#e8c77d','#78583c');line(g,[[x+3,y-121],[x+16,y-131],[x+29,y-121]],'#6c503d',4);
-  line(g,[[x+16,y-116],[x+16,y-92]],'#a37d4f',1.5);
- }
- lantern(1748,407);lantern(2595,407);
- // Edge planters are solid objects in the same model used by both characters.
- // Here the foreground planters are drawn by depth-sort, rather than into the background.
- for(let i=0;i<7000;i++){let x=left+rand()*(right-left),y=400+rand()*(H-400);ellipse(g,x,y,.6+rand(),.5+rand()*.65,i%2?'rgba(75,61,44,.04)':'rgba(255,244,204,.09)')}
+ const g=G;shadow(g,2165,360,439,20,.14);g.drawImage(images['street-houses'],1730,68,870,290);
+ // Feather a small planted patch into the shared ground; tree sockets and
+ // the original obstacle rectangle remain unchanged.
+ const bed=canvas(208,270),q=bed.getContext('2d'),grad=q.createRadialGradient(104,135,20,104,135,126);
+ q.fillStyle=PaintedArt.material(q,'terrain-grass',585);q.fillRect(0,0,208,270);grad.addColorStop(0,'rgba(0,0,0,1)');grad.addColorStop(.63,'rgba(0,0,0,.96)');grad.addColorStop(1,'rgba(0,0,0,0)');q.globalCompositeOperation='destination-in';q.fillStyle=grad;q.fillRect(0,0,208,270);g.drawImage(bed,2610,106);bed.width=bed.height=1;
+ parkSprite(g,{asset:'park-tree',x:2690,y:280,w:116});parkSprite(g,{asset:'garden-maple',x:2760,y:320,w:105});
+ parkSprite(g,{asset:'park-flowers',x:2704,y:357,w:106});
+ for(const x of [1748,2595])parkSprite(g,{asset:'garden-lantern',x,y:407,w:40});
 }
-function streetPlanter(g,x,y,w){
- shadow(g,x,y+2,w/2+6,10,.18);rounded(g,x-w/2,y-30,w,32,5,'#aa7f59','#856144');rounded(g,x-w/2-3,y-36,w+6,11,4,'#775f44','#6c533c');
- for(let i=0;i<14;i++){const dx=x-w/2+7+(i*31%Math.floor(w-13)),dy=y-36-(i*7%12);ellipse(g,dx,dy,8,7,['#81956f','#a6aa79','#668460'][i%3]);if(i%3===0)ellipse(g,dx,dy-5,4,4,i%2?'#e4d7b1':'#c37a6b')}
-}
+function streetPlanter(g,x,y,w){shadow(g,x,y+2,w/2+6,10,.18);PaintedArt.bottom(g,'planter',x,y,w,51)}
 function bayunCoin(g,x,y,r,roundness){
- const rad=.9+r*R.clamp(roundness,0,1);shadow(g,x+1,y+5,r,3,.18);
- rounded(g,x-r,y-r,2*r,2*r,rad,'#dbad54','#936337');
- rounded(g,x-r+3,y-r+3,2*r-6,2*r-6,Math.max(1,rad-2),'#f4d184','#b7873b');
- line(g,[[x,y-r+5],[x,y+r-5]],'#b5853a',1.5);
+ let f=R.clamp(roundness,0,1);shadow(g,x+1,y+5,r,3,.18);
+ g.save();const a=g.globalAlpha;g.globalAlpha=a*(1-f);PaintedArt.center(g,'coin-square',x,y,2*r,2*r);g.globalAlpha=a*f;PaintedArt.center(g,'coin-round',x,y,2*r,2*r);g.restore();
 }
 function bayun(g,o={}){
  const fix=o.fix??fraction('S07',2.6),isRepair=o.repair??(repair?.id==='S07'),bad=o.bad??active('S07'),less=o.less??reduced,time=o.time??clock,t=less?2:time%5;
@@ -162,13 +90,9 @@ function bayun(g,o={}){
  shadow(g,x,y,35,7,.20);g.save();g.translate(x,y);
  const breathe=less||joy?0:Math.sin(time*2.2)*.7;
  g.drawImage(images[joy?'bayun-happy':'bayun-idle'],-h*.5,-h+breathe,h,h-breathe);g.restore();
- // Walnut counter, where the coin moves along the top; the bank has a round mouth.
- shadow(g,2302,495,59,9,.19);
- for(let dx of [-46,46])line(g,[[2302+dx,451],[2302+dx,494]],'#765237',6);
- rounded(g,2245,445,114,15,4,'#b98d5c','#77573b');line(g,[[2251,447],[2353,447]],'#ecc998',2);
- rounded(g,2310,402,39,41,12,'#b76a50','#82503c');
- ellipse(g,2329,405,18,8,'#dca37a');ellipse(g,2329,405,10,5,'#654838');
- ellipse(g,2329,405,7,3.8,'#3f3028');line(g,[[2316,441],[2343,441]],'#874d38',2);
+ // The original round mouth and moving coin share the same sockets.
+ shadow(g,2302,495,59,9,.19);PaintedArt.box(g,'counter',2245,443,114,52);
+ PaintedArt.box(g,'jar',2310,402,39,41);
  // Fixed state keeps a small stack of round coins. No animation depends on answers except the repair.
  if(!bad&&!isRepair){bayunCoin(g,2268,433,8,1);bayunCoin(g,2286,434,8,1);return}
  let coinX,coinY,roundness=0,coinR=10,alpha=1;
@@ -228,7 +152,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 const bearFollow=BearCompanion.state();
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
@@ -300,7 +224,7 @@ function duck(g,x,y,dir,mirror=false){
 function duckPosition(t){return 490+Math.sin(t*.75)*137}
 function drawPond(g,o={}){
  const p=R.world.pond;g.save();g.beginPath();g.ellipse(p.x,p.y,p.rx-1,p.ry-1,0,0,Math.PI*2);g.clip();
- const layers=R.pondLayers(o.bad??active('P01'),o.swapped??p03Fixture);if(layers.textureSwapped){const m=layers.textureMask,grass=images['park-terrain'];g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.drawImage(grass,0,0,grass.width/2,grass.height,m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=o.fix??fraction('P01'),less=o.less??reduced,delay=(1-f),t=less?1.5:(o.time??clock),d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
+ const layers=R.pondLayers(o.bad??active('P01'),o.swapped??p03Fixture);if(layers.textureSwapped){const m=layers.textureMask;g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.fillStyle=PaintedArt.material(g,'terrain-grass',585);g.fillRect(m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=o.fix??fraction('P01'),less=o.less??reduced,delay=(1-f),t=less?1.5:(o.time??clock),d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
  if(less&&(o.bad??active('P01'))){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,281]],'#394b47',2);g.setLineDash([])}
  for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
  duck(g,r,274,dir,true);duck(g,d,267,dir);g.restore();
@@ -344,7 +268,7 @@ function rabbit(g,o={}){
 }
 function drawLeaves(g,o={}){
  const f=o.fix??fraction('A01'),less=o.less??reduced,t=less?.7:(o.time??clock);
- for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1230+i*19+Math.sin(k*6.28+i)*12,y=590+dy*106;g.save();g.translate(x,y);g.rotate(k*5);ellipse(g,0,0,7,3,i%2?'#ca864b':'#daa256');g.restore()}
+ for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1230+i*19+Math.sin(k*6.28+i)*12,y=590+dy*106;g.save();g.translate(x,y);g.rotate(k*5);PaintedArt.center(g,'leaf',0,0,17,10);g.restore()}
  if(less&&(o.bad??active('A01')))line(g,[[1343,687],[1343,643],[1336,653],[1343,643],[1351,653]],'#5a4739',2);
 }
 function fox(g,pose,o={}){
@@ -356,7 +280,7 @@ let homeOffset=0;
 function previewClock(){let t=0,last=null;return now=>{if(last!==null&&!document.hidden)t+=Math.min(.1,(now-last)/1000);last=now;return t}}
 function drawHomePad(g,offset=homeOffset){
  const a=R.homeAnchor,x=a.x,y=a.y,shift=offset*a.unitsPerMeter;
- g.save();rounded(g,x-43,y-15,86,30,10,'#c7ae8390','#92754e');g.setLineDash([3,3]);g.strokeStyle='#735538';g.beginPath();g.ellipse(x,y,24,9,0,0,6.28);g.stroke();g.setLineDash([]);
+ g.save();PaintedArt.box(g,'home-mat',x-43,y-15,86,30);g.setLineDash([3,3]);g.strokeStyle='#735538';g.beginPath();g.ellipse(x,y,24,9,0,0,6.28);g.stroke();g.setLineDash([]);
  line(g,[[x+shift,y-10],[x+shift,y+10]],'#76542e',2.4);
  if(offset){g.fillStyle='#594329';g.font='600 11px system-ui';g.textAlign='center';g.fillText('+2 см',x+shift,y+26)}
  g.restore()
@@ -398,7 +322,7 @@ function draw(){
  const b={...bear};if(bear.state==='stuck'){shadow(g,b.x,b.y,42,10,.16);b.y=benchBearY(b.y,fraction('M01'),clock,reduced);if(!reduced&&bear.seatAt&&clock-bear.seatAt<.4)b.y+=60*(1-(clock-bear.seatAt)/.4)}
  if(visible(bear.x,bear.y))list.push({y:bear.y,id:'bear',draw:()=>drawMascot(g,'bear',b,136)});
  // actual single prop: carried uses the back socket of the walking rig.
- list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){rounded(g,p.x+p.dir*16,p.y-52,39,7,2,'#d8b077','#8b704b');for(let i=0;i<6;i++)line(g,[[p.x+p.dir*16+i*6,p.y-52],[p.x+p.dir*16+i*6,p.y-49]],'#6b4c32',1)}}});
+ list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){PaintedArt.box(g,'ruler',p.x+p.dir*16,p.y-52,39,8)}}});
  list.sort((a,b)=>a.y-b.y||a.id.localeCompare(b.id)).forEach(o=>o.draw());
  if(searchMark&&active(searchMark)&&mode==='world'&&!repair){
   const a=R.anchors[searchMark];if(a&&visible(a.tx,a.ty,100)){

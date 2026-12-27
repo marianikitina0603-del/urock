@@ -29,33 +29,16 @@ const color=['#b94b3a','#507d60','#c78e28','#3d6c9c'];
 const ink='#704d34',paper='#f4e5cf';
 function sprite(g,name,x,y,h){const im=images[name],w=h*im.width/im.height;g.drawImage(im,x-w/2,y-h,w,h);return w}
 function fit(g,name,x,y,w){const im=images[name],h=w*im.height/im.width;g.drawImage(im,x-w/2,y-h,w,h);return h}
-function board(g,x,y,w,h){rounded(g,x-w/2,y-h,w,h,4,'#eee0c2','#98734b')}
+function board(g,x,y,w,h){PaintedArt.box(g,'sample-tile',x-w/2,y-h,w,h)}
 function text(g,x,y,label,size=13){g.fillStyle='#59422e';g.font='600 '+size+'px Georgia, serif';g.textAlign='center';g.fillText(label,x,y)}
 function arrow(g,x,y,xx,yy){line(g,[[x,y],[xx,yy]],'#755c40',1.8);const a=Math.atan2(yy-y,xx-x);line(g,[[xx-7*Math.cos(a-.5),yy-7*Math.sin(a-.5)],[xx,yy],[xx-7*Math.cos(a+.5),yy-7*Math.sin(a+.5)]],'#755c40',1.8)}
-function ring(g,x,y,r,c=color[0]){ellipse(g,x,y,r,r,c);ellipse(g,x,y,r*.54,r*.54,'#f4e6cc');ellipse(g,x,y,r*.25,r*.25,'#355d80')}
-function marks(g,x,y,r,k,c=color[k%4]){
- g.save();g.translate(x,y);
- if(k===0)ring(g,0,0,r,c);
- else if(k===1){g.fillStyle=c;for(let i=-1;i<=1;i++){g.beginPath();g.moveTo(i*r*.58-r*.31,r*.72);g.lineTo(i*r*.58,-r*.76);g.lineTo(i*r*.58+r*.31,r*.72);g.closePath();g.fill()}}
- else if(k===2){g.strokeStyle=c;g.lineWidth=r*.26;g.beginPath();for(let i=0;i<7;i++){const xx=-r+2*r*i/6,yy=i%2?r*.38:-r*.38;i?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke();line(g,[[-r,r*.75],[r,r*.75]],c,r*.14)}
- else {for(let i=0;i<5;i++){const a=i*tau/5;ellipse(g,Math.cos(a)*r*.58,Math.sin(a)*r*.58,r*.21,r*.21,c)}ellipse(g,0,0,r*.17,r*.17,c)}
- g.restore()
-}
+const motifs=['motif-ring','motif-triangle','motif-zigzag','motif-flower'];
+function ring(g,x,y,r,c=color[0]){PaintedArt.tinted(g,'motif-ring',x,y,r*2,r*2,c)}
+function marks(g,x,y,r,k,c=color[k%4]){PaintedArt.tinted(g,motifs[k%4],x,y,r*2,r*2,c)}
 function samples(g,x,y,w,k){board(g,x,y,w,24);marks(g,x,y-12,7,k)}
 function backdrop(g){
- const left=4080,right=5280;
- const grad=g.createLinearGradient(left,0,right,H);grad.addColorStop(0,'#c7b9a2');grad.addColorStop(.35,'#c8d0ae');grad.addColorStop(1,'#dfd0b1');g.fillStyle=grad;g.fillRect(left,0,right-left,H);
- // Paved approach continues the theatre walkway; gravel in the courtyard.
- g.fillStyle='#d9c8a9';g.fillRect(left,352,right-left,H-352);
- const gravel=['#e6d7b8','#d4c2a2','#cfbd9d','#ddd0b3'];
- for(let i=0;i<4500;i++)ellipse(g,left+rand()*(right-left),354+rand()*(H-354),.6+rand()*1.7,.4+rand()*.65,gravel[i%4]);
- g.save();g.beginPath();g.rect(left,480,right-left,122);g.clip();
- for(let row=0;row<6;row++){const y=481+row*21;for(let x=left-38+(row%2)*25;x<right;x+=52)rounded(g,x+1,y+1,50,19,3,['#d5c6ae','#d0bfa5','#dbcdb4','#e0d1b5'][Math.floor(rand()*4)],'#c0b29a')}g.restore();
- // Continuous paving, with faded boundary into the gravel yard.
- line(g,[[left,480],[right,480]],'#beab8c',2);line(g,[[left,602],[right,602]],'#beab8c',2);
- shadow(g,4680,365,540,15,.15);
- g.drawImage(images['workshop-awning'],4115,15,1130,376);
- // Small sign painted as part of the pavilion, not an interactive control.
+ // The courtyard lane is painted on the same material plane as the square.
+ shadow(g,4680,365,540,15,.15);g.drawImage(images['workshop-awning'],4115,15,1130,376);
  board(g,4680,208,226,32);text(g,4680,198,'Дымковская мастерская',15);
 }
 function shelf(g,x,y){shadow(g,x,y,102,9,.17);fit(g,'workshop-shelf',x,y,200)}
@@ -75,7 +58,7 @@ function rolling(g,s){
  const origins=[[-44,-38],[-27,-44],[-11,-35],[-38,-23],[-20,-25]];
  for(let i=0;i<5;i++){const [dx,dy]=origins[i],sx=x+dx,sy=base+dy,ex=x+22+i*12,ey=base-3+(i%2)*3,v=s.roll[i];
   const px=mix(sx,ex,v),py=mix(sy,ey,v)-s.arc*24;
-  if(s.less&&s.bad){g.save();g.setLineDash([3,4]);line(g,[[sx,sy],[sx+17,ey],[ex,ey]],'#946e47',1.2);g.restore();ellipse(g,sx,sy,5,5,'#e1d1b9')}
+  if(s.less&&s.bad){g.save();g.setLineDash([3,4]);line(g,[[sx,sy],[sx+17,ey],[ex,ey]],'#946e47',1.2);g.restore();PaintedArt.center(g,'sample-tile',sx,sy,10,10)}
   ring(g,px,py,5.4,[color[0],color[2],color[3],color[1],color[0]][i]);
  }
 }
@@ -93,7 +76,7 @@ function halfPattern(g,x,y,mirror,angle){
  // Same geometry on both halves; rotation is only applied to the right half.
  g.save();g.translate(x,y);g.rotate(angle);g.scale(mirror,1);
  marks(g,0,-21,10,0);marks(g,0,1,11,1);marks(g,0,23,10,2);
- for(const d of [-1,1]){ellipse(g,d*13,-12,2.4,2.4,color[3]);ellipse(g,d*13,12,2.4,2.4,color[3])}
+ for(const d of [-1,1]){PaintedArt.tinted(g,'motif-flower',d*13,-12,4.8,4.8,color[3]);PaintedArt.tinted(g,'motif-flower',d*13,12,4.8,4.8,color[3])}
  g.restore()
 }
 function symmetry(g,s){
@@ -114,12 +97,12 @@ function palette(g,s){
  // Ceramic sample panel; visual shapes explicitly distinguish the jars.
  const jarXs=[x-78,x-53,x-29],jarColors=[color[0],color[2],color[3]];
  for(let i=0;i<3;i++){marks(g,jarXs[i],top-13,5.4,i,jarColors[i])}
- rounded(g,x+46,top-47,48,43,4,'#eee2cb','#927650');
+ PaintedArt.box(g,'sample-tile',x+46,top-47,48,43);
  const paintX=x+70,paintY=top-26;
  if(s.elapsed!==null&&s.bad>0){g.save();g.globalAlpha=s.bad;marks(g,paintX,paintY,13,s.wrong,jarColors[s.wrong]);g.restore();g.save();g.globalAlpha=s.f;marks(g,paintX,paintY,13,s.ink,jarColors[s.ink]);g.restore()}
  else marks(g,paintX,paintY,13,s.paint,jarColors[s.paint]);
  const p=s.less?.72:s.brushP,travel=ease(R.clamp((p-.14)/.55,0,1));const bx=mix(jarXs[s.ink],paintX,travel),by=mix(top-27,paintY,travel)-Math.sin(travel*Math.PI)*29;
- g.save();g.translate(bx,by);g.rotate(-.53+.9*travel);line(g,[[0,-42],[0,-9]],'#996c42',4.2);rounded(g,-3,-14,6,9,2,'#b6a18b','#8b7967');g.fillStyle=jarColors[s.ink];g.beginPath();g.moveTo(-3,-8);g.quadraticCurveTo(-5,-1,0,3);g.quadraticCurveTo(5,-1,3,-8);g.closePath();g.fill();g.restore();
+ g.save();g.translate(bx,by);g.rotate(-.53+.9*travel);PaintedArt.bottom(g,'brush',0,3,11,45);PaintedArt.tinted(g,'water-drop',0,0,4,5,jarColors[s.ink]);g.restore();
  if(s.less&&s.bad){g.save();g.setLineDash([3,3]);line(g,[[jarXs[s.ink],top-31],[jarXs[s.ink],top-57],[paintX,top-57],[paintX,paintY-15]],'#715b45',1.4);g.restore()}
 }
 function tigress(g,s){

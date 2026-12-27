@@ -21,7 +21,7 @@ const Finale=(()=>{
   const approach=32*ease((t-.8)/.8),raccoonX=base.x-78+approach;
   if(t>=3.6&&t<6.4&&!less){paintPush(g,{x,y,scale:1},1,18*ease((t-3.6)/2.3))}
   else{drawMascot(g,'raccoon',{x:raccoonX-(t>=6.4?18:0),y:y-2,dir:1,moving:t>.8&&t<1.6,dist:approach},113);
-   if(t>=1.6&&t<3.6&&!less){const k=ease((t-1.6)/.6),ry=y-42-10*Math.sin(Math.PI*k);rounded(g,x-38,ry,44,6,2,'#d7ad6c','#88663b');for(let i=0;i<7;i++)line(g,[[x-36+6*i,ry],[x-36+6*i,ry+(i%2?3:5)]],'#6c4a31',.8)}
+   if(t>=1.6&&t<3.6&&!less){const k=ease((t-1.6)/.6),ry=y-42-10*Math.sin(Math.PI*k);PaintedArt.box(g,'ruler',x-38,ry,44,8)}
   }
   g.setTransform(1,0,0,1,0,0);
   if(t>=1.6){rounded(g,203,252,194,44,9,'#fff6e8','#ad916b');const px=251,py=273;line(g,[[px,py],[px+98,py]],'#8b6744',2);for(let i=0;i<=4;i++)line(g,[[px+i*24.5,py-6],[px+i*24.5,py+5]],'#8b6744',1.2);g.fillStyle='#694b33';g.textAlign='center';g.font='12px system-ui';g.fillText('0',px,290);g.fillText('2 см',px+98,290);const dot=px+98*ease((t-3.6)/2.3);ellipse(g,dot,py-8,4,4,'#a24b39')}
