@@ -55,9 +55,9 @@ with sync_playwright() as pw:
     assert results['rotunda obstacle detour']['end_gap']<=132
     page.evaluate("start(testBank,36,true)");wait(page,"worldAPI.mode==='world'&&worldAPI.active('M01')")
     place([1490,465,1],[1370,460,1],True)
-    wait(page,"worldAPI.bear.state==='stuck'",timeout=15)
+    wait(page,"worldAPI.m01Ready()",timeout=15)
     page.evaluate("finishCapture()")
-    assert page.evaluate("worldAPI.bear.x===1490&&worldAPI.bear.y===402&&!worldAPI.bear.moving")
+    assert page.evaluate("R.dist(worldAPI.bear,BearSeat.GOAL)<.7&&!worldAPI.bear.moving&&Refactor.free(worldAPI.bear.x,worldAPI.bear.y,20)")
     page.click('#interact');wait(page,"currentTask?.doc.bugId==='M01'")
     answer=page.evaluate("currentTask.task.answers[0]")
     page.fill('#answer',answer);page.click('#submit');wait(page,"!worldAPI.active('M01')")

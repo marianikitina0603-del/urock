@@ -65,7 +65,7 @@ function hud(){
  const n=pt.docs.filter(d=>d.fixed).length;setText($('progressText'),'Исправлено '+n+' из '+pt.docs.length);const progressWidth=(n/pt.docs.length*100)+'%';if($('progressBar').style.width!==progressWidth)$('progressBar').style.width=progressWidth;
  setText($('saveStatus'),pending?'Ответ принят, не сохранён':memory?'Режим без сохранения':store.locked?'Прогресс локальный · revision '+assignment.revision:'Только чтение · другая вкладка');
  const target=wa.target(),playing=wa.mode==='world'&&$('titleScreen').hidden;
- const label=target?target.kind==='bug'?(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]:'Поговорить: '+target.name:'Подойти к объекту';
+ const label=target?target.kind==='bug'?(target.id==='M01'&&target.active&&!wa.m01Ready()?'Медведь подходит к скамейке…':(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]):'Поговорить: '+target.name:'Подойти к объекту';
  setText($('interact'),label);$('interact').disabled=!target||busy||!playing;
  $('cycleTarget').hidden=!playing||wa.nearest().length<2;$('guideHint').hidden=!playing;$('accessList').hidden=!playing||!Prefs.get('accessList');
  $('skip').hidden=!wa.repair;$('finalRequest').hidden=!playing||R.finalState(assignment)!=='finalPending';$('finalRequest').disabled=!!pending||busy||!(store.locked||memory);
@@ -192,7 +192,12 @@ function specialDiagnostic(id,node,fixed=false){
  if(id==='P07'){img('rabbit',290,116,150,155);mark('Тело Зайца',290,199);g.strokeStyle='#49372b';g.lineWidth=3;g.beginPath();g.ellipse(286,fixed?54:25,9,24,-.16,0,Math.PI*2);g.ellipse(308,fixed?54:25,9,24,.16,0,Math.PI*2);g.stroke();if(!fixed){lineAt(300,47,300,84);mark('Уши запаздывают',435,36)}else mark('Уши на месте',435,39)}
  if(id==='A01'){g.fillStyle='#987754';g.fillRect(100,164,400,5);for(let i=0;i<3;i++){let x=160+i*120,y=115-i*15;g.save();g.translate(x,y);g.rotate(-.4);PaintedArt.center(g,'leaf',0,0,37,30);g.restore();arrow(x,y+(fixed?14:-14),x,y+(fixed?43:-43))}mark(fixed?'Падают вниз':'Летят вверх',300,25)}
  if(id==='A07'){g.drawImage(images['garden-stream'],240,48,120,101);g.drawImage(images['garden-bridge'],105,88,390,57);img('fox',fixed?445:150,77,92,100);arrow(163,153,435,153);if(fixed){arrow(435,175,163,175);mark('Обычный путь в обе стороны',300,24)}else{g.strokeStyle='#58432b';g.lineWidth=3;g.setLineDash([6,5]);g.beginPath();g.moveTo(435,153);g.quadraticCurveTo(468,176,435,177);g.lineTo(163,177);g.quadraticCurveTo(130,177,163,153);g.stroke();g.setLineDash([]);arrow(194,177,163,177);mark('Возврат на исходный берег',300,24)}mark('Начало',145,201);mark('Другой берег',445,201)}
- if(id==='M01'){img('garden-bench',250,153,225,98);img('bear',250,fixed?103:63,108,123);if(!fixed){lineAt(200,113,300,113);arrow(345,79,345,121)}mark(fixed?'Опора на сиденье':'Нет контакта',447,65);if(!fixed)mark('с сиденьем',447,87)}
+ if(id==='M01'){
+  const pose=fixed?BearSeat.repair(1.4):BearSeat.hover(BearSeat.ENTRY,true);
+  g.save();g.translate(235,108);g.scale(1.05,1.05);g.translate(-1490,-311);drawM01Bench(g,pose);drawM01Bear(g,pose,1,true,!fixed);g.restore();
+  mark(fixed?'Опора на сиденье':'Зазор над сиденьем',453,87);
+  mark(fixed?'Скамейка держит вес':'Медведь не может сесть',453,111)
+ }
  if(id==='S07'){img('bayun-idle',118,115,130,145);PaintedArt.box(g,'jar',391,62,130,111);PaintedArt.center(g,fixed?'coin-round':'coin-square',290,88,53,53);arrow(330,88,414,88);mark(fixed?'Круглая монета':'Квадратная монета',288,38);mark('Круглое отверстие',454,194)}
 }
 function zoomImage(im){
@@ -204,6 +209,7 @@ function displayTask(id){
  const doc=dFor(id);if(!doc)return;if(part().closedEarly&&!doc.fixed){notice('Часть досрочно закрыта учителем.');return}if(doc.fixed){openPanel(R.names[id],'view',[el('span',{class:'badge'},'Исправлено'),p('Всё работает как надо.'),btn('Посмотреть в альбоме',showAlbum)]);return}
  if(busy||pending){notice('Ожидается сохранение предыдущего ответа.');return}
  if(!store.locked&&!memory){notice('Другая вкладка уже редактирует эту сессию.');return}
+ if(id==='M01'&&!wa.m01Ready()){notice('Подожди: Медведь подходит к скамейке и пытается сесть.');return}
  if(!wa.enterRepair(id))return;resetSearch();const t=assignment.bank.tasks.find(x=>x.id===doc.taskId);currentTask={doc,task:t,started:performance.now()};
  let nodes=[div('row',el('span',{class:'badge'},id),el('span',{class:'muted small'},'Ремонт объекта')),diagnostics(id)];
  if(id==='P01'&&!doc.attempts.length)nodes.push(p('Енот поставил табуреточку. Реши задание и нажми «Проверить и исправить». Escape или «Вернуться к прогулке» сохранит черновик.'))

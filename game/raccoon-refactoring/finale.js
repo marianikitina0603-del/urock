@@ -27,7 +27,7 @@ const Finale=(()=>{
   if(t>=1.6){rounded(g,203,252,194,44,9,'#fff6e8','#ad916b');const px=251,py=273;line(g,[[px,py],[px+98,py]],'#8b6744',2);for(let i=0;i<=4;i++)line(g,[[px+i*24.5,py-6],[px+i*24.5,py+5]],'#8b6744',1.2);g.fillStyle='#694b33';g.textAlign='center';g.font='12px system-ui';g.fillText('0',px,290);g.fillText('2 см',px+98,290);const dot=px+98*ease((t-3.6)/2.3);ellipse(g,dot,py-8,4,4,'#a24b39')}
  }
  function play(node,captionNode,done){const c=view(node,'Медведь поздравляет Енота. Енот измеряет табуреточку и перемещает её на два сантиметра.');timeline(c,duration,(g,t,less)=>{paint(g,t,less);const msg=caption(t);if(captionNode.textContent!==msg)captionNode.textContent=msg},done);return c}
- const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1280,627,1.45],A07:[1185,285,1.22],M01:[1490,350,1.65],S07:[2260,440,1.65]};
+ const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1280,627,1.45],A07:[1185,285,1.22],M01:[1490,331,1.18],S07:[2260,440,1.65]};
  function repair(id,node){const area=areas[id];if(!area)return false;const c=view(node,Nav.finished[id],600,250);
   if(id==='A07'){
    // Show the faulty reset first, then a complete repaired round trip.
@@ -39,11 +39,17 @@ const Finale=(()=>{
     local(g,...area,600,250);fox(g,pose,{less,bad});bridgeFront(g);
    });return true;
   }
+  if(id==='M01'){
+   const lead=.85,initial=BearSeat.hover(BearSeat.ENTRY+lead),seconds=lead+BearSeat.DURATION+.45;
+   timeline(c,seconds,(g,t,less)=>{
+    const pose=less?BearSeat.repair(1.4):t<lead?BearSeat.hover(BearSeat.ENTRY+t):BearSeat.repair(t-lead,initial);
+    local(g,...area,600,250,false);drawM01Bench(g,pose);drawM01Bear(g,pose,1,less,!less&&t<lead)
+   });return true;
+  }
   timeline(c,id==='P07'?7.5:4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
    if(id==='P01')drawPond(g,o);
    if(id==='P07')rabbit(g,o);
    if(id==='A01')drawLeaves(g,o);
-   if(id==='M01'){const bench=R.gardenObjects.find(x=>x.id==='garden-m01-bench');parkSprite(g,bench);drawMascot(g,'bear',{x:1490,y:benchBearY(402,f,t,less),dir:1,dist:0,moving:false},136)}
    if(id==='S07')bayun(g,o);
   });return true
  }
