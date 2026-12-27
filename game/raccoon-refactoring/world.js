@@ -113,19 +113,19 @@ function parkSprite(g,o){
 // A contiguous third district. Its painted building row is pre-rendered once;
 // the pedestrian street shares the same world coordinates and collision grid.
 function streetBackdrop(){
- const g=G,left=1700;
- const base=g.createLinearGradient(left,0,W,H);base.addColorStop(0,'#a8b597');base.addColorStop(.43,'#dccbb1');base.addColorStop(1,'#c7b9a2');
- g.fillStyle=base;g.fillRect(left,0,W-left,H);
- g.fillStyle='#cec0a3';g.fillRect(left,338,W-left,H-338);
+ const g=G,left=1700,right=2880;
+ const base=g.createLinearGradient(left,0,right,H);base.addColorStop(0,'#a8b597');base.addColorStop(.43,'#dccbb1');base.addColorStop(1,'#c7b9a2');
+ g.fillStyle=base;g.fillRect(left,0,right-left,H);
+ g.fillStyle='#cec0a3';g.fillRect(left,338,right-left,H-338);
  // Hand-set paving, an uninterrupted wide pedestrian lane, not a road for cars.
  const tiles=['#d8cbb1','#d0bea5','#c6b59e','#e0d1b6','#cdbfa9','#d4c7af'];
- for(let row=0;row<24;row++){let y=346+row*23;for(let x=left-22+(row%2)*24;x<W;x+=48){
-  g.save();g.beginPath();g.rect(left,338,W-left,H-338);g.clip();
+ for(let row=0;row<24;row++){let y=346+row*23;for(let x=left-22+(row%2)*24;x<right;x+=48){
+  g.save();g.beginPath();g.rect(left,338,right-left,H-338);g.clip();
   rounded(g,x+1,y+1,46,21,3,tiles[Math.floor(rand()*tiles.length)],'#b9ab94');g.restore();
  }}
  // Lighter stone apron under the storefronts; entrance from the garden.
- g.fillStyle='#e2d2b7';g.fillRect(left,348,W-left,46);line(g,[[left,394],[W,394]],'#a9957b',3);
- for(let x=left+12;x<W;x+=40)line(g,[[x,354],[x,390]],'#c5b49b',1.2);
+ g.fillStyle='#e2d2b7';g.fillRect(left,348,right-left,46);line(g,[[left,394],[right,394]],'#a9957b',3);
+ for(let x=left+12;x<right;x+=40)line(g,[[x,354],[x,390]],'#c5b49b',1.2);
  const edge=g.createLinearGradient(1650,0,1740,0);edge.addColorStop(0,'rgba(226,211,179,0)');edge.addColorStop(1,'rgba(226,211,179,1)');
  g.fillStyle=edge;g.fillRect(1650,446,90,90);
  // The three façades are a single optimized transparent artwork.
@@ -144,7 +144,7 @@ function streetBackdrop(){
  lantern(1748,407);lantern(2595,407);
  // Edge planters are solid objects in the same model used by both characters.
  // Here the foreground planters are drawn by depth-sort, rather than into the background.
- for(let i=0;i<7000;i++){let x=left+rand()*(W-left),y=400+rand()*(H-400);ellipse(g,x,y,.6+rand(),.5+rand()*.65,i%2?'rgba(75,61,44,.04)':'rgba(255,244,204,.09)')}
+ for(let i=0;i<7000;i++){let x=left+rand()*(right-left),y=400+rand()*(H-400);ellipse(g,x,y,.6+rand(),.5+rand()*.65,i%2?'rgba(75,61,44,.04)':'rgba(255,244,204,.09)')}
 }
 function streetPlanter(g,x,y,w){
  shadow(g,x,y+2,w/2+6,10,.18);rounded(g,x-w/2,y-30,w,32,5,'#aa7f59','#856144');rounded(g,x-w/2-3,y-36,w+6,11,4,'#775f44','#6c533c');
@@ -228,23 +228,23 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop()}
+async function loadArt(){await Promise.all(['bear','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo'].map(loadImage));prepareGaits();garden();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 let p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],bearPath=[],bearRouteAt=0,repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selected=0,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0},mouseTarget=null;
 function setDocs(docs){activeDocs=docs}
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
-function transition(id){repair={id,start:clock};}
+function transition(id){repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02'&&!reduced)TheatreScenes.playCue()}
 function fraction(id,duration=2.6){return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
-function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){keys.clear();touch={x:0,y:0};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
+function setMode(m){mode=m;taskOpen=m==='task';if(m!=='world'){TheatreScenes.stopCue();keys.clear();touch={x:0,y:0};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
 function nearest(){return Object.keys(R.anchors).map(id=>({id,a:R.anchors[id],d:R.dist(player,R.anchors[id]),active:active(id),fixed:docFor(id)?.fixed})).filter(o=>o.d<87&&(o.active||o.fixed)&&R.segment(player,o.a)).sort((a,b)=>Number(b.active)-Number(a.active)||a.d-b.d||a.id.localeCompare(b.id))}
 function target(){const list=nearest();return list[selected%Math.max(1,list.length)]}
 function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];if(id==='M01'&&active(id)){bear.state='stuck';bear.x=1490;bear.y=402}R.cancelAutonomy(prop);return true}
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
 function navigate(id){return navigatePoint(R.anchors[id])}
 function navigateDistrict(id){return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[{x:player.x-70,y:player.y+23},{x:player.x+70,y:player.y+23},{x:player.x,y:player.y+60},player].find(p=>R.free(p.x,p.y,20))||player;bear.x=spot.x;bear.y=spot.y}bear.state='follow';bearPath=[];bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&bear.state!=='stuck'){bear.state='stuck';bear.x=1490;bear.y=402;bear.moving=false}if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -262,7 +262,7 @@ function update(dt){
  }
  else if(bear.state==='stuck'&&active('M01')&&(R.districtAt(player.x).id==='A'||bear.x>=cam.x-100&&bear.x<=cam.x+vw/scale+100)){bear.moving=false}
  else {if(bear.state==='stuck'&&!active('M01')&&repair?.id==='M01'&&clock-repair.start<2.8){bear.moving=false;return}if(bear.state==='stuck'&&!active('M01')){bear.y=435;bear.x=1490}if(bear.state==='stuck'&&active('M01')){bear.x=1490;bear.y=435;bearPath=[]}bear.state='follow';const to={x:player.x-player.dir*72,y:player.y+24};const gap=R.dist(bear,to);if(gap>(bear.moving?14:32)){if(clock-bearRouteAt>.35||!bearPath.length){bearRouteAt=clock;bearPath=R.route(bear,R.free(to.x,to.y)?to:player,20)}let p=bearPath[0]||to;if(R.dist(bear,p)<12){bearPath.shift();p=bearPath[0]||to}let d=R.dist(bear,p);if(d>4)moveEntity(bear,(p.x-bear.x)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d),(p.y-bear.y)/d*Math.min((gap>125?190:gap>75?164:145)*dt,d));else bear.moving=false}else bear.moving=false}
- if(repair&&clock-repair.start>3)repair=null;
+ if(repair&&clock-repair.start>(TheatreScenes.duration(repair.id)||3))repair=null;
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
@@ -353,11 +353,11 @@ function paintProp(g,v){if(!v.carried)shadow(g,v.x,v.y,27*v.scale,7*v.scale,.24)
 function resize(){const rect=C.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);renderDpr=dpr;C.width=Math.round(rect.width*dpr);C.height=Math.round(rect.height*dpr);vw=rect.width;vh=rect.height;scale=Math.max(.56,vw/1250,Math.min(1.12,vw/1000,vh/570));ctx.setTransform(dpr,0,0,dpr,0,0)}
 function draw(){
  if(!ready)return;const g=ctx,dpr=renderDpr;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#b0b996';g.fillRect(0,0,vw,vh);
- const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
+ const tw=vw/scale,th=vh/scale,tx=R.clamp(player.x-tw*.5,0,Math.max(0,W-tw)),streetLook=R.clamp((player.x-1610)/240,0,1),parkLook=1-streetLook,ty=R.clamp(player.y-th*(.54+.26*streetLook+.13*parkLook+.12*R.clamp((player.x-2770)/240,0,1)),0,Math.max(0,H-th));cam.x+=(tx-cam.x)*(reduced?1:.13);cam.y+=(ty-cam.y)*(reduced?1:.13);cam.x=R.clamp(cam.x,0,Math.max(0,W-tw));cam.y=R.clamp(cam.y,0,Math.max(0,H-th));
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
  if(visible(490,235,290))drawPond(g);if(typeof P1Scenes!=='undefined')P1Scenes.ground(g,visible);
- const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);
+ const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);TheatreScenes.add(g,list,visible);
  // Separate props are sorted by ground contact, not by painted top edge.
  for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});
@@ -379,5 +379,5 @@ function tick(now){let raw=lastFrame?now-lastFrame:16;lastFrame=now;if(!document
 function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a.left)/scale+cam.x,y:(e.clientY-a.top)/scale+cam.y}}
 C.addEventListener('pointerdown',e=>{if(mode!=='world')return;const p=screenPoint(e);if(!R.free(p.x,p.y))return;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0};if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y)=>touch={x,y},cycle:()=>selected++,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>repair=null};
+document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y)=>touch={x,y},cycle:()=>selected++,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};

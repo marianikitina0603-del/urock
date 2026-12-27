@@ -8,6 +8,7 @@ from PIL import Image
 root=Path(__file__).resolve().parents[1]
 s=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)));threading.Thread(target=s.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{s.server_port}/'
+if len(sys.argv)>2:url=Path(sys.argv[2]).resolve().as_uri()
 results={};errors=[]
 def wait(p, expr):
  end=time.monotonic()+20
@@ -23,7 +24,7 @@ def page(c):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1] if len(sys.argv)>1 else None,args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
  c=b.new_context(viewport={'width':1366,'height':768},accept_downloads=True)
- p=page(c);p.click('#test22');wait(p,"assignment?.parts[0]?.docs.length===22 && document.querySelector('#titleScreen').hidden")
+ p=page(c);p.evaluate("start(testBank22,22,true,R.LEGACY_READY_ALGORITHM,'Проверка 22 сцен')");wait(p,"assignment?.parts[0]?.docs.length===22 && document.querySelector('#titleScreen').hidden")
  ids=p.evaluate('part().docs.map(d=>d.bugId)')
  assert p.evaluate("R.READY22.every(b=>worldAPI.active(b))")
  for i,id in enumerate(ids):

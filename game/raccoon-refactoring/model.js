@@ -5,17 +5,27 @@ const LEGACY_P0=['P01','P07','A01','A07','M01'], P0=[...LEGACY_P0,'S07'], ORDER=
 const names={P01:'Утка с задержкой',P07:'Уши с независимой физикой',A01:'Обратная гравитация',A07:'Мост Мёбиуса',M01:'Ошибка коллизии',S07:'Ошибка округления'};
 const descriptions={P01:'Утка плывёт, а её отражение запаздывает.',P07:'Заяц закончил прыжок, а уши всё ещё в пути!',A01:'Листья летят вверх вместо того, чтобы падать.',A07:'Лис проходит мост и возвращается на ту же сторону.',M01:'Медведь никак не может опуститься на скамейку.',S07:'У Баюна монеты стали квадратными и не проходят в круглое отверстие копилки.'};
 const sceneNames={P02:['Рассинхронная карусель','Основание вращается, но фигурки остаются неподвижными.'],P03:['Перепутанные текстуры','Трава появилась в пруду, а на газоне — вода.'],P04:['Упрямый шарик','Шарик тянется вниз вместо того, чтобы взлетать.'],P05:['Бесконечная дорожка','Плитки движутся, как беговая дорожка.'],P06:['Сбой масштаба','Кабинки колеса обозрения меняют размер.'],A02:['Рекурсивное дерево','На ветках растут маленькие копии дерева.'],A03:['Ошибка координат','Скамейка ходит за прохожим вместо того, чтобы стоять на месте.'],A04:['Бесконечный полив','Лейка поливает саму себя.'],A05:['Потерянная тень','Тень ротонды гуляет отдельно от здания.'],A06:['Зацикленная бабочка','Бабочка не может отлететь от одного цветка.'],S01:['Перепутанные адреса','Вывески книжной лавки и пекарни поменялись местами.'],S02:['Бесконечная булочка','Булочки всё время дублируются.'],S03:['Ошибка дверной логики','Одна дверь открывается, а другая сразу закрывается.'],S04:['Неверный масштаб','Чашка стала больше столика.'],S05:['Инверсия освещения','Фонарь затемняет дорожку вместо освещения.'],S06:['Сбой анимации','Коврик у двери непрерывно сворачивается.']};
+Object.assign(sceneNames,{
+ T01:['Ошибка времени','Стрелки вымышленных часов вращаются назад.'],
+ T02:['Несинхронный оркестр','Музыканты играют в разных темпах.'],
+ T03:['Зацикленный занавес','Занавес открывается и закрывается снова и снова.'],
+ T04:['Ошибка слоёв','Часть афиши скрылась внутри стены.'],
+ T05:['Перепутанные цвета','Цвет и узор шаров не совпадают со шнурами.'],
+ T06:['Зависшая стая','Голуби машут крыльями, но остаются на месте.'],
+ T07:['Ошибка кадрирования','Видоискатель Жирафа показывает только ноги.']});
 for(const [id,[name,desc]] of Object.entries(sceneNames)){names[id]=name;descriptions[id]=desc}
 const READY22=ORDER.filter(id=>!['T','D'].includes(id[0]));
-const READY_ALGORITHM='p1-ready-22',NORMATIVE_ALGORITHM='normative-v1.3';
+const READY29=ORDER.filter(id=>!id.startsWith('D'));
+const LEGACY_READY_ALGORITHM='p1-ready-22',READY_ALGORITHM='p1-ready-29',NORMATIVE_ALGORITHM='normative-v1.3';
 const statusOf=pt=>pt.docs.every(d=>d.fixed)?'completed':pt.closedEarly?'closed':pt.activeSeconds>0||pt.docs.some(d=>d.attempts.length||d.hints.length||d.draft?.length)?'in-progress':'not-started';
 function mappingFor(n,algorithm,i=0){
  if(algorithm===NORMATIVE_ALGORITHM)return normative(n);
- if(algorithm===READY_ALGORITHM)return READY22.slice(0,n);
+ if(algorithm===LEGACY_READY_ALGORITHM)return READY22.slice(0,n);
+ if(algorithm===READY_ALGORITHM)return READY29.slice(0,n);
  if(algorithm==='p0-fixture-1')return (i%3===0?LEGACY_P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01']).slice(0,n);
  return (i%3===0?['P01','P07','S07','A01','A07','M01']:i%3===1?['P01','P07','M01','A07','S07','A01']:['P01','P07','A07','M01','S07','A01']).slice(0,n)
 }
-function maxPart(algorithm){return algorithm===NORMATIVE_ALGORITHM?36:algorithm===READY_ALGORITHM?22:algorithm==='p0-fixture-1'?5:6}
+function maxPart(algorithm){return algorithm===NORMATIVE_ALGORITHM?36:algorithm===READY_ALGORITHM?29:algorithm===LEGACY_READY_ALGORITHM?22:algorithm==='p0-fixture-1'?5:6}
 const split=(B,L)=>{if(!Number.isInteger(L)||L<1||L>36)throw Error('Размер части: целое число от 1 до 36.');if(!B)return [];const k=Math.ceil(B/L),q=Math.floor(B/k),r=B%k;return Array.from({length:k},(_,i)=>q+(i<r?1:0))};
 function normative(n){if(!Number.isInteger(n)||n<1||n>36)throw Error('N: 1–36');const prefix=['P01','A07','S07','T07','D07','M01'],out=prefix.slice(0,n),districts=['P','A','S','T','D'],qs={P:['P01','P07','P02','P03','P04','P05','P06']};for(const d of districts.slice(1))qs[d]=[d+'07',...Array.from({length:6},(_,i)=>d+'0'+(i+1))];while(out.length<n){const d=districts.filter(d=>qs[d].some(x=>!out.includes(x))).sort((a,b)=>out.filter(x=>x[0]===a).length-out.filter(x=>x[0]===b).length||districts.indexOf(a)-districts.indexOf(b))[0];out.push(qs[d].find(x=>!out.includes(x)))}return out}
 const id=()=>crypto.randomUUID();
@@ -40,7 +50,7 @@ function preview(b){
  }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
  return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
 }
-const algorithms=['p0-fixture-1','p0-fixture-2',READY_ALGORITHM,NORMATIVE_ALGORITHM];
+const algorithms=['p0-fixture-1','p0-fixture-2',LEGACY_READY_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM];
 function createAssignment(bank,L,isDemo=false,algorithm='p0-fixture-2'){
  if(!algorithms.includes(algorithm))throw Error('Неизвестная версия назначения.');
  const limit=maxPart(algorithm);
@@ -101,9 +111,10 @@ function completed(a){return a.parts.every(p=>!p.closedEarly&&p.docs.every(d=>d.
 const districts=[
  {id:'P',name:'Парк имени Кирова',start:0,walk:{x:330,y:470}},
  {id:'A',name:'Александровский сад',start:930,walk:{x:1150,y:480}},
- {id:'S',name:'Спасская улица',start:1700,walk:{x:2350,y:540}}
+ {id:'S',name:'Спасская улица',start:1700,walk:{x:2350,y:540}},
+ {id:'T',name:'Театральная площадь',start:2880,walk:{x:3450,y:540}}
 ];
-function districtAt(x){return districts[x>=1700?2:x>=930?1:0]}
+function districtAt(x){return districts[x>=2880?3:x>=1700?2:x>=930?1:0]}
 function districtForBug(id){return districts.find(d=>d.id===(id==='M01'?'A':id[0]))}
 // Decor's ground footprint is independent from its painted height. All park
 // props remain normal scenery until their individual P1 controllers exist.
@@ -151,11 +162,12 @@ function foxPose(time,fix=1,reduced=false){
   dir:back?-1:1,dist:(gardenBridge.right-gardenBridge.left)*(back?1-p:p),
   moving:!reduced&&(fix>0||t<5.2),opacity:reduced||fix>=1?1:opacity};
 }
-const world={w:2880,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1105,y:95,w:160,h:179},{x:1105,y:333,w:160,h:99},...parkObjects.map(o=>o.foot),...gardenObjects.map(o=>o.foot),
+const world={w:4080,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:110,w:520,h:248},{x:1105,y:95,w:160,h:179},{x:1105,y:333,w:160,h:99},...parkObjects.map(o=>o.foot),...gardenObjects.map(o=>o.foot),
  // The storefronts are visual scenery, not traversable interiors.
  {x:1730,y:35,w:870,h:335},{x:2630,y:125,w:170,h:243},{x:2245,y:461,w:114,h:33},
- {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42},{x:307,y:558,w:43,h:22},{x:2048,y:392,w:86,h:30},{x:2468,y:497,w:54,h:27}]};
-const anchors={P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1350,y:175,tx:1355,ty:120},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
+ {x:1833,y:712,w:85,h:42},{x:2473,y:712,w:92,h:42},{x:307,y:558,w:43,h:22},{x:2048,y:392,w:86,h:30},{x:2468,y:497,w:54,h:27},
+ {x:2950,y:65,w:1045,h:330},{x:3008,y:430,w:35,h:22},{x:3150,y:389,w:120,h:21},{x:3340,y:410,w:200,h:35},{x:3580,y:419,w:220,h:31},{x:2987,y:667,w:56,h:23},{x:3845,y:636,w:85,h:24},{x:3948,y:625,w:54,h:20}]};
+const anchors={T01:{x:3010,y:490,tx:3025,ty:287},T04:{x:3220,y:455,tx:3210,ty:350},T03:{x:3430,y:490,tx:3440,ty:348},T02:{x:3710,y:490,tx:3690,ty:370},T05:{x:3080,y:700,tx:3015,ty:600},T06:{x:3395,y:735,tx:3400,ty:610},T07:{x:3850,y:705,tx:3930,ty:545},P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1350,y:175,tx:1355,ty:120},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
@@ -213,5 +225,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,READY22,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

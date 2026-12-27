@@ -85,9 +85,24 @@ test('P1 catalogue mapping all L and B boundaries: ready 22 versus normative 36'
   const src=bank(Array.from({length:b},(_,i)=>task('p'+i))), a=R.createAssignment(src,L,false,R.NORMATIVE_ALGORITHM);
   assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,L));assert.deepEqual(a.parts.flatMap(pt=>pt.docs.map(d=>d.taskId)),src.tasks.map(t=>t.id));
   for(const pt of a.parts)assert.deepEqual(pt.docs.map(d=>d.bugId),R.normative(pt.docs.length));
-  if(a.parts.every(pt=>pt.docs.length<=22)){const v=R.createAssignment(src,L,false,R.READY_ALGORITHM);for(const pt of v.parts)assert.deepEqual(pt.docs.map(d=>d.bugId),R.READY22.slice(0,pt.docs.length))}
-  else assert.throws(()=>R.createAssignment(src,L,false,R.READY_ALGORITHM));
+  if(a.parts.every(pt=>pt.docs.length<=22)){const v=R.createAssignment(src,L,false,R.LEGACY_READY_ALGORITHM);for(const pt of v.parts)assert.deepEqual(pt.docs.map(d=>d.bugId),R.READY22.slice(0,pt.docs.length))}
+  else assert.throws(()=>R.createAssignment(src,L,false,R.LEGACY_READY_ALGORITHM));
  }
  assert.equal(R.READY22.length,22);assert.equal(new Set(R.READY22).size,22);assert(R.READY22.every(x=>R.anchors[x]));assert.deepEqual(R.split(100,12),[12,11,11,11,11,11,11,11,11]);
 });
 test('early closure is not completion and prevents attempts',()=>{let a=R.createAssignment(bank([task()]),12,false,R.READY_ALGORITHM),pt=a.parts[0];assert.equal(R.statusOf(pt),'not-started');pt.closedEarly=true;assert.equal(R.statusOf(pt),'closed');assert.equal(R.applyAttempt(a,pt.partId,'a','2','p1').status,'closed');assert(!R.completed(a));assert(R.verifySnapshot(a))});
+test('Theatre district 29 ready slots, legacy mapping and both walking radii',()=>{
+ assert.equal(R.READY29.length,29);assert.equal(new Set(R.READY29).size,29);
+ assert.deepEqual(R.READY29.filter(id=>!id.startsWith('T')),R.READY22);
+ assert.equal(R.districtAt(2880).id,'T');assert.equal(R.districts.length,4);
+ for(let n=1;n<=29;n++){
+  const src=bank(Array.from({length:n},(_,i)=>task('t'+i))),a=R.createAssignment(src,n,false,R.READY_ALGORITHM);
+  assert.deepEqual(a.parts[0].docs.map(d=>d.bugId),R.READY29.slice(0,n));assert(R.verifySnapshot(a));
+  if(n<=22){const old=R.createAssignment(src,n,false,R.LEGACY_READY_ALGORITHM);assert(R.verifySnapshot(old));assert.deepEqual(old.parts[0].docs.map(d=>d.bugId),R.READY22.slice(0,n))}
+ }
+ for(const id of R.READY29.filter(id=>id.startsWith('T'))){
+  const a=R.anchors[id];assert.equal(R.districtForBug(id).id,'T');
+  for(const r of [17,20]){assert(R.free(a.x,a.y,r),id);const path=R.route({x:2700,y:540},a,r);assert(path.length,id);let p={x:2700,y:540};for(const q of path){assert(R.segment(p,q,r),id+JSON.stringify(q));p=q}}
+ }
+ assert(!R.free(3480,240));assert(R.free(2880,540));assert(R.free(3450,540));
+});

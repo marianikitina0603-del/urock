@@ -12,6 +12,7 @@ const cfg={
  S04:{family:'CycleTransform',x:2495,y:524,period:4},S05:{family:'SwapAndStyle',x:2595,y:407,period:4},S06:{family:'CycleTransform',x:2540,y:379,period:4}
 };
 function state(id,time,fix=1,less=false){
+ if(id.startsWith('T'))return TheatreScenes.state(id,time,fix,less);
  const c=cfg[id],f=ease(fix),bad=1-f,t=less?c.period*.32:time,phase=((t%c.period)+c.period)%c.period/c.period,tone=phase*tau;
  return {id,f,bad,t,phase,tone,less,period:c.period,
   baseAngle:tone,figureAngle:tone*f,treeCopies:Math.min(8,Math.ceil((phase<.45?4:8)*bad)),benchShift:Math.sin(tone)*48*bad,
@@ -110,7 +111,8 @@ function worldState(id){return state(id,clock,fraction(id,2.8),reduced)}
 function prop(g,o){const id=byObject[o.id];if(id){drawOne(g,id,worldState(id),o);return true}return false}
 function ground(g,visible){for(const id of ['P03','P05','S01','S03','S05','S06']){const c=cfg[id];if(visible(c.x,c.y,id==='S01'||id==='S03'?350:120))drawOne(g,id,worldState(id))}}
 function add(g,list,visible){for(const id of ['P04','A04','A06','S02','S04']){const c=cfg[id];if(visible(c.x,c.y,125))list.push({y:c.y,id:id+'-target',draw:()=>drawOne(g,id,worldState(id))})}}
-function preview(id,node,replay=false){
+function preview(id,node,replay=false,fixed=false){
+ if(id.startsWith('T'))return TheatreScenes.preview(id,node,replay,fixed);
  const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',R.descriptions[id]);node.append(view);const g=view.getContext('2d'),start=performance.now(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01'||id==='S03',zoom=wide?.9:1.55,centerY=o?c.y-70:id==='P03'?280:id==='S05'?c.y-45:c.y-25;
  function paint(now){if(!view.isConnected)return;const t=(now-start)/1000,f=replay?clamp((t-.6)/2.8,0,1):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,!replay),o);if(replay&&t<3.8)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
