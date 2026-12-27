@@ -156,11 +156,11 @@ function bayunCoin(g,x,y,r,roundness){
  rounded(g,x-r+3,y-r+3,2*r-6,2*r-6,Math.max(1,rad-2),'#f4d184','#b7873b');
  line(g,[[x,y-r+5],[x,y+r-5]],'#b5853a',1.5);
 }
-function bayun(g){
- const fix=fraction('S07',2.6),isRepair=repair?.id==='S07',bad=active('S07'),t=reduced?2:clock%5;
+function bayun(g,o={}){
+ const fix=o.fix??fraction('S07',2.6),isRepair=o.repair??(repair?.id==='S07'),bad=o.bad??active('S07'),less=o.less??reduced,time=o.time??clock,t=less?2:time%5;
  const x=2208,y=493,h=122,joy=isRepair&&fix>.68&&fix<1;
  shadow(g,x,y,35,7,.20);g.save();g.translate(x,y);
- const breathe=reduced||joy?0:Math.sin(clock*2.2)*.7;
+ const breathe=less||joy?0:Math.sin(time*2.2)*.7;
  g.drawImage(images[joy?'bayun-happy':'bayun-idle'],-h*.5,-h+breathe,h,h-breathe);g.restore();
  // Walnut counter, where the coin moves along the top; the bank has a round mouth.
  shadow(g,2302,495,59,9,.19);
@@ -176,11 +176,11 @@ function bayun(g){
   const k=R.clamp(fix/.57,0,1),e=k*k*(3-2*k);
   roundness=e;coinX=2270+(2329-2270)*e;coinY=433+(405-433)*e;
   if(fix>.57){let drop=R.clamp((fix-.57)/.18,0,1);coinY=405+23*drop;coinR=10*(1-.48*drop);alpha=1-drop}
-  if(reduced){coinX=2288;coinY=433;roundness=1;alpha=1;coinR=9}
+  if(less){coinX=2288;coinY=433;roundness=1;alpha=1;coinR=9}
  }else{
-  const k=reduced?.83:t<1.6?t/1.6:t<3.25?1:Math.max(0,1-(t-3.25)/1.4);
+  const k=less?.83:t<1.6?t/1.6:t<3.25?1:Math.max(0,1-(t-3.25)/1.4);
   coinX=2269+(2321-2269)*k;coinY=433+(410-433)*k;
-  if(!reduced&&t>1.6&&t<3.25)coinX+=Math.sin(t*21)*1.5;
+  if(!less&&t>1.6&&t<3.25)coinX+=Math.sin(t*21)*1.5;
  }
  if(alpha>.01){g.save();g.globalAlpha=alpha;bayunCoin(g,coinX,coinY,coinR,roundness);g.restore()}
  if(isRepair&&fix>.75)bayunCoin(g,2268,433,8,1);
@@ -298,10 +298,10 @@ function duck(g,x,y,dir,mirror=false){
  g.drawImage(im,-w/2,-h+3,w,h);g.restore();
 }
 function duckPosition(t){return 490+Math.sin(t*.75)*137}
-function drawPond(g){
+function drawPond(g,o={}){
  const p=R.world.pond;g.save();g.beginPath();g.ellipse(p.x,p.y,p.rx-1,p.ry-1,0,0,Math.PI*2);g.clip();
- const layers=R.pondLayers(active('P01'),p03Fixture);if(layers.textureSwapped){const m=layers.textureMask,grass=images['park-terrain'];g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.drawImage(grass,0,0,grass.width/2,grass.height,m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=fraction('P01'),delay=(1-f),t=reduced?1.5:clock,d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
- if(reduced&&active('P01')){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,281]],'#394b47',2);g.setLineDash([])}
+ const layers=R.pondLayers(o.bad??active('P01'),o.swapped??p03Fixture);if(layers.textureSwapped){const m=layers.textureMask,grass=images['park-terrain'];g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.drawImage(grass,0,0,grass.width/2,grass.height,m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=o.fix??fraction('P01'),less=o.less??reduced,delay=(1-f),t=less?1.5:(o.time??clock),d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
+ if(less&&(o.bad??active('P01'))){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,281]],'#394b47',2);g.setLineDash([])}
  for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
  duck(g,r,274,dir,true);duck(g,d,267,dir);g.restore();
 }
@@ -325,9 +325,9 @@ function rabbitMotion(t){
  else if(t>=2.30&&t<2.58){let k=ease((t-2.30)/.28);sx=1+.1*(1-k);sy=.88+.12*k;stage='recover'}
  return {pose,sx,sy,tilt,height,stage};
 }
-function rabbit(g){
- const x=800,y=459,k=.196,t=reduced?0:clock%5;
- const m=rabbitMotion(t),q=rabbitPoses[m.pose],fix=fraction('P07'),late=rabbitMotion(t-.33).height;
+function rabbit(g,o={}){
+ const less=o.less??reduced,x=800,y=459,k=.196,t=less?0:(o.time??clock)%5;
+ const m=rabbitMotion(t),q=rabbitPoses[m.pose],fix=o.fix??fraction('P07'),late=rabbitMotion(t-.33).height;
  // A deliberately wrong vertical delay; normal ears flex only slightly
  // around their roots, never float away from the head.
  const delay=(m.height-late)*(1-fix),angle=(1-fix)*.08*Math.sin(t*7)+fix*.035*Math.sin(t*7)*Math.sin(Math.PI*R.clamp((t-.9)/1.7,0,1));
@@ -336,20 +336,30 @@ function rabbit(g){
  shadow(g,x,y,25-m.height*.28,7,.2);
  g.save();g.translate(x,y-m.height);g.rotate(m.tilt);g.scale(k*m.sx,k*m.sy);g.translate(-q.cx,-q.sole);
  // The ears overlap the forehead slightly at the seam.
- g.save();g.translate(q.earX,q.earY+(reduced&&active('P07')?-68:delay/k));g.rotate(reduced?0:angle);g.translate(-q.earX,-q.earY);
+ g.save();g.translate(q.earX,q.earY+(less&&(o.bad??active('P07'))?-68:delay/k));g.rotate(less?0:angle);g.translate(-q.earX,-q.earY);
  g.clip(new Path2D(q.edge+' L543 0 L0 0 Z'));drawPose();g.restore();
  g.save();g.clip(new Path2D(q.edge+' L543 724 L0 724 Z'));drawPose();g.restore();
  g.restore();
- if(reduced&&active('P07')){g.setLineDash([4,3]);line(g,[[x-20,y-106],[x-20,y-85]],'#514439',2);g.setLineDash([])}
+ if(less&&(o.bad??active('P07'))){g.setLineDash([4,3]);line(g,[[x-20,y-106],[x-20,y-85]],'#514439',2);g.setLineDash([])}
 }
-function drawLeaves(g){
- const f=fraction('A01'),t=reduced?.7:clock;
+function drawLeaves(g,o={}){
+ const f=o.fix??fraction('A01'),less=o.less??reduced,t=less?.7:(o.time??clock);
  for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1230+i*19+Math.sin(k*6.28+i)*12,y=590+dy*106;g.save();g.translate(x,y);g.rotate(k*5);ellipse(g,0,0,7,3,i%2?'#ca864b':'#daa256');g.restore()}
- if(reduced&&active('A01'))line(g,[[1343,687],[1343,643],[1336,653],[1343,643],[1351,653]],'#5a4739',2);
+ if(less&&(o.bad??active('A01')))line(g,[[1343,687],[1343,643],[1336,653],[1343,643],[1351,653]],'#5a4739',2);
 }
-function fox(g,pose){
+function fox(g,pose,o={}){
  g.save();g.globalAlpha=pose.opacity;drawMascot(g,'fox',pose,82);g.restore();
- if(reduced&&active('A07')){g.setLineDash([5,3]);line(g,[[1080,249],[1298,249],[1080,244]],'#6b5144',2);g.setLineDash([])}
+ if((o.less??reduced)&&(o.bad??active('A07'))){g.setLineDash([5,3]);line(g,[[1080,249],[1298,249],[1080,244]],'#6b5144',2);g.setLineDash([])}
+}
+function benchBearY(y,fix,time,less){return y-28*(1-fix)-(less?0:Math.sin(time*3)*2*(1-fix))}
+let homeOffset=0;
+function previewClock(){let t=0,last=null;return now=>{if(last!==null&&!document.hidden)t+=Math.min(.1,(now-last)/1000);last=now;return t}}
+function drawHomePad(g,offset=homeOffset){
+ const a=R.homeAnchor,x=a.x,y=a.y,shift=offset*a.unitsPerMeter;
+ g.save();rounded(g,x-43,y-15,86,30,10,'#c7ae8390','#92754e');g.setLineDash([3,3]);g.strokeStyle='#735538';g.beginPath();g.ellipse(x,y,24,9,0,0,6.28);g.stroke();g.setLineDash([]);
+ line(g,[[x+shift,y-10],[x+shift,y+10]],'#76542e',2.4);
+ if(offset){g.fillStyle='#594329';g.font='600 11px system-ui';g.textAlign='center';g.fillText('+2 см',x+shift,y+26)}
+ g.restore()
 }
 function autoPose(){
  if(prop.state!=='autonomy')return {...player};
@@ -374,6 +384,7 @@ function draw(){
  g.save();g.scale(scale,scale);g.translate(-cam.x,-cam.y);const sw=Math.min(tw,W-cam.x),sh=Math.min(th,H-cam.y);g.drawImage(scene,cam.x,cam.y,sw,sh,cam.x,cam.y,sw,sh);
  const visible=(x,y,r=150)=>x+r>=cam.x&&x-r<=cam.x+tw&&y+r>=cam.y&&y-r<=cam.y+th;
  if(visible(490,235,290))drawPond(g);if(typeof P1Scenes!=='undefined')P1Scenes.ground(g,visible);
+ if(visible(R.homeAnchor.x,R.homeAnchor.y,60))drawHomePad(g);
  const p=autoPose(),list=[],pv=visuallyPlaceProp(p);if(typeof P1Scenes!=='undefined')P1Scenes.add(g,list,visible);TheatreScenes.add(g,list,visible);WorkshopScenes.add(g,list,visible);
  // Separate props are sorted by ground contact, not by painted top edge.
  for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
@@ -384,7 +395,7 @@ function draw(){
  if(visible(1875,754,70))list.push({y:754,id:'planter-west',draw:()=>streetPlanter(g,1875,754,85)});
  if(visible(2519,754,70))list.push({y:754,id:'planter-east',draw:()=>streetPlanter(g,2519,754,92)});
  if(!pv.carried)list.push({y:pv.y-1,id:'stool',draw:()=>paintProp(g,pv)});
- const b={...bear};if(bear.state==='stuck'){shadow(g,b.x,b.y,42,10,.16);b.y-=28*(1-fraction('M01'))+(reduced?0:Math.sin(clock*3)*2);if(!reduced&&bear.seatAt&&clock-bear.seatAt<.4)b.y+=60*(1-(clock-bear.seatAt)/.4)}
+ const b={...bear};if(bear.state==='stuck'){shadow(g,b.x,b.y,42,10,.16);b.y=benchBearY(b.y,fraction('M01'),clock,reduced);if(!reduced&&bear.seatAt&&clock-bear.seatAt<.4)b.y+=60*(1-(clock-bear.seatAt)/.4)}
  if(visible(bear.x,bear.y))list.push({y:bear.y,id:'bear',draw:()=>drawMascot(g,'bear',b,136)});
  // actual single prop: carried uses the back socket of the walking rig.
  list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){rounded(g,p.x+p.dir*16,p.y-52,39,7,2,'#d8b077','#8b704b');for(let i=0;i<6;i++)line(g,[[p.x+p.dir*16+i*6,p.y-52],[p.x+p.dir*16+i*6,p.y-49]],'#6b4c32',1)}}});
@@ -402,4 +413,4 @@ function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a
 C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide:d=>navigate(Nav.guides[d]?.anchor),stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide:d=>navigate(Nav.guides[d]?.anchor),stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},clearRepair:()=>{repair=null;TheatreScenes.stopCue()}};

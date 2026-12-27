@@ -2,10 +2,10 @@
 from pathlib import Path
 import base64, hashlib, json, re, sys
 root=Path(__file__).resolve().parent
-destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-p1-bear-fix.html'
+destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-p1-finale.html'
 html=(root/'index.html').read_text()
 assets={p.stem:'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.webp')}
-html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(root/'style.css').read_text()+'\n</style>')
+html=html.replace('<link rel="stylesheet" href="style.css?v=0.5.0">','<style>\n'+(root/'style.css').read_text()+'\n</style>')
 html=re.sub(r'src="assets/([^"]+)\.webp"',lambda m:'src="'+assets[m[1]]+'"',html)
 hashes=[]
 def safe(source):return re.sub(r'</script',r'<\\/script',source,flags=re.I)
@@ -28,6 +28,6 @@ def inline(m):
 html=re.sub(r'<script src="([^"]+)"></script>',inline,html)
 html=html.replace("script-src 'self';","script-src "+' '.join(hashes)+";")
 html=html.replace('href="../index.html"','href="https://marianikitina0603-del.github.io/urock/game/"')
-html=html.replace('36 ремонтов · v0.4.1','36 ремонтов · v0.4.1 · автономная сборка')
+html=html.replace('36 ремонтов · v0.5.0','36 ремонтов · v0.5.0 · автономная сборка')
 destination.write_text(html)
 print(destination,destination.stat().st_size)

@@ -63,7 +63,7 @@ function createAssignment(bank,L,isDemo=false,algorithm=NORMATIVE_ALGORITHM){
  const limit=maxPart(algorithm);
  if(!Number.isInteger(L)||L<1||L>36||algorithm.startsWith('p0-')&&L>limit)throw Error('Недопустимый размер части.');if(split(bank.tasks.length,L).some(n=>n>limit))throw Error('Часть больше '+limit+' доступных целей. Выберите меньший L.');
  if(!bank.tasks.length)throw Error('Нет принятых заданий.');
- const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm,isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalShown:false,homeOffset:0};
+ const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm,isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalState:'incomplete',finalShown:false,homeOffset:0,finalRecipe:null};
  let pos=0;split(bank.tasks.length,L).forEach((n,i)=>{
   const ids=mappingFor(n,algorithm,i);
   a.parts.push({partId:id(),closedEarly:false,position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
@@ -76,8 +76,8 @@ function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
  let result=check(t,value);if(result==='format'||result==='manual')return {status:'format',next:a};
  const n={...structuredClone({...a,bank:undefined}),bank:a.bank},doc=n.parts.find(p=>p.partId===partId).docs.find(d=>d.taskId===taskId);
  doc.attempts.push({attemptId:id(),operationId,time:now,value:structuredClone(value),result});doc.draft=structuredClone(value);
- if(result==='correct'){doc.fixed=true;doc.recipe={assignmentId:a.assignmentId,partId,bugId:d.bugId,anchorId:d.bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:sceneNames[d.bugId]?'p1':'p0'};}
- n.operations.push(operationId);n.revision++;return {status:result,next:n};
+ if(result==='correct'){doc.fixed=true;doc.recipe=repairRecipe(a,partId,d.bugId);}
+ n.finalState=finalState(n);n.operations.push(operationId);n.revision++;return {status:result,next:n};
 }
 const validId=v=>typeof v==='string'&&v.length>0&&v.length<=256;
 const nonnegative=v=>Number.isFinite(v)&&v>=0;
@@ -85,7 +85,7 @@ const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=
 function validDraft(t,v){return typeof v==='string'&&v.length<=24000||t.type.endsWith('Choice')&&Array.isArray(v)&&new Set(v).size===v.length&&v.every(x=>t.options.some(o=>o.id===x))}
 function verifySnapshot(a){
  try{
-  if(!a||a.kind!=='assignment'||a.schemaVersion!==1||!algorithms.includes(a.algorithm)||!validId(a.assignmentId)||typeof a.isDemo!=='boolean'||!Number.isSafeInteger(a.revision)||a.revision<0||!nonnegative(a.created)||!Array.isArray(a.operations)||!Array.isArray(a.parts)||!Number.isInteger(a.partIndex)||!a.parts[a.partIndex]||a.finalShown!==false||a.homeOffset!==0)return false;
+  if(!a||a.kind!=='assignment'||a.schemaVersion!==1||!algorithms.includes(a.algorithm)||!validId(a.assignmentId)||typeof a.isDemo!=='boolean'||!Number.isSafeInteger(a.revision)||a.revision<0||!nonnegative(a.created)||!Array.isArray(a.operations)||!Array.isArray(a.parts)||!Number.isInteger(a.partIndex)||!a.parts[a.partIndex])return false;
   const pr=preview(a.bank);if(pr.rejected.length||!pr.bank.tasks.length||pr.bank.tasks.length!==a.bank.tasks.length)return false;
   const expected=createAssignment(a.bank,a.L,a.isDemo,a.algorithm);
   if(a.parts.length!==expected.parts.length||new Set(a.parts.map(p=>p.partId)).size!==a.parts.length||a.operations.some(x=>!validId(x))||new Set(a.operations).size!==a.operations.length)return false;
@@ -99,10 +99,10 @@ function verifySnapshot(a){
     let fixed=false;
     for(const u of d.attempts){const op=u.operationId??u.attemptId;if(fixed||!validId(u.attemptId)||!validId(op)||(u.operationId!==undefined&&u.attemptId===u.operationId)||attempts.has(u.attemptId)||ops.has(op)||!nonnegative(u.time)||!validDraft(t,u.value)||!['correct','wrong'].includes(u.result)||check(t,u.value)!==u.result)return false;attempts.add(u.attemptId);ops.add(op);fixed=u.result==='correct'}
     if(d.fixed!==fixed||!!d.recipe!==fixed)return false;
-    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||r.controllerVersion!==1||r.variant!==(sceneNames[d.bugId]?'p1':'p0'))return false}
+    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||(!Number.isSafeInteger(r.controllerVersion)||r.controllerVersion<1)||r.variant!==(sceneNames[d.bugId]?'p1':'p0')||r.params!==undefined&&canonical(r.params)!==canonical(repairParams(d.bugId)))return false}
    }
   }
-  return ops.size===a.operations.length&&a.operations.every(o=>ops.has(o));
+  return validFinal(a)&&ops.size===a.operations.length&&a.operations.every(o=>ops.has(o));
  }catch{return false}
 }
 function verifyPending(a,raw){
@@ -114,7 +114,22 @@ function verifyPending(a,raw){
  if(!applied&&(d.fixed||pt.closedEarly))return null;
  return {assignmentId:a.assignmentId,bankHash:a.bankHash,partId:pt.partId,taskId:d.taskId,bugId:d.bugId,value:structuredClone(raw.value),operationId:raw.operationId,tries:0};
 }
-function completed(a){return a.parts.every(p=>!p.closedEarly&&p.docs.every(d=>d.fixed))}
+function completed(a){return !!a?.parts?.length&&a.parts.every(p=>!p.closedEarly&&p.docs.length>0&&p.docs.every(d=>d.fixed))}
+// Immutable home pad, separate from the movable world prop. +X is the axis.
+const homeAnchor=Object.freeze({id:'raccoon-home-pad',district:'P',x:405,y:505,axis:'x',unitsPerMeter:226});
+function repairParams(bugId){const a=anchors[bugId];return {districtId:districtForBug(bugId).id,anchorId:bugId+'-anchor',target:{x:a.tx,y:a.ty},approach:{x:a.x,y:a.y},...(bugId==='M01'?{benchId:'garden-m01-bench'}:{})}}
+function repairRecipe(a,partId,bugId){return {assignmentId:a.assignmentId,partId,bugId,anchorId:bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:sceneNames[bugId]?'p1':'p0',params:repairParams(bugId)}}
+function finalState(a){return a.finalShown?'finalShown':completed(a)?'finalPending':'incomplete'}
+function finaleRecipe(a){return {assignmentId:a.assignmentId,bankHash:a.bankHash,anchorId:homeAnchor.id,controllerVersion:1,variant:'home-pad',params:{districtId:homeAnchor.district,axis:homeAnchor.axis,from:0,to:.02}}}
+function validFinal(a){
+ const state=finalState(a);
+ if(typeof a.finalShown!=='boolean'||(a.finalState!==undefined&&a.finalState!==state))return false;
+ if(a.finalShown)return completed(a)&&a.homeOffset===.02&&Number.isSafeInteger(a.finalRecipe?.controllerVersion)&&a.finalRecipe.controllerVersion>=1&&canonical({...a.finalRecipe,controllerVersion:1})===canonical(finaleRecipe(a));
+ return a.homeOffset===0&&a.finalRecipe==null;
+}
+// Caller persists in the same revision transaction as the offset and recipe.
+function finishFinale(a){if(!completed(a)||a.finalShown)return false;a.finalShown=true;a.finalState='finalShown';a.homeOffset=.02;a.finalRecipe=finaleRecipe(a);return true}
+
 const districts=[
  {id:'P',name:'Парк имени Кирова',start:0,walk:{x:330,y:470}},
  {id:'A',name:'Александровский сад',start:930,walk:{x:1150,y:480}},
@@ -237,5 +252,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,districts,districtAt,districtForBug,ORDER,normative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

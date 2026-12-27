@@ -142,8 +142,8 @@ const draw={D01:swapToys,D02:rolling,D03:nesting,D04:symmetry,D05:growing,D06:pa
 function add(g,list,visible){for(const [id,c] of Object.entries(cfg))if(visible(c.x,c.y,220))list.push({id:id+'-target',y:c.y,draw:()=>{const elapsed=repair?.id===id&&!reduced?clock-repair.start:null;draw[id](g,state(id,clock,reduced?(active(id)?0:1):fraction(id,c.d),reduced,elapsed))}})}
 function preview(id,node,replay=false,fixed=false){
  const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?R.names[id]+': объект исправлен':R.descriptions[id]);node.append(view);
- const g=view.getContext('2d'),start=performance.now(),less=reduced||!replay,zoom=['D05','D04'].includes(id)?1.05:1.2;
- function paint(now){if(!view.isConnected)return;const t=(now-start)/1000,e=replay&&!less&&t>=.65&&t<.65+c.d?t-.65:null,f=fixed||replay&&(less||t>=.65)?less||e===null?1:e/c.d:0;
+ const g=view.getContext('2d'),elapsedPreview=previewClock(),less=reduced||!replay,zoom=['D05','D04'].includes(id)?1.05:1.2;
+ function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),e=replay&&!less&&t>=.65&&t<.65+c.d?t-.65:null,f=fixed||replay&&(less||t>=.65)?less||e===null?1:e/c.d:0;
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#d8c8a8';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);draw[id](g,state(id,t,f,less,e));if(replay&&!less&&t<.85+c.d)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }

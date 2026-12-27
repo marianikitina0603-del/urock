@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), wa=worldAPI, store=new ProgressStore(), panel=$('panel'), body=$('panelBody');
+let finalPlaying=null,finalIdleSince=0,finalAutoFailed=null;
 let assignment=null, pending=null, loading=true, memory=false, draftTimer=null, currentTask=null, busy=false, queue=Promise.resolve(), lastSavedPos=null,lastStoolState='', modalType='', noticeTimer=null, previewData=null, beforePanel='world',lastDistrict='',returnFocus=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null)continue;if(k==='class')n.className=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(['checked','disabled','value','hidden','selected'].includes(k))n[k]=v;else n.setAttribute(k,String(v))}for(const c of children.flat(Infinity))if(c!=null&&c!==false)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n};
 const p=(t,c='')=>el('p',{class:c},t),div=(c,...x)=>el('div',{class:c},...x),btn=(t,fn,c='',disabled=false,attrs={})=>el('button',{type:'button',class:c,onclick:fn,disabled,...attrs},t);
@@ -35,6 +36,7 @@ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>sta
 
 
 function hud(){
+ wa.setHomeOffset(assignment?.homeOffset);
  const pt=part();if(!pt)return;
  const district=R.districtAt(wa.player.x);setText($('district'),district.name);
  if(wa.mode==='world'&&district.id!==lastDistrict){
@@ -48,15 +50,15 @@ function hud(){
  const label=target?target.kind==='bug'?(target.active?'Осмотреть: ':'Осмотреть исправленное: ')+R.names[target.id]:'Поговорить: '+target.name:'Подойти к объекту';
  setText($('interact'),label);$('interact').disabled=!target||busy||!playing;
  $('cycleTarget').hidden=!playing||wa.nearest().length<2;$('guideHint').hidden=!playing;$('accessList').hidden=!playing||!Prefs.get('accessList');
- $('skip').hidden=!wa.repair;
+ $('skip').hidden=!wa.repair;$('finalRequest').hidden=!playing||R.finalState(assignment)!=='finalPending';$('finalRequest').disabled=!!pending||busy||!(store.locked||memory);
  if(wa.prop.state==='autonomy')say('Енот',wa.prop.phase+' табуреточки…');else if(wa.prop.state==='ground'&&$('speech').textContent.includes('табуреточки…'))say('Енот','Теперь она стоит идеально. Кажется.');
 }
 function openPanel(title,type,children){
  sampleClock();if(!panel.open)returnFocus=document.activeElement;beforePanel=wa.mode;modalType=type;wa.setMode(type==='task'?'task':'menu');Soundscape.update();
- $('modalTitle').textContent=title;body.replaceChildren(...children);if(!panel.open)panel.showModal();$('modalTitle').tabIndex=-1;$('modalTitle').focus({preventScroll:true})
+ $('modalTitle').textContent=title;body.replaceChildren(...children.filter(x=>x!=null&&x!==false));if(!panel.open)panel.showModal();$('modalTitle').tabIndex=-1;$('modalTitle').focus({preventScroll:true});hud()
 }
 function closePanel(){
- if(busy)return;TheatreScenes.stopCue();sampleClock();const wasTask=modalType==='task',wasDialogue=modalType==='dialogue';
+ if(busy)return;if(modalType==='finale'){if(finalPlaying?.failed){finalPlaying=null;modalType='menu'}else{commitFinale();return}}TheatreScenes.stopCue();sampleClock();const wasTask=modalType==='task',wasDialogue=modalType==='dialogue';
  if(wasTask){saveDraftNow();currentTask=null;wa.exitRepair()}else if(!$('titleScreen').hidden)wa.setMode('idle');else wa.setMode('world');
  modalType='';if(panel.open)panel.close();const f=returnFocus;returnFocus=null;
  if(wasTask||wasDialogue||!f?.isConnected||f.hidden||f.disabled)focusWorld();else f.focus({preventScroll:true});
@@ -103,7 +105,7 @@ async function showCatalog(){
  const cards=records.map(a=>{
   const fixed=a.parts.flatMap(p=>p.docs).filter(d=>d.fixed).length,total=a.parts.reduce((n,p)=>n+p.docs.length,0);
   return div('card',div('row',el('span',{class:'badge'},a.isDemo?'ДЕМО':'Учебное'),el('strong',{},a.nickname||a.title)),p(fixed+' из '+total+' · '+a.parts.length+' частей · '+(R.completed(a)?'Завершено':'Сохранено'),'muted small'),
-  div('row',btn('Продолжить',()=>openAssignment(a.assignmentId).catch(e=>alert(e.message)),'primary'),btn('Переименовать',async()=>{const name=prompt('Псевдоним или название (необязательно)',a.nickname||'');if(name!==null){try{await store.rename(a.assignmentId,name.trim().slice(0,80));if(assignment?.assignmentId===a.assignmentId)assignment.nickname=name.trim().slice(0,80);showCatalog()}catch(e){alert(e.message)}}}),btn('Отчёт',async()=>{const saved=await store.read(a.assignmentId);showImportedReport(reportObject(saved))}),btn('JSON отчёта',async()=>{const saved=await store.read(a.assignmentId);download('raccoon-report.json',reportObject(saved))}),btn('Резерв',async()=>{const saved=await store.read(a.assignmentId);download('raccoon-progress.json',backupObject(saved,a.assignmentId===assignment?.assignmentId?pending:null))}),btn('Удалить',async()=>{if(!confirm('Удалить только это назначение и его прогресс? Общие ресурсы остальных будут сохранены.'))return;if(pending){alert('Сначала сохраните принятый ответ.');return}try{await flushClock();await serialize(()=>store.remove(a.assignmentId));if(assignment?.assignmentId===a.assignmentId){assignment=null;wa.setDocs([]);toHome();$('resume').hidden=true;$('resumeOther').hidden=true}showCatalog()}catch(e){alert(e.message)}})),
+  div('row',btn('Продолжить',()=>openAssignment(a.assignmentId).catch(e=>alert(e.message)),'primary'),btn('Переименовать',async()=>{const name=prompt('Псевдоним или название (необязательно)',a.nickname||'');if(name!==null){try{await store.rename(a.assignmentId,name.trim().slice(0,80));if(assignment?.assignmentId===a.assignmentId)assignment.nickname=name.trim().slice(0,80);showCatalog()}catch(e){alert(e.message)}}}),btn('Отчёт',async()=>{try{if(assignment?.assignmentId===a.assignmentId)await flushClock();const saved=await store.read(a.assignmentId);showImportedReport(reportObject(saved),()=>showCatalog().catch(e=>alert(e.message)))}catch(e){alert(e.message)}}),btn('JSON отчёта',async()=>{try{if(assignment?.assignmentId===a.assignmentId)await flushClock();const saved=await store.read(a.assignmentId);download('raccoon-report.json',reportObject(saved))}catch(e){alert(e.message)}}),btn('Резерв',async()=>{const saved=await store.read(a.assignmentId);download('raccoon-progress.json',backupObject(saved,a.assignmentId===assignment?.assignmentId?pending:null))}),btn('Удалить',async()=>{if(!confirm('Удалить только это назначение и его прогресс? Общие ресурсы остальных будут сохранены.'))return;if(pending){alert('Сначала сохраните принятый ответ.');return}try{await flushClock();await serialize(()=>store.remove(a.assignmentId));if(assignment?.assignmentId===a.assignmentId){assignment=null;wa.setDocs([]);toHome();$('resume').hidden=true;$('resumeOther').hidden=true}showCatalog()}catch(e){alert(e.message)}})),
   el('details',{},el('summary',{},'Части назначения'),...a.parts.map((pt,i)=>p('Часть '+(i+1)+' · '+partLabels[R.statusOf(pt)]+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,'small')))
   )
  });
@@ -111,10 +113,12 @@ async function showCatalog(){
 }
 $('catalog').onclick=()=>showCatalog().catch(e=>alert(e.message));
 function launch(){
+ finalPlaying=null;finalIdleSince=0;finalAutoFailed=null;
  currentTask=null;pending=null;lastDistrict='';clockKey=null;wa.poseAtStart(part().position,part().stool);lastSavedPos={...wa.player};lastStoolState=wa.prop.state;
  wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);$('titleScreen').hidden=true;wa.setMode('world');resetSearch();
  const district=R.districtAt(wa.player.x).id;lastDistrict=district;
  const first=dFor('P01');say('Медведь',first&&!first.fixed&&district==='P'&&!part().closedEarly?'Давай к пруду. Стрелки или WASD — идти, E — осмотреть. Потом Енот поставит табуреточку.':'Пойдём, посмотрим, кому ещё нужна помощь. '+Nav.orient(part().docs,district,wa.player,R,part().closedEarly));
+ if(R.finalState(assignment)==='finalPending')say('Медведь','Все части завершены! Посмотрим, что получилось?');else if(assignment.finalShown)say('Медведь','Всё исправлено. Теперь можно просто гулять!');
  focusWorld();Soundscape.update();hud()
 }
 function toHome(){if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
@@ -208,7 +212,7 @@ async function flushPending(f){
  pending=null;busy=false;wa.setDocs(part().closedEarly?part().docs.filter(d=>d.fixed):part().docs);hud();
  if(res.status==='wrong'){if(currentTask&&f?.isConnected){f.textContent='Пока не получилось. Мир не изменился — попробуй ещё раз.';f.className='feedback wrong';$('submit')&&($('submit').disabled=false)}else{closePanel();notice('Неверная попытка сохранена. Можно продолжить.')}return}
  const animate=currentTask&&part().partId===op.partId;currentTask=null;if(panel.open)panel.close();modalType='';returnFocus=null;wa.exitRepair();if(animate)wa.transition(idFrom(op));resetSearch();focusWorld();
- const id=idFrom(op),guide=Nav.guides[R.districtForBug(id).id];say(id==='M01'?'Медведь':guide.name,id==='M01'?'Вот теперь скамейка меня держит! Спасибо.':Nav.finished[id]+' '+guide.thanks);Soundscape.update();if(part().docs.every(d=>d.fixed))setTimeout(()=>{if(wa.mode==='world')notice('Часть завершена. Следующая часть — в меню объектов.')},2800);hud();
+ const id=idFrom(op),guide=Nav.guides[R.districtForBug(id).id];say(id==='M01'?'Медведь':guide.name,id==='M01'?'Вот теперь скамейка меня держит! Спасибо.':Nav.finished[id]+' '+guide.thanks);Soundscape.update();if(part().docs.every(d=>d.fixed)){notice(R.completed(assignment)?'Все части завершены!':'Часть завершена!');const aid=assignment.assignmentId,pid=part().partId;setTimeout(()=>{if(wa.mode==='world'&&assignment?.assignmentId===aid&&part()?.partId===pid){if(R.completed(assignment)){say('Медведь','Все части завершены! Остался последний штрих.');notice('Все части завершены!')}else{say('Медведь','Эта часть готова! Можно отдохнуть или выбрать следующую.');notice('Часть завершена. Следующая часть — на карте.')}}},2800)}hud();
  }catch(e){busy=false;op.tries++;const code=storageCode(e);
   if(code==='REVISION'){try{const latest=await store.read();if(latest?.assignmentId===op.assignmentId&&await verifyProgress(latest)&&R.verifyPending(latest,op)){assignment=latest;sync()}}catch{}}
   f=f?.isConnected?f:body.appendChild(p('','pending-feedback'));
@@ -221,7 +225,7 @@ function idFrom(op){return op.bugId}
 function askGuide(district=null){
  const current=R.districtAt(wa.player.x).id,guide=district?Nav.guides[district]:null,who=guide||{name:'Медведь',portrait:'bear',hello:'Я рядом! Давай поищем, кому нужна помощь.'};
  const reply=Nav.orient(part().docs,district||current,wa.player,R,part().closedEarly),node=div('dialogue-card',el('img',{src:images[who.portrait]?.src,alt:who.name}),div('dialogue-content',el('strong',{},who.name),p(who.hello),p(reply)));
- openPanel('Разговор с '+(guide?({P:'Зайцем',A:'Лисом',S:'Баюном',T:'Жирафом',D:'Тигрицей'}[district]):'Медведем'),'dialogue',[node,btn('Продолжить прогулку',()=>{closePanel();focusWorld()},'primary')])
+ openPanel('Разговор с '+(guide?({P:'Зайцем',A:'Лисом',S:'Баюном',T:'Жирафом',D:'Тигрицей'}[district]):'Медведем'),'dialogue',[node,!guide&&R.finalState(assignment)==='finalPending'?btn('Посмотреть финал',()=>{closePanel();startFinale(true)},'primary',!(store.locked||memory)):null,btn('Продолжить прогулку',()=>{closePanel();focusWorld()},'primary')])
 }
 function interact(){
  const t=wa.target();if(!t||busy){notice('Подойди ближе к объекту или провожатому.');return}
@@ -263,12 +267,67 @@ function showObjects(){
  });
  function row(d){return div('card object-row',div('',el('strong',{},R.names[d.bugId]),p((R.districtForBug(d.bugId)?.name||'Город')+' · '+(d.fixed?'исправлен':'нужна помощь'))),btn('Подойти',()=>{closePanel();if(!wa.navigate(d.bugId)&&confirm('Маршрут недоступен. Перейти к безопасному якорю?'))wa.snapFor(d.bugId);focusWorld()}),btn('Перейти',()=>{if(confirm('Перейти к безопасному якорю без ходьбы?')){closePanel();wa.snapFor(d.bugId);focusWorld();hud()}}))}
  const own=open.filter(d=>d.bugId!=='M01'),bearDoc=open.find(d=>d.bugId==='M01'),blocks=R.districts.flatMap(area=>{const group=own.filter(d=>R.districtForBug(d.bugId)?.id===area.id);return group.length?[el('h4',{},area.name),...group.map(row)]:[]});
- openPanel('Карта и объекты','menu',[p('Пять районов соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Оставшиеся неисправности'),...blocks,...(bearDoc?[el('h3',{},'Отдельное поручение Медведя'),row(bearDoc)]:[]),open.length?null:p('В этой части больше нет открытых ремонтов.'),fixed.length?el('details',{},el('summary',{},'Исправленные объекты ('+fixed.length+')'),...fixed.map(row)):null,el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))])
+ openPanel('Карта и объекты','menu',[p('Пять районов соединены свободными дорожками. Можно гулять даже там, где нет заданий.'),el('h3',{},'Районы'),...areas,el('h3',{},'Оставшиеся неисправности'),...blocks,...(bearDoc?[el('h3',{},'Отдельное поручение Медведя'),row(bearDoc)]:[]),open.length?null:p('В этой части больше нет открытых ремонтов.'),fixed.length?el('details',{},el('summary',{},'Исправленные объекты ('+fixed.length+')'),...fixed.map(row)):null,assignment.finalShown?btn('Домашняя площадка · +2 см',()=>{closePanel();if(!wa.navigateHome())notice('Подойди к дорожке.');focusWorld()}):null,el('h3',{},'Части назначения'),...assignment.parts.map((pt,i)=>btn('Часть '+(i+1)+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,async()=>{if(pending)return;try{await mutate(a=>a.partIndex=i);closePanel();launch()}catch(e){notice(e.message)}},i===assignment.partIndex?'primary':''))])
 }
 $('objects').onclick=showObjects;
-function showAlbum(){if(!assignment)return;const nodes=assignment.parts.flatMap((pt,i)=>pt.docs.filter(d=>d.fixed).map(d=>div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId,true),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])),R.sceneNames[d.bugId]?btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);P1Scenes.preview(d.bugId,preview,true);if(d.bugId==='T02'&&!wa.reduced)TheatreScenes.playCue()}):null)));openPanel('Альбом ремонтов','album',nodes.length?nodes:[p('Пока пусто. Первый исправленный объект останется здесь.')])}
+// The committed state remains pending throughout playback. A reload or a
+// failed transaction can therefore replay the same vignette safely.
+function finaleSafe(){return assignment&&R.finalState(assignment)==='finalPending'&&!pending&&!busy&&!currentTask&&!panel.open&&wa.mode==='world'&&!document.hidden&&!wa.walking&&!wa.repair&&(store.locked||memory)}
+function finaleTick(){
+ if(!finaleSafe()||finalAutoFailed===assignment.assignmentId){finalIdleSince=0;return}
+ const now=performance.now();if(!finalIdleSince)finalIdleSince=now;
+ if(now-finalIdleSince>=2100)startFinale(false)
+}
+function startFinale(explicit=false){
+ if(!assignment||R.finalState(assignment)!=='finalPending'||pending||busy||currentTask||!(store.locked||memory))return;
+ if(wa.repair||wa.walking){notice('Остановись и дождись окончания ремонта (или пропусти его).');return}
+ if(panel.open||wa.mode!=='world')return;
+ if(!explicit&&!finaleSafe())return;
+ const token={assignmentId:assignment.assignmentId,failed:false,committing:false};finalPlaying=token;
+ const host=div('finale-stage'),speech=p('Медведь: Мы исправили всё! Все части завершены.','finale-speech'),status=p('','feedback');
+ openPanel('Всё на своих местах','finale',[host,speech,status,btn(wa.reduced?'Завершить':'Пропустить финал',()=>commitFinale(),'primary',false,{id:'finalSkip'}),p('После финала прогулка останется доступной.','small muted')]);
+ token.status=status;token.skip=$('finalSkip');
+ Finale.play(host,speech,()=>{if(finalPlaying===token&&!token.failed&&!wa.reduced)commitFinale()})
+}
+async function commitFinale(){
+ const token=finalPlaying;if(!token||token.committing||assignment?.assignmentId!==token.assignmentId||modalType!=='finale')return;
+ token.committing=true;busy=true;token.skip.disabled=true;token.status.textContent='Сохраняем финал…';
+ let attempted=null,used=[];
+ try{
+  await serialize(async()=>{
+   if(assignment?.assignmentId!==token.assignmentId)throw Error('Назначение изменилось.');
+   if(assignment.finalShown)return;
+   const old=assignment,next={...structuredClone({...old,bank:undefined}),bank:old.bank};
+   if(!R.finishFinale(next))throw Error('Финал ещё недоступен.');
+   used=applyTime(next);next.revision=old.revision+1;attempted=next;
+   assignment=await store.write(next,old.revision);consumeTime(used);used=[];hud()
+  });
+  finalPlaying=null;finalIdleSince=0;busy=false;modalType='menu';closePanel();
+  say('Енот','Теперь всё оптимально. Можно просто гулять!');notice('Все части завершены. Финал сохранён в альбоме.');hud();
+ }catch(e){
+  // If a write did in fact commit before an error was delivered, recover
+  // the existing transaction rather than applying a second offset.
+  try{const saved=await store.read(token.assignmentId);if(saved?.finalShown&&await verifyProgress(saved)){if(attempted&&saved.revision===attempted.revision&&saved.parts.every((pt,i)=>pt.activeSeconds===attempted.parts[i].activeSeconds))consumeTime(used);assignment=saved;finalPlaying=null;busy=false;modalType='menu';closePanel();say('Енот','Теперь всё оптимально.');hud();return}}catch{}
+  token.failed=true;token.committing=false;busy=false;finalAutoFailed=token.assignmentId;
+  token.status.textContent='Финал не сохранён. Можно повторить запись или закрыть и посмотреть снова у Медведя. '+e.message;token.status.className='feedback wrong';token.skip.disabled=false;token.skip.textContent='Повторить запись финала';hud()
+ }
+}
+$('finalRequest').onclick=()=>startFinale(true);
+function replayFinale(){const host=div('finale-stage'),speech=p('','finale-speech');openPanel('Всё на своих местах · повтор','album',[host,speech,p('Запись финала не меняется. Табуреточка остаётся на прежнем месте.'),btn('Назад',showAlbum)]);if(assignment.finalRecipe?.controllerVersion===1)Finale.play(host,speech);else speech.textContent='Енот: Теперь всё оптимально. Отметка +2 см.'}
+function showAlbum(){
+ if(!assignment)return;const nodes=assignment.parts.flatMap((pt,i)=>[el('h3',{},'Часть '+(i+1)+' · '+partLabels[R.statusOf(pt)]),...pt.docs.filter(d=>d.fixed).map(d=>{
+ const r=d.recipe,params=r.params||R.repairParams(d.bugId),supported=r.controllerVersion===1;
+ return div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),
+ el('details',{},el('summary',{},'Рецепт · версия '+r.controllerVersion),p('Вариант: '+r.variant),p('Район: '+params.districtId+' · якорь: '+params.anchorId),params.target?p('Цель: '+params.target.x+', '+params.target.y):null,params.benchId?p('Скамейка: '+params.benchId):null,p('Снимок банка: '+r.bankHash,'small muted')),
+ btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId,true),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])),
+ btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);if(!supported)preview.append(p('Эта версия контроллера недоступна.'),diagnostics(d.bugId,true));else if(R.sceneNames[d.bugId]){P1Scenes.preview(d.bugId,preview,true);if(d.bugId==='T02'&&!wa.reduced)TheatreScenes.playCue()}else Finale.repair(d.bugId,preview) }))}),pt.docs.some(d=>d.fixed)?null:p('В этой части ещё нет исправлений.','muted')]);
+ if(assignment.finalShown)nodes.push(el('h3',{},'Большой финал'),div('card',el('strong',{},'Всё на своих местах'),p('Домашняя площадка: +2 см. Рецепт финала · версия '+assignment.finalRecipe.controllerVersion),el('details',{},el('summary',{},'Параметры финала'),p('Якорь: '+assignment.finalRecipe.anchorId+' · ось: '+assignment.finalRecipe.params.axis+' · 0 → 0,02 м')),btn('Повторить финал',replayFinale)));
+ openPanel('Альбом ремонтов','album',nodes)
+}
 $('album').onclick=showAlbum;
-function reportObject(a=assignment){return {kind:'report',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,isDemo:a.isDemo,nickname:a.nickname||'',summary:{parts:a.parts.length,completed:a.parts.filter(pt=>R.statusOf(pt)==='completed').length,closedEarly:a.parts.filter(pt=>pt.closedEarly).length,activeSeconds:a.parts.reduce((n,pt)=>n+pt.activeSeconds,0)},parts:a.parts.map(pt=>({partId:pt.partId,status:R.statusOf(pt),total:pt.docs.length,fixed:pt.docs.filter(d=>d.fixed).length,activeSeconds:pt.activeSeconds,results:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId,fixed:d.fixed,first:d.attempts[0]||null,attempts:d.attempts,hints:d.hints}))}))}}
+function reportObject(a=assignment){return Reports.object(a)}
+async function currentReport(){await flushClock();return reportObject()}
+async function exportCurrentReport(){try{download('raccoon-report.json',await currentReport())}catch(e){alert('Не удалось сохранить время: '+e.message)}}
 function backupObject(a,op=null){return {kind:'progress',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,revision:a.revision,assignment:a,pending:op?structuredClone(op):null}}
 function exportBackup(){if(assignment)download('raccoon-progress.json',backupObject(assignment,pending))}
 function packageObject(a){return {kind:'assignment',schemaVersion:1,assignmentId:a.assignmentId,bankHash:a.bankHash,snapshotHash:a.snapshotKey,bank:a.bank,L:a.L,algorithm:a.algorithm,isDemo:a.isDemo,nickname:a.nickname||'',parts:a.parts.map(pt=>({partId:pt.partId,mapping:pt.docs.map(d=>({taskId:d.taskId,bugId:d.bugId}))}))}}
@@ -281,7 +340,7 @@ function showSettings(){
  const prefCheck=(k,label)=>el('label',{class:'answer-option'},el('input',{type:'checkbox',checked:Prefs.get(k),onchange:e=>Prefs.set(k,e.target.checked)}),label);
  const volume=(k,label)=>{const out=el('output',{},Prefs.get(k)+'%'),input=el('input',{type:'range',min:0,max:100,step:5,value:Prefs.get(k),'aria-label':label,oninput:e=>{Prefs.set(k,+e.target.value);out.textContent=Prefs.get(k)+'%'}});return div('stack',div('settings-row',el('label',{},label),out),input)};
  const scale=el('select',{'aria-label':'Масштаб интерфейса',onchange:e=>Prefs.set('scale',+e.target.value)},...[100,115,130].map(v=>el('option',{value:String(v),selected:Prefs.get('scale')===v},v+'%')));
- openPanel('Настройки','menu',[div('setting-section',el('h3',{},'Звук'),prefCheck('music','Фоновая музыка'),volume('musicVolume','Громкость музыки'),prefCheck('effects','Звуки окружения и оркестра'),volume('effectsVolume','Громкость эффектов')),div('setting-section',el('h3',{},'Доступность'),prefCheck('reduced','Уменьшить движение'),prefCheck('glow','Ориентир и контур после 45 секунд поиска'),prefCheck('accessList','Кнопка доступного списка целей'),div('settings-row',el('label',{},'Масштаб интерфейса'),scale)),btn('Как играть',showHowTo),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message))),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Отчёт учителю (JSON)',()=>download('raccoon-report.json',reportObject()),'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',packageObject(assignment)),'',!assignment),assignment&&!assignment.isDemo?btn('Учитель: досрочно закрыть часть',()=>closePartEarly().catch(e=>alert(e.message)),'',!store.locked||part().closedEarly||R.statusOf(part())==='completed'||!!pending):null,assignment&&!store.locked&&!memory?btn('Перехватить право записи',()=>takeover().catch(e=>alert(e.message))):null,btn('Главное меню',()=>{closePanel();toHome()})])}
+ openPanel('Настройки','menu',[div('setting-section',el('h3',{},'Звук'),prefCheck('music','Фоновая музыка'),volume('musicVolume','Громкость музыки'),prefCheck('effects','Звуки окружения и оркестра'),volume('effectsVolume','Громкость эффектов')),div('setting-section',el('h3',{},'Доступность'),prefCheck('reduced','Уменьшить движение'),prefCheck('glow','Ориентир и контур после 45 секунд поиска'),prefCheck('accessList','Кнопка доступного списка целей'),div('settings-row',el('label',{},'Масштаб интерфейса'),scale)),btn('Как играть',showHowTo),p('Прогресс хранится только в этом браузере. Для переноса выгрузите резервную копию.'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message))),btn('Загрузить банк учителя',teacher),btn('Экспорт банка',()=>assignment&&download('raccoon-bank.json',assignment.bank),'',!assignment),btn('Резервная копия прогресса',exportBackup,'',!assignment),pending?btn('Повторить запись принятого ответа',()=>flushPending(body.querySelector('.pending-feedback')||body.appendChild(p('','pending-feedback')))):null,btn('Сводный отчёт',async()=>{try{showImportedReport(await currentReport(),showSettings)}catch(e){alert(e.message)}},'',!assignment),btn('Отчёт учителю (JSON)',exportCurrentReport,'',!assignment),btn('Экспорт назначения',()=>download('raccoon-assignment.json',packageObject(assignment)),'',!assignment),assignment&&!assignment.isDemo?btn('Учитель: досрочно закрыть часть',()=>closePartEarly().catch(e=>alert(e.message)),'',!store.locked||part().closedEarly||R.statusOf(part())==='completed'||!!pending):null,assignment&&!store.locked&&!memory?btn('Перехватить право записи',()=>takeover().catch(e=>alert(e.message))):null,btn('Главное меню',()=>{closePanel();toHome()})])}
 $('settings').onclick=showSettings;
 async function decodeImages(preview){
  const seen=new Map();let totalPixels=0,totalRefs=0;
@@ -307,16 +366,13 @@ async function parseImport(f){
 }
 function teacher(){if(loading||currentTask||pending)return;const file=el('input',{type:'file',accept:'.json,.csv,.tsv',id:'bankFile'}),feedback=p('','feedback');file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;feedback.textContent='Проверяем файл…';try{if(f.size>64*1024*1024)throw Error('Файл больше 64 МиБ.');if(!/\.json$/i.test(f.name)&&f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');const {obj:b,preview}=await parseImport(f);if(b.kind==='progress'){await importBackup(b);return}if(b.kind==='assignment'){await importPackage(b);return}if(b.kind==='report'){showImportedReport(b);return}if(f.size>20*1024*1024)throw Error('Банк больше 20 МиБ.');previewData=await decodeImages(preview||R.preview(b));showPreview(previewData)}catch(e){feedback.textContent='Импорт отменён: '+e.message}});openPanel('Банк учителя','teacher',[p('JSON v1, CSV или TSV из редактора «Овечки», пакет назначения, резерв или отчёт.'),el('label',{class:'field'},'Выбрать файл',file),feedback,btn('Скачать пример банка',()=>download('raccoon-demo-bank.json',demoBank)),btn('Скачать банк для проверки 36 сцен',()=>download('raccoon-36-test-bank.json',testBank)),el('a',{href:'../sheep-deadline/',target:'_blank',rel:'noopener'},'Подготовить задания в редакторе «Овечки»'),p('P1: доступны все 36 ремонтов. Новые назначения используют нормативную очередь v1.3; предыдущие раскладки сохраняются.','warning'),btn('Кабинет учителя',()=>showCatalog().catch(e=>alert(e.message)))])}
 $('teacher').onclick=teacher;
-function reportCSV(report){
- const cell=v=>{if(typeof v==='number')return String(v);let x=String(v??'');if(/^\s*[=+\-@\t\r]/.test(x)||/^[\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'};
- const rows=[['Назначение','Псевдоним','Роль','Часть','Статус','Задание','Баг','Исправлено','Активное время части (с)','Номер попытки','Ответ','Результат','Подсказки']];
- report.parts.forEach((pt,i)=>pt.results.forEach(r=>{const prefix=[report.assignmentId,report.nickname||'',report.isDemo?'DEMO':'Учебное',i+1,partLabels[pt.status]||'Сохранено',r.taskId,r.bugId,r.fixed?'Да':'Нет',Math.round(pt.activeSeconds)];if(!r.attempts.length)rows.push([...prefix,'','','',r.hints.length]);else r.attempts.forEach((at,j)=>rows.push([...prefix,j+1,Array.isArray(at.value)?at.value.join('; '):at.value,at.result,r.hints.length]))}));
- const blob=new Blob(['\uFEFF',rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'raccoon-report.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-}
-function showImportedReport(b){
+function reportCSV(report){const blob=new Blob([Reports.csv(report)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'raccoon-report.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function showImportedReport(b,back=teacher){
  const validID=x=>typeof x==='string'&&x.length>0&&x.length<=256,attempt=x=>x&&validID(x.attemptId)&&['correct','wrong'].includes(x.result)&&(typeof x.value==='string'||Array.isArray(x.value)&&x.value.every(v=>typeof v==='string'))&&Number.isFinite(x.time);
- if(b.schemaVersion!==1||!validID(b.assignmentId)||!/^([a-f0-9]{64})$/.test(b.bankHash)||typeof b.isDemo!=='boolean'||!Array.isArray(b.parts)||!b.parts.length||b.parts.length>100||b.parts.some(pt=>!validID(pt.partId)||!Number.isInteger(pt.total)||!Number.isInteger(pt.fixed)||pt.total<1||pt.total>36||pt.fixed<0||pt.fixed>pt.total||!Number.isFinite(pt.activeSeconds)||pt.activeSeconds<0||pt.status!==undefined&&!Object.hasOwn(partLabels,pt.status)||!Array.isArray(pt.results)||pt.results.length!==pt.total||pt.results.filter(r=>r?.fixed===true).length!==pt.fixed||pt.results.some(r=>!r||!validID(r.taskId)||!R.ORDER.includes(r.bugId)||typeof r.fixed!=='boolean'||!Array.isArray(r.attempts)||r.attempts.some(a=>!attempt(a))||!Array.isArray(r.hints)||r.hints.some(i=>!Number.isInteger(i)||i<0)||r.fixed!==r.attempts.some(a=>a.result==='correct'))))throw Error('Некорректный отчёт.');
- openPanel('Отчёт учителю','report',[p((b.isDemo?'ДЕМО · ':'Учебное · ')+(b.nickname||b.assignmentId)),p('Всего исправлено: '+b.parts.reduce((n,pt)=>n+pt.fixed,0)+' из '+b.parts.reduce((n,pt)=>n+pt.total,0)),div('row report-controls',btn('Скачать CSV',()=>reportCSV(b)),btn('Печать',()=>{body.querySelectorAll('details').forEach(d=>d.open=true);window.print()}),btn('Назад',teacher)),...b.parts.map((pt,i)=>div('card',el('strong',{},'Часть '+(i+1)+' · '+pt.fixed+'/'+pt.total),p(partLabels[pt.status]||'Сохранено'),p('Активное время: '+Math.round(pt.activeSeconds)+' с'),...pt.results.map(r=>el('details',{},el('summary',{},r.taskId+' · '+(r.fixed?'Исправлено':'Не исправлено')+' · попыток: '+r.attempts.length),p('Первая попытка: '+(r.attempts[0]?.result==='correct'?'верно':r.attempts.length?'неверно':'нет')),p('Подсказок: '+r.hints.length),...r.attempts.map((a,j)=>p((j+1)+'. '+(Array.isArray(a.value)?a.value.join('; '):a.value)+' · '+(a.result==='correct'?'верно':'неверно'),'small'))))))])
+ if(b.schemaVersion!==1||!validID(b.assignmentId)||!/^([a-f0-9]{64})$/.test(b.bankHash)||typeof b.isDemo!=='boolean'||!Array.isArray(b.parts)||!b.parts.length||b.parts.length>100||b.parts.some(pt=>!validID(pt.partId)||!Number.isInteger(pt.total)||!Number.isInteger(pt.fixed)||pt.total<1||pt.total>36||pt.fixed<0||pt.fixed>pt.total||!Number.isFinite(pt.activeSeconds)||pt.activeSeconds<0||pt.status!==undefined&&!Object.hasOwn(partLabels,pt.status)||!Array.isArray(pt.results)||pt.results.length!==pt.total||pt.results.filter(r=>r?.fixed===true).length!==pt.fixed||pt.results.some(r=>!r||!validID(r.taskId)||!R.ORDER.includes(r.bugId)||typeof r.fixed!=='boolean'||!Array.isArray(r.attempts)||r.attempts.some(a=>!attempt(a))||!Array.isArray(r.hints)||r.hints.some(i=>!Number.isInteger(i)||i<0)||r.usedHints!==undefined&&(!Array.isArray(r.usedHints)||r.usedHints.length!==r.hints.length||r.usedHints.some(h=>!h||!Number.isInteger(h.index)||!r.hints.includes(h.index)||typeof h.text!=='string'))||r.fixed!==r.attempts.some(a=>a.result==='correct'))))throw Error('Некорректный отчёт.');
+ const ss=Reports.summary(b.parts);
+ openPanel('Отчёт учителю','report',[p((b.isDemo?'ДЕМО · ':'Учебное · ')+(b.nickname||b.assignmentId)),div('card',el('strong',{},'Всего исправлено: '+ss.fixed+' из '+ss.total),p('Завершено частей: '+ss.completed+' из '+ss.parts+' · досрочно закрыто: '+ss.closedEarly),p('Валидных попыток: '+ss.attempts+' · с первой попытки: '+ss.firstCorrect+' · учебных подсказок: '+ss.hints),p('Активное время: '+Math.round(ss.activeSeconds)+' с'),p(ss.completed===ss.parts?'Назначение завершено. '+(b.summary?.finalState==='finalShown'?'Большой финал сохранён.':''):'Назначение не завершено.')),div('row report-controls',btn('Скачать JSON',()=>download('raccoon-report.json',b)),btn('Скачать CSV',()=>reportCSV(b)),btn('Печать',()=>{body.querySelectorAll('details').forEach(d=>d.open=true);window.print()}),btn('Назад',back)),...b.parts.map((pt,i)=>div('card',el('strong',{},'Часть '+(i+1)+' · '+pt.fixed+'/'+pt.total),p(partLabels[pt.status]||'Сохранено'),p('Активное время: '+Math.round(pt.activeSeconds)+' с'),...pt.results.map(r=>el('details',{},el('summary',{},r.taskId+' · '+(r.fixed?'Исправлено':'Не исправлено')+' · попыток: '+r.attempts.length),p('Первая попытка: '+(r.attempts[0]?.result==='correct'?'верно':r.attempts.length?'неверно':'нет')),p('Подсказок: '+r.hints.length),...(Array.isArray(r.usedHints)?r.usedHints.filter(h=>h&&typeof h.text==='string').map(h=>p('Подсказка '+(h.index+1)+': '+h.text,'small')):[]),...r.attempts.map((a,j)=>p((j+1)+'. '+(Array.isArray(a.value)?a.value.join('; '):a.value)+' · '+(a.result==='correct'?'верно':'неверно'),'small'))))))])
+
 }
 function showPreview(pr){
  const l=el('input',{type:'number',id:'partSize',min:1,max:36,value:12}),nickname=el('input',{id:'nickname',maxlength:80,placeholder:'Необязательно'}),splitInfo=p(''),normInfo=div('card'),accept=el('input',{type:'checkbox',checked:!pr.rejected.length,id:'acceptPartial'}),permission=()=>{if(pr.rejected.length&&!accept.checked)throw Error('Подтвердите частичный импорт.')};
@@ -368,7 +424,7 @@ setInterval(async()=>{
  tickSaving=true;
  try{await mutate(a=>{if(changed){const target=a.parts.find(x=>x.partId===pt.partId);if(target){target.position=p;target.stool=stool}}});if(changed&&part().partId===pt.partId){lastSavedPos=p;lastStoolState=stool.state}}catch(e){notice(e.message)}finally{tickSaving=false}
 },1000);
-setInterval(()=>{hud();searchTick();Soundscape.update()},200);
+setInterval(()=>{hud();searchTick();Soundscape.update();finaleTick()},200);
 document.addEventListener('visibilitychange',()=>{clockKey=null;clockLast=performance.now();if(document.hidden){if(currentTask)saveDraftNow();if(!pending&&!busy)flushClock().catch(e=>notice(e.message))}});
 async function init(){try{applyPrefs();await wa.load();try{assignment=await store.open();$('saveStatus').textContent=store.locked?'Хранилище готово':'Другая вкладка · чтение';}catch(e){$('saveStatus').textContent='Хранилище недоступно';if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null}else throw e}if(assignment){if(!await verifyProgress(assignment))throw Error('Сохранение не прошло проверку.');$('resume').hidden=false;await updateRoleButtons()}loading=false}catch(e){$('saveStatus').textContent='Ошибка запуска: '+e.message;notice(e.message)}}
 init();

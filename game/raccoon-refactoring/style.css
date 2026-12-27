@@ -89,3 +89,9 @@ details[open] summary::before{content:'▾'}
 .speech{bottom:max(111px,calc(var(--controls-height,88px) + 24px))}
 #modalTitle:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 @media(pointer:coarse),(max-width:740px){.speech{bottom:max(139px,calc(var(--controls-height,115px) + 24px))}}
+/* P1.10: isolated home vignette and album/teacher report. */
+.finale-stage{overflow:hidden;border:1px solid #ac9771;border-radius:14px;background:#d9cdb4}
+.finale-preview{display:block;width:100%;height:auto;max-height:42dvh;object-fit:contain}
+.finale-speech{min-height:3em;font-family:Georgia,serif;font-weight:600;font-size:calc(18px * var(--ui-scale));padding:10px 13px;background:#f0e2c6;border-radius:10px}
+#panelBody .card details{overflow-wrap:anywhere}
+@media print{#panel .card{break-inside:auto}#panel details{break-inside:avoid}#panel::backdrop{display:none!important}}
