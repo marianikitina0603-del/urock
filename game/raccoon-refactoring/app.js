@@ -189,7 +189,12 @@ function specialDiagnostic(id,node,fixed=false){
  const img=(name,x,y,w,h,flip=false)=>{const im=images[name];if(!im)return;const k=Math.min(w/im.width,h/im.height),ww=im.width*k,hh=im.height*k;g.save();g.translate(x,y);if(flip)g.scale(1,-1);g.drawImage(im,-ww/2,-hh/2,ww,hh);g.restore()};
  const lineAt=(x,y,X,Y)=>{g.strokeStyle='#7d684d';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();g.setLineDash([])};
  if(id==='P01'){g.fillStyle='#adc4be';g.fillRect(65,103,470,72);img('park-duck',300,76,108,66);g.globalAlpha=.55;img('park-duck',fixed?300:195,127,108,60,true);g.globalAlpha=1;lineAt(300,106,300,169);if(!fixed)arrow(195,160,287,160);mark('Утка',300,25);mark('Отражение',fixed?300:195,197)}
- if(id==='P07'){img('rabbit',290,116,150,155);mark('Тело Зайца',290,199);g.strokeStyle='#49372b';g.lineWidth=3;g.beginPath();g.ellipse(286,fixed?54:25,9,24,-.16,0,Math.PI*2);g.ellipse(308,fixed?54:25,9,24,.16,0,Math.PI*2);g.stroke();if(!fixed){lineAt(300,47,300,84);mark('Уши запаздывают',435,36)}else mark('Уши на месте',435,39)}
+ if(id==='P07'){
+  const normal=RabbitEars.cycle(0,false,true),delayed=RabbitEars.cycle(2.80,true);
+  drawRabbitPose(g,normal,185,173,.228);drawRabbitPose(g,fixed?normal:delayed,415,173,.228);
+  lineAt(100,175,500,175);mark('Нормальная поза',185,199);mark(fixed?'Уши успокоились':'Уши ещё движутся',415,199);
+  if(!fixed){arrow(424,41,451,56);mark('Заяц уже стоит',415,23)}
+ }
  if(id==='A01'){g.fillStyle='#987754';g.fillRect(100,164,400,5);for(let i=0;i<3;i++){let x=160+i*120,y=115-i*15;g.save();g.translate(x,y);g.rotate(-.4);PaintedArt.center(g,'leaf',0,0,37,30);g.restore();arrow(x,y+(fixed?14:-14),x,y+(fixed?43:-43))}mark(fixed?'Падают вниз':'Летят вверх',300,25)}
  if(id==='A07'){g.drawImage(images['garden-stream'],240,48,120,101);g.drawImage(images['garden-bridge'],105,88,390,57);img('fox',fixed?445:150,77,92,100);arrow(163,153,435,153);if(fixed){arrow(435,175,163,175);mark('Обычный путь в обе стороны',300,24)}else{g.strokeStyle='#58432b';g.lineWidth=3;g.setLineDash([6,5]);g.beginPath();g.moveTo(435,153);g.quadraticCurveTo(468,176,435,177);g.lineTo(163,177);g.quadraticCurveTo(130,177,163,153);g.stroke();g.setLineDash([]);arrow(194,177,163,177);mark('Возврат на исходный берег',300,24)}mark('Начало',145,201);mark('Другой берег',445,201)}
  if(id==='M01'){

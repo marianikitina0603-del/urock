@@ -46,9 +46,18 @@ const Finale=(()=>{
     local(g,...area,600,250,false);drawM01Bench(g,pose);drawM01Bear(g,pose,1,less,!less&&t<lead)
    });return true;
   }
-  timeline(c,id==='P07'?7.5:4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
+  if(id==='P07'){
+   // Finish a delayed jump, then play the exact same one-shot repair
+   // and return to the ordinary five-second movement. No world writes.
+   const lead=1.05,cut=2.80-lead,initial=lead+cut,seconds=cut+RabbitEars.DURATION+2.25;
+   timeline(c,seconds,(g,t,less)=>{
+    const pose=less?RabbitEars.cycle(0,false,true):t<cut?RabbitEars.cycle(lead+t,true):
+     t<cut+RabbitEars.DURATION?RabbitEars.repair(t-cut,initial):RabbitEars.cycle(t-cut-RabbitEars.DURATION,false);
+    local(g,...area,600,250);rabbit(g,{pose,less,bad:false})
+   });return true;
+  }
+  timeline(c,4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
    if(id==='P01')drawPond(g,o);
-   if(id==='P07')rabbit(g,o);
    if(id==='A01')drawLeaves(g,o);
    if(id==='S07')bayun(g,o);
   });return true

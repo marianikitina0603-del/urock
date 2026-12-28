@@ -159,13 +159,14 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
+async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','rabbit-clap','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();prepareRabbitArt();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 const bearFollow=BearCompanion.state();
 let plannedSelection=null,p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
 const keys=new Set();let touch={x:0,y:0,run:false},mouseTarget=null;
 let foxEpoch=0,foxJourney=null;
 let m01At=0,m01Initial=null,m01Leaving=null;
+let rabbitEpoch=0,rabbitInitial=0;
 function setDocs(docs){
  const was=active('A07'),initial=was?R.foxPose(clock-foxEpoch,0,reduced):null;
  activeDocs=docs;
@@ -183,6 +184,8 @@ function foxWorldPose(){
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){
+ if(repair?.id==='P07'&&id!=='P07')rabbitEpoch=clock;
+ if(id==='P07'){rabbitInitial=RabbitEars.cycle(clock-rabbitEpoch,true).phase;rabbitEpoch=clock+(reduced?0:RabbitEars.DURATION)}
  if(id==='M01'&&bear.state==='stuck'){m01Initial=BearSeat.entry(clock-m01At,reduced);if(reduced)finishSeat()}
  repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02')TheatreScenes.playCue()
 }
@@ -207,7 +210,7 @@ function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;plannedSelection=
 function navigate(id){const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
 function navigateGuide(d){const ok=navigatePoint(R.anchors[Nav.guides[d]?.anchor]);if(ok&&d==='A'){resetSelection();plannedSelection=Nav.guides[d].id}return ok}
 function navigateDistrict(id){plannedSelection=null;return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){foxEpoch=clock;foxJourney=null;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&!m01Ready())return false;if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -240,7 +243,7 @@ function update(dt){
   if(bear.state!=='follow')finishSeat();
   BearCompanion.tick(bearFollow,bear,player,dt)
  }
- if(repair&&clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))repair=null;
+ if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
@@ -267,42 +270,75 @@ function drawPond(g,o={}){
  for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
  duck(g,r,274,dir,true);duck(g,d,267,dir);g.restore();
 }
-// Four painted poses of one rabbit. Feet share a ground socket; only during
-// the ballistic flight phase do they leave it. Ears are independently layered
-// to demonstrate P07, then rejoin the body after the repair.
-const rabbitPoses=[
- {sole:646,cx:263,earX:275,earY:210,edge:'M0 235 L176 235 Q220 192 267 207 Q310 208 359 247 L543 247'},
- {sole:648,cx:280,earX:280,earY:290,edge:'M0 319 L160 319 Q216 276 269 290 Q317 289 374 333 L543 333'},
- {sole:614,cx:300,earX:280,earY:151,edge:'M0 181 L156 181 Q209 137 266 148 Q311 154 367 195 L543 195'},
- {sole:648,cx:287,earX:280,earY:212,edge:'M0 235 L167 235 Q219 197 273 208 Q318 214 373 259 L543 259'}
+// Calibrated source sprites, full crown and root continuity. Cache just
+// the upper sprite instead of re-warping pixels in the animation loop.
+const rabbitMotion=RabbitEars.body, rabbitArt=[];
+let rabbitBlendCanvas;
+function prepareRabbitArt(){
+ const im=images['rabbit-jump'],sw=im.width/4,w=272,h=362,S=.5;
+ rabbitBlendCanvas=canvas(400,380);
+ for(let p=0;p<4;p++){
+  const base=canvas(w,h),b=base.getContext('2d');b.drawImage(im,p*sw,0,sw,im.height,0,0,w,h);
+  const data=b.getImageData(0,0,w,h).data,top=Math.ceil(Math.max(...RabbitEars.poses[p].edge.map(a=>a[1]))*S)+2,frames=new Map();
+  const max=12;
+  for(let n=-12;n<=max;n++){
+   if(n===0)continue;
+   const c=canvas(w,top),g=c.getContext('2d'),out=g.createImageData(w,top),dst=out.data,flex=n/24;
+   for(let y=0;y<top;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4,src=RabbitEars.inverse(p,x/S,y/S,flex);
+    if(src.x===x/S&&src.y===y/S){dst.set(data.subarray(i,i+4),i);continue}
+    const X=src.x*S,Y=src.y*S,ix=Math.floor(X),iy=Math.floor(Y),u=X-ix,v=Y-iy;
+    let a=0,r=0,gg=0,bb=0;
+    for(let j=0;j<2;j++)for(let k=0;k<2;k++){
+     const xx=ix+k,yy=iy+j;if(xx<0||xx>=w||yy<0||yy>=h)continue;
+     const at=(yy*w+xx)*4,f=(k?u:1-u)*(j?v:1-v)*data[at+3];
+     a+=f;r+=data[at]*f;gg+=data[at+1]*f;bb+=data[at+2]*f;
+    }
+    if(a>0){dst[i]=r/a;dst[i+1]=gg/a;dst[i+2]=bb/a;dst[i+3]=a}
+   }
+   g.putImageData(out,0,0);frames.set(n,c);
+  }
+  rabbitArt.push({base,top,frames});
+ }
+}
+function rabbitWorldPose(){
+ if(repair?.id==='P07')return RabbitEars.repair(clock-repair.start,rabbitInitial,reduced);
+ return RabbitEars.cycle(clock-rabbitEpoch,active('P07'),reduced)
+}
+const rabbitClapFrames=[
+ {sx:0,sy:0,ax:242,ay:416}, {sx:480,sy:0,ax:223,ay:416},
+ {sx:0,sy:456,ax:243,ay:419}, {sx:480,sy:456,ax:200,ay:419}
 ];
-function rabbitMotion(t){
- const ease=v=>{v=R.clamp(v,0,1);return v*v*(3-2*v)};
- const u=R.clamp((t-1.28)/.77,0,1),height=4*29*u*(1-u);
- let pose=0,sx=1,sy=1,tilt=0,stage='stand';
- if(t>=.92&&t<1.10){let k=ease((t-.92)/.18);sx=1+.1*k;sy=1-.12*k;stage='prepare'}
- else if(t>=1.10&&t<1.28){let k=ease((t-1.10)/.18);pose=1;sx=1+.03*k;sy=1-.06*k;stage='crouch'}
- else if(t>=1.28&&t<2.05){pose=u<.53?2:3;sy=u<.23?.84+.16*ease(u/.23):1;tilt=.075*Math.sin(Math.PI*u);stage=u<.53?'takeoff':'flight'}
- else if(t>=2.05&&t<2.30){pose=1;let k=Math.sin(Math.PI*R.clamp((t-2.05)/.25,0,1));sx=1+.08*k;sy=1-.09*k;stage='land'}
- else if(t>=2.30&&t<2.58){let k=ease((t-2.30)/.28);sx=1+.1*(1-k);sy=.88+.12*k;stage='recover'}
- return {pose,sx,sy,tilt,height,stage};
+function drawRabbitPose(g,m,x=800,y=459,k=.196){
+ const q=RabbitEars.poses[m.pose],art=rabbitArt[m.pose],n=Math.round(R.clamp(m.flex,-.5,.5)*24),warped=art.frames.get(n);
+ function drawFrame(ctx,which){
+  if(which!=='rig'){
+   const f=rabbitClapFrames[which],scale=1.38;
+   ctx.drawImage(images['rabbit-clap'],f.sx,f.sy,480,456,-f.ax*scale,-f.ay*scale,480*scale,456*scale);
+  }else if(warped){
+   // The entire lower body and warped upper texture share the same pixel
+   // boundary. No rotating cutout or detached ear layer.
+   const H=art.top*2;ctx.drawImage(warped,-q.cx,-q.sole,543,H);ctx.drawImage(art.base,0,art.top,272,362-art.top,-q.cx,H-q.sole,543,724-H)
+  }else ctx.drawImage(art.base,-q.cx,-q.sole,543,724);
+ }
+ shadow(g,x,y,25-m.height*.28,7,.2);
+ g.save();g.translate(x,y-m.height);g.rotate(m.tilt);g.scale(k*m.sx,k*m.sy);
+ const from=m.artFrom??'rig',to=m.artTo??'rig',f=m.artMix??0;
+ if(from!==to&&f>0&&f<1){
+  const c=rabbitBlendCanvas,b=c.getContext('2d');b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,c.width,c.height);b.translate(200,340);b.scale(.5,.5);
+  b.globalCompositeOperation='source-over';b.globalAlpha=1-f;drawFrame(b,from);
+  b.globalCompositeOperation='lighter';b.globalAlpha=f;drawFrame(b,to);
+  b.globalAlpha=1;b.globalCompositeOperation='source-over';g.drawImage(c,-400,-680,800,760)
+ }else drawFrame(g,f>=1?to:from);
+ g.restore()
 }
 function rabbit(g,o={}){
- const less=o.less??reduced,x=800,y=459,k=.196,t=less?0:(o.time??clock)%5;
- const m=rabbitMotion(t),q=rabbitPoses[m.pose],fix=o.fix??fraction('P07'),late=rabbitMotion(t-.33).height;
- // A deliberately wrong vertical delay; normal ears flex only slightly
- // around their roots, never float away from the head.
- const delay=(m.height-late)*(1-fix),angle=(1-fix)*.08*Math.sin(t*7)+fix*.035*Math.sin(t*7)*Math.sin(Math.PI*R.clamp((t-.9)/1.7,0,1));
- const im=images['rabbit-jump'],sw=im.width/4;
- const drawPose=()=>g.drawImage(im,m.pose*sw,0,sw,im.height,0,0,543,724);
- shadow(g,x,y,25-m.height*.28,7,.2);
- g.save();g.translate(x,y-m.height);g.rotate(m.tilt);g.scale(k*m.sx,k*m.sy);g.translate(-q.cx,-q.sole);
- // The ears overlap the forehead slightly at the seam.
- g.save();g.translate(q.earX,q.earY+(less&&(o.bad??active('P07'))?-68:delay/k));g.rotate(less?0:angle);g.translate(-q.earX,-q.earY);
- g.clip(new Path2D(q.edge+' L543 0 L0 0 Z'));drawPose();g.restore();
- g.save();g.clip(new Path2D(q.edge+' L543 724 L0 724 Z'));drawPose();g.restore();
- g.restore();
- if(less&&(o.bad??active('P07'))){g.setLineDash([4,3]);line(g,[[x-20,y-106],[x-20,y-85]],'#514439',2);g.setLineDash([])}
+ const less=o.less??reduced,bad=o.bad??active('P07'),m=o.pose??(o.time!==undefined||o.bad!==undefined?RabbitEars.cycle(o.time??clock,bad,less):rabbitWorldPose());
+ drawRabbitPose(g,m);
+ if(less&&bad){
+  // Non-colour cue for the stationary delayed-ears silhouette.
+  g.save();g.setLineDash([4,3]);line(g,[[819,354],[839,365],[833,352]],'#514439',2);g.restore()
+ }
 }
 function drawLeaves(g,o={}){
  const f=o.fix??fraction('A01'),less=o.less??reduced,t=less?.7:(o.time??clock);
@@ -326,7 +362,7 @@ function fox(g,pose,o={}){
 // All pose frames use the rump/hip pivot, not the top-left image corner.
 function m01Ready(){return bear.state==='stuck'&&(reduced||clock-m01At>=BearSeat.ENTRY)}
 function finishSeat(){bear.state='follow';bear.moving=false;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow)}
-function clearRepair(){if(repair?.id==='M01'&&bear.state==='stuck')finishSeat();repair=null;TheatreScenes.stopCue()}
+function clearRepair(){if(repair?.id==='P07')rabbitEpoch=clock;if(repair?.id==='M01'&&bear.state==='stuck')finishSeat();repair=null;TheatreScenes.stopCue()}
 function m01Visual(){
  if(bear.state==='releaseM01'&&m01Leaving)return BearSeat.release(clock-m01Leaving.start,m01Leaving.initial,reduced,m01Leaving.entryElapsed);
  if(bear.state!=='stuck')return null;
@@ -438,4 +474,4 @@ function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a
 C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;plannedSelection=null;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,clearRepair};
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,rabbitWorldPose,clearRepair};
