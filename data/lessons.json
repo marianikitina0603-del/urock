@@ -306,5 +306,13 @@
     "category": "mathematics",
     "path": "lessons/grade6/mathematics/signed-opposite-numbers-v331.html",
     "label": "6 класс · математика · Виленкин, § 4, п. 24–25 · 1/2 занятия по 60 минут · v3.3.1"
+  },
+  {
+    "id": "oge13-inequalities-v331",
+    "title": "ОГЭ №13. Неравенства",
+    "section": "oge",
+    "category": "lessons",
+    "path": "lessons/oge/lessons/oge13-inequalities-v331.html",
+    "label": "9 класс · 1/2/3 занятия по 60 минут · 10 прототипов · повторение №6–12, 15–19 · v3.3.1"
   }
 ]
