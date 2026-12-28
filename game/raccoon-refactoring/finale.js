@@ -27,8 +27,24 @@ const Finale=(()=>{
   if(t>=1.6){rounded(g,203,252,194,44,9,'#fff6e8','#ad916b');const px=251,py=273;line(g,[[px,py],[px+98,py]],'#8b6744',2);for(let i=0;i<=4;i++)line(g,[[px+i*24.5,py-6],[px+i*24.5,py+5]],'#8b6744',1.2);g.fillStyle='#694b33';g.textAlign='center';g.font='12px system-ui';g.fillText('0',px,290);g.fillText('2 см',px+98,290);const dot=px+98*ease((t-3.6)/2.3);ellipse(g,dot,py-8,4,4,'#a24b39')}
  }
  function play(node,captionNode,done){const c=view(node,'Медведь поздравляет Енота. Енот измеряет табуреточку и перемещает её на два сантиметра.');timeline(c,duration,(g,t,less)=>{paint(g,t,less);const msg=caption(t);if(captionNode.textContent!==msg)captionNode.textContent=msg},done);return c}
- const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1280,627,1.45],A07:[1185,285,1.22],M01:[1490,331,1.18],S07:[2260,440,1.65]};
+ const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1250,648,1.25],A07:[1185,285,1.22],M01:[1490,331,1.18],S07:[2260,440,1.65]};
  function repair(id,node){const area=areas[id];if(!area)return false;const c=view(node,Nav.finished[id],600,250);
+  if(id==='A01'){
+   // Canonical stationary-player version; preview owns its own plan.
+   const actor={x:R.anchors.A01.x,y:R.anchors.A01.y,dir:1,moving:false,dist:0};
+   const lead=1.25,initial=lead+.6,plan=LeafGravity.create(initial,actor,{allowHead:true,
+    ground:from=>LeafGravity.groundPoint(actor,from,R.free)});
+   timeline(c,lead+LeafGravity.DURATION+.7,(g,t,less)=>{
+    const bad=!less&&t<lead,elapsed=t-lead;
+    const pose=LeafGravity.frame(bad?.6+t:LeafGravity.rawAt(initial,elapsed),bad,less,
+     !less&&!bad&&elapsed<LeafGravity.DURATION?plan:null,elapsed);
+    local(g,...area,600,250);
+    drawLeaves(g,{pose,less,bad});
+    if(!pose.special?.contact)drawLeafPose(g,pose.special,true);
+    drawMascot(g,'raccoon',actor,113);
+    if(pose.special?.contact)drawLeafPose(g,pose.special,true);
+   });return true;
+  }
   if(id==='A07'){
    // Show the faulty reset first, then a complete repaired round trip.
    // Isolated from the actual fox's saved state and the world clock.
@@ -58,7 +74,6 @@ const Finale=(()=>{
   }
   timeline(c,4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
    if(id==='P01')drawPond(g,o);
-   if(id==='A01')drawLeaves(g,o);
    if(id==='S07')bayun(g,o);
   });return true
  }

@@ -167,6 +167,21 @@ const keys=new Set();let touch={x:0,y:0,run:false},mouseTarget=null;
 let foxEpoch=0,foxJourney=null;
 let m01At=0,m01Initial=null,m01Leaving=null;
 let rabbitEpoch=0,rabbitInitial=0;
+let leafPlan=null,leafFixedOrigin=0;
+function leafGround(from){
+ const sockets=prop.state==='ground'?[prop]:[1,-1].map(dir=>({x:player.x+dir*54,y:player.y+6}))
+  .filter(q=>R.free(q.x,q.y,30)&&R.segment(player,q,12));
+ return LeafGravity.groundPoint(player,from,(x,y,r)=>R.free(x,y,r)&&sockets.every(q=>R.dist(q,{x,y})>32),[bear])
+}
+function leafHeadAllowed(){
+ const a=R.anchors.A01;
+ return LeafGravity.eligible(player,R.dist(player,{x:a.tx,y:a.ty})<=120,R.free(player.x,player.y,24),
+  !pathTarget.length&&!keys.size&&!touch.x&&!touch.y&&prop.state!=='autonomy'&&prop.state!=='push'&&prop.state!=='repair'&&R.dist(player,bear)>54)
+}
+function leafWorldPose(){
+ const bad=active('A01'),plan=repair?.id==='A01'?leafPlan:null;
+ return LeafGravity.frame(bad?clock:leafFixedOrigin-clock,bad,reduced,plan,plan?clock-repair.start:0)
+}
 function setDocs(docs){
  const was=active('A07'),initial=was?R.foxPose(clock-foxEpoch,0,reduced):null;
  activeDocs=docs;
@@ -184,6 +199,11 @@ function foxWorldPose(){
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){
+ if(repair?.id==='A01')leafPlan=null;
+ if(id==='A01'){
+  leafFixedOrigin=2*clock+LeafGravity.TURN;
+  leafPlan=reduced?null:LeafGravity.create(clock,player,{allowHead:leafHeadAllowed(),ground:leafGround});
+ }
  if(repair?.id==='P07'&&id!=='P07')rabbitEpoch=clock;
  if(id==='P07'){rabbitInitial=RabbitEars.cycle(clock-rabbitEpoch,true).phase;rabbitEpoch=clock+(reduced?0:RabbitEars.DURATION)}
  if(id==='M01'&&bear.state==='stuck'){m01Initial=BearSeat.entry(clock-m01At,reduced);if(reduced)finishSeat()}
@@ -210,7 +230,7 @@ function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;plannedSelection=
 function navigate(id){const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
 function navigateGuide(d){const ok=navigatePoint(R.anchors[Nav.guides[d]?.anchor]);if(ok&&d==='A'){resetSelection();plannedSelection=Nav.guides[d].id}return ok}
 function navigateDistrict(id){plannedSelection=null;return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){leafPlan=null;leafFixedOrigin=clock;foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&!m01Ready())return false;if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -243,7 +263,12 @@ function update(dt){
   if(bear.state!=='follow')finishSeat();
   BearCompanion.tick(bearFollow,bear,player,dt)
  }
- if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
+ if(repair?.id==='A01'&&leafPlan){
+  const a=leafPlan.actor,t=clock-repair.start;
+  if(!leafHeadAllowed()||R.dist(a,player)>1.5||a.dir!==player.dir)LeafGravity.redirect(leafPlan,t,leafGround);
+ }
+ if(repair?.id==='A01'&&(reduced||clock-repair.start>=LeafGravity.DURATION)){leafPlan=null;repair=null}
+ if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
@@ -340,10 +365,15 @@ function rabbit(g,o={}){
   g.save();g.setLineDash([4,3]);line(g,[[819,354],[839,365],[833,352]],'#514439',2);g.restore()
  }
 }
+function drawLeafPose(g,l,special=false){
+ if(!l||l.alpha<=.001)return;
+ g.save();g.globalAlpha*=l.alpha;g.translate(l.x,l.y);g.rotate(l.angle);
+ PaintedArt.center(g,'leaf',0,0,21,12);g.restore()
+}
 function drawLeaves(g,o={}){
- const f=o.fix??fraction('A01'),less=o.less??reduced,t=less?.7:(o.time??clock);
- for(let i=0;i<6;i++){let k=(t*.28+i/6)%1,dy=(1-f)*(1-k)+f*k,x=1230+i*19+Math.sin(k*6.28+i)*12,y=590+dy*106;g.save();g.translate(x,y);g.rotate(k*5);PaintedArt.center(g,'leaf',0,0,17,10);g.restore()}
- if(less&&(o.bad??active('A01')))line(g,[[1343,687],[1343,643],[1336,653],[1343,643],[1351,653]],'#5a4739',2);
+ const less=o.less??reduced,bad=o.bad??active('A01'),m=o.pose??leafWorldPose();
+ for(const l of m.regular)drawLeafPose(g,l);
+ if(less&&bad)line(g,[[1380,687],[1380,643],[1373,653],[1380,643],[1388,653]],'#5a4739',2);
 }
 function fox(g,pose,o={}){
  g.save();g.globalAlpha=pose.opacity;drawMascot(g,'fox',pose,82);g.restore();
@@ -362,7 +392,7 @@ function fox(g,pose,o={}){
 // All pose frames use the rump/hip pivot, not the top-left image corner.
 function m01Ready(){return bear.state==='stuck'&&(reduced||clock-m01At>=BearSeat.ENTRY)}
 function finishSeat(){bear.state='follow';bear.moving=false;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow)}
-function clearRepair(){if(repair?.id==='P07')rabbitEpoch=clock;if(repair?.id==='M01'&&bear.state==='stuck')finishSeat();repair=null;TheatreScenes.stopCue()}
+function clearRepair(){if(repair?.id==='A01')leafPlan=null;if(repair?.id==='P07')rabbitEpoch=clock;if(repair?.id==='M01'&&bear.state==='stuck')finishSeat();repair=null;TheatreScenes.stopCue()}
 function m01Visual(){
  if(bear.state==='releaseM01'&&m01Leaving)return BearSeat.release(clock-m01Leaving.start,m01Leaving.initial,reduced,m01Leaving.entryElapsed);
  if(bear.state!=='stuck')return null;
@@ -451,7 +481,16 @@ function draw(){
  // Separate props are sorted by ground contact, not by painted top edge.
  for(const o of [...R.parkObjects,...R.gardenObjects])if(visible(o.x,o.y,o.w*1.6))list.push({y:o.y,id:o.id,draw:()=>{if(o.id==='garden-m01-bench')drawM01Bench(g,seatPose);else if(typeof P1Scenes==='undefined'||!P1Scenes.prop(g,o))parkSprite(g,o)}});
  if(visible(800,459))list.push({y:459,id:'rabbit',draw:()=>rabbit(g)});
- if(visible(1280,705,240))list.push({y:706,id:'garden-leaves',draw:()=>drawLeaves(g)});
+ const leaf=visible(1280,705,300)?leafWorldPose():null;
+ if(leaf){
+  list.push({y:706,id:'garden-leaves',draw:()=>drawLeaves(g,{pose:leaf})});
+  if(leaf.special&&!leaf.special.contact){
+   const f=leaf.special;let depth=Math.max(707,f.y+4);
+   // A moving mascot can occlude a falling leaf, never the reverse.
+   for(const a of [p,bear])if(Math.abs(a.x-f.x)<78&&f.y>=a.y-139&&f.y<=a.y+4)depth=Math.min(depth,a.y-1);
+   list.push({y:depth,id:'leaf-flight',draw:()=>drawLeafPose(g,f,true)});
+  }
+ }
  if(visible(1185,305,220)){const pose=foxWorldPose();list.push({y:pose.y,id:'fox',draw:()=>fox(g,pose)},{y:R.gardenBridge.frontY,id:'garden-bridge-front',draw:()=>bridgeFront(g)})}
  if(visible(2260,493,150))list.push({y:495,id:'bayun',draw:()=>bayun(g)});
  if(visible(1875,754,70))list.push({y:754,id:'planter-west',draw:()=>streetPlanter(g,1875,754,85)});
@@ -459,7 +498,7 @@ function draw(){
  if(!pv.carried)list.push({y:pv.y-1,id:'stool',draw:()=>paintProp(g,pv)});
  if(visible(bear.x,bear.y))list.push({y:bear.y,id:'bear',draw:()=>seatPose?drawM01Bear(g,seatPose,bear.dir,reduced,active('M01')):drawMascot(g,'bear',bear,136)});
  // actual single prop: carried uses the back socket of the walking rig.
- list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){PaintedArt.box(g,'ruler',p.x+p.dir*16,p.y-52,39,8)}}});
+ list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){PaintedArt.box(g,'ruler',p.x+p.dir*16,p.y-52,39,8)}if(leaf?.special?.contact)drawLeafPose(g,leaf.special,true)}});
  list.sort((a,b)=>a.y-b.y||a.id.localeCompare(b.id)).forEach(o=>o.draw());
  if(searchMark&&active(searchMark)&&mode==='world'&&!repair){
   const a=R.anchors[searchMark];if(a&&visible(a.tx,a.ty,100)){
@@ -474,4 +513,4 @@ function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a
 C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;plannedSelection=null;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,rabbitWorldPose,clearRepair};
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,rabbitWorldPose,leafWorldPose,clearRepair};
