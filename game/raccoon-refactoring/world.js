@@ -271,9 +271,10 @@ function update(dt){
   if(reduced){TheatreScenes.stopCue();repair=null}
   else TheatreScenes.updateCue(clock);
  }
+ if(repair&&P1Scenes.duration(repair.id)&&(reduced||clock-repair.start>=P1Scenes.duration(repair.id)))repair=null;
  if(repair?.id==='A02'&&(reduced||clock-repair.start>=RecursiveTree.DURATION))repair=null;
  if(repair?.id==='A01'&&(reduced||clock-repair.start>=LeafGravity.DURATION)){leafPlan=null;repair=null}
- if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
+ if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||P1Scenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;

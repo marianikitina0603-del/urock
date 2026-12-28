@@ -6,7 +6,7 @@ const tau=Math.PI*2,clamp=R.clamp,mix=(a,b,k)=>a+(b-a)*k,ease=f=>{f=clamp(f,0,1)
 const cfg={
  P02:{family:'DelayAndSync',x:128,y:345,period:5},P03:{family:'SwapAndStyle',x:426,y:274,period:4},P04:{family:'CycleTransform',x:330,y:575,period:4},
  P05:{family:'CycleTransform',x:500,y:474,period:4},P06:{family:'CycleTransform',x:845,y:350,period:6},
- A02:{family:'PoolDuplicate',x:1305,y:125,period:5},A03:{family:'CharacterScript',x:1480,y:710,period:6},A04:{family:'CycleTransform',x:1365,y:555,period:4},
+ A02:{family:'PoolDuplicate',x:1305,y:125,period:5},A03:{family:'CharacterScript',x:1480,y:710,period:6},A04:{family:'CycleTransform',x:1490,y:511,period:4},
  A05:{family:'SwapAndStyle',x:1515,y:289,period:5},A06:{family:'CycleTransform',x:1570,y:600,period:4},
  S01:{family:'SwapAndStyle',x:2018,y:233,period:4},S02:{family:'PoolDuplicate',x:2090,y:422,period:4},S03:{family:'DelayAndSync',x:2160,y:350,period:4},
  S04:{family:'CycleTransform',x:2495,y:524,period:4},S05:{family:'SwapAndStyle',x:2595,y:407,period:4},S06:{family:'CycleTransform',x:2540,y:379,period:4}
@@ -86,9 +86,12 @@ function rotunda(g,s,o){shadow(g,o.x+s.shadowX,o.y+5+(s.bad*6),o.w*.42,12,.24);s
 function balloon(g,s){const {x,y}=cfg.P04;shadow(g,x,y,21,6,.2);PaintedArt.bottom(g,'balloon-stand',x,y,30,49);const yy=y-41+s.balloonY,xx=x+12+Math.sin(s.tone)*4;
  // A flexible thread is the physical connector, not a decorative placeholder.
  g.beginPath();g.moveTo(x,y-48);g.quadraticCurveTo(x-7,(yy+y-48)/2,xx,yy+18*Math.cos(Math.PI*(1-s.f)));g.strokeStyle='#745e48';g.lineWidth=1.4;g.stroke();g.save();g.translate(xx,yy);g.rotate(Math.PI*(1-s.f));PaintedArt.center(g,'balloon-red',0,0,37,44);g.restore();if(s.less&&s.bad>.2)arrow(g,xx+25,yy-14,0,29)}
-let tileStopStart=null;
-function resetPhases(){tileStopStart=null}
-function begin(id,time){if(id==='P05')tileStopStart=time}
+let tileStopStart=null,flightEpoch=null;
+function resetPhases(){tileStopStart=null;flightEpoch=null}
+function begin(id,time){if(id==='P05')tileStopStart=time;if(id==='A06')flightEpoch=time+GardenMotion.FLIGHT_REPAIR}
+function duration(id){return id==='A04'?GardenMotion.WATER_REPAIR:id==='A06'?GardenMotion.FLIGHT_REPAIR:0}
+function waterWorldPose(){return GardenMotion.water(clock,fraction('A04',GardenMotion.WATER_REPAIR),reduced)}
+function butterflyWorldPose(){if(active('A06'))return GardenMotion.flightActive(clock,reduced);if(repair?.id==='A06'&&!reduced)return GardenMotion.flightTransition(repair.start,clock-repair.start);return GardenMotion.flightFixed(clock-(flightEpoch??0),reduced)}
 function tileWorldPose(){
  if(active('P05'))return ParkMotion.tileActive(clock,reduced);
  if(repair?.id==='P05'&&!reduced)return ParkMotion.tileRepair(repair.start,clock-repair.start);
@@ -107,13 +110,40 @@ function tiles(g,s){
  if(p.less&&p.bad){g.save();g.translate(a.x,a.y);g.rotate(a.angle);for(const x of [-111,-17,77]){line(g,[[x,-16],[x+42,-16]],'#f9efd6',5);arrow(g,x,-16,42,0)}g.restore()}
 }
 function texture(g,s){drawTextureSwap(g,s.bad,s.less)}
-function can(g,s){const x=1334,y=558;shadow(g,x,y,23,5,.14);PaintedArt.box(g,'watering-can',x-24,y-39,65,41);
- const tx=mix(x,1371,s.waterTarget),ty=mix(y-27,555-23,s.waterTarget);
- for(let i=0;i<8;i++){const k=(i/8+s.phase)%1;let xx=mix(x+34,tx,k),yy=mix(y-34,ty,k)-Math.sin(k*Math.PI)*(s.bad*25+9);PaintedArt.center(g,'water-drop',xx,yy,5,8)}
- if(s.f>.1){g.save();g.globalAlpha=s.f;PaintedArt.bottom(g,'flowers',1370,555,55*s.f,35*s.f);g.restore()}
- if(s.less&&s.bad>.2)arrow(g,x+32,y-40,-23,10)
+function can(g,s){
+ const p=s.waterPose||GardenMotion.water(s.t,s.f,s.less),a=GardenMotion.CAN;
+ shadow(g,a.x,a.y,33,7,.17);
+ g.save();g.translate(a.x,a.y);g.scale(-1,1);PaintedArt.box(g,'watering-can',-a.w/2,-a.h,a.w,a.h);g.restore();
+ // Continuous stream, with painted droplets following the same cubic curve.
+ const [q,b,c,d]=p.points;
+ g.save();g.lineCap='round';g.beginPath();g.moveTo(q.x,q.y);g.bezierCurveTo(b.x,b.y,c.x,c.y,d.x,d.y);
+ g.strokeStyle='rgba(57,112,120,.72)';g.lineWidth=5;g.stroke();
+ g.strokeStyle='rgba(210,240,235,.92)';g.lineWidth=2.6;g.stroke();
+ for(const v of p.drops){g.save();g.translate(v.x,v.y);g.rotate(Math.atan2(v.vy,v.vx)-Math.PI/2);PaintedArt.center(g,'water-drop',0,0,8,12);g.restore()}
+ if(p.less&&p.bad){const v=GardenMotion.curve(p.points,.76),h=GardenMotion.curve(p.points,.91);g.strokeStyle='#fff7e2';g.lineWidth=6;g.beginPath();g.moveTo(v.x,v.y);g.lineTo(h.x,h.y);g.stroke();arrow(g,v.x,v.y,h.x-v.x,h.y-v.y)}
+ g.restore();
 }
-function butterfly(g,s){let x=1570+Math.cos(s.tone)*mix(13,57,s.f),y=566+Math.sin(s.tone)*mix(9,24,s.f);if(s.f>0&&s.f<1&&!s.less){x+=Math.sin(Math.PI*s.f)*110;y-=Math.sin(Math.PI*s.f)*36;}g.save();g.translate(x,y);g.rotate(Math.sin(s.tone)*.3);const flap=s.less?1:.50+.50*Math.abs(Math.sin(s.t*12));g.scale(flap,1);PaintedArt.center(g,'butterfly',0,0,30,24);g.restore();if(s.less&&s.bad>.2){g.setLineDash([4,3]);g.strokeStyle='#67533b';g.beginPath();g.ellipse(1570,566,24,16,0,0,tau);g.stroke();g.setLineDash([])}}
+function flowerBloom(g,s,o){
+ const p=s.waterPose||GardenMotion.water(s.t,s.f,s.less),im=images[o.asset];parkSprite(g,o);
+ // The original painted bed remains visible; three individual buds open
+ // above its edge, using isolated raster petals from the same artwork.
+ for(const [i,x,y,root] of [[0,1378,515,1370],[1,1398,509,1390],[2,1410,520,1401]]){
+  const k=p.bloom[i],size=4+12*k;
+  g.save();g.lineCap='round';g.beginPath();g.moveTo(root,545);g.quadraticCurveTo(root+3,y+14,x,y);g.strokeStyle='#577044';g.lineWidth=1.8;g.stroke();
+  g.translate(x,y);g.scale(.68+.32*k,1);
+  // Crop the central daisy's petals without scaling the flowerbed itself.
+  g.beginPath();g.arc(0,0,size/2,0,tau);g.clip();g.drawImage(im,236,169,42,42,-size/2,-size/2,size,size);g.restore();
+ }
+}
+function butterfly(g,s){
+ const p=s.butterflyPose||(s.f>=1?GardenMotion.flightFixed(s.t,s.less):s.f<=0?GardenMotion.flightActive(s.t,s.less):GardenMotion.flightTransition(s.t-s.f*GardenMotion.FLIGHT_REPAIR,s.f*GardenMotion.FLIGHT_REPAIR,s.less));
+ const w=44,h=w*150/231;
+ if(p.less&&p.bad){g.save();g.strokeStyle='#655640';g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.ellipse(1570,552,20,13,0,0,tau);g.stroke();g.restore()}
+ g.save();g.translate(p.x,p.y);g.rotate(p.angle);
+ // Each wing is separately hinged at the stationary body.
+ for(const side of [-1,1]){g.save();g.scale(side<0?p.wingL:p.wingR,1);g.beginPath();g.rect(side<0?-w/2:0,-h/2,w/2,h);g.clip();PaintedArt.box(g,'butterfly',-w/2,-h/2,w,h);g.restore()}
+ g.beginPath();g.rect(-2,-h/2,4,h);g.clip();PaintedArt.box(g,'butterfly',-w/2,-h/2,w,h);g.restore();
+}
 function plaque(g,x,label,kind){const w=kind==='book'?101:109;PaintedArt.box(g,'sign-board',x-w/2,219,w,29);g.fillStyle='#503e30';g.font='600 13px Georgia';g.textAlign='center';g.fillText(label,x+7,237);PaintedArt.center(g,kind==='book'?'book':'loaf',x-w/2+13,232,15,14)}
 function signs(g,s){const k=s.f,xa=mix(2165,1870,k),xb=mix(1870,2165,k);plaque(g,xa,'Лавка','book');plaque(g,xb,'Пекарня','bread');PaintedArt.box(g,'sign-board',2418,219,85,29);g.fillStyle='#503e30';g.font='600 15px Georgia';g.textAlign='center';g.fillText('Кафе',2460,238)}
 function loaf(g,x,y,scale=1){PaintedArt.center(g,'loaf',x,y,26*scale,16*scale)}
@@ -126,10 +156,10 @@ const objects={P02:'carousel',P06:'ferris-wheel',A02:'garden-tree-1',A03:'garden
 const byObject=Object.fromEntries(Object.entries(objects).map(([id,o])=>[o,id]));
 const individual={P03:texture,P04:balloon,P05:tiles,A04:can,A06:butterfly,S01:signs,S02:bakery,S03:doors,S04:cup,S05:lamp,S06:mat};
 function drawOne(g,id,s,o){if(id==='P02')carousel(g,s,o);else if(id==='P06')wheel(g,s,o);else if(id==='A02')treeRecursive(g,s,o);else if(id==='A03')benchFollow(g,s,o);else if(id==='A05')rotunda(g,s,o);else individual[id]?.(g,s)}
-function worldState(id){const s=state(id,clock,fraction(id,2.8),reduced);if(id==='P05'){s.tilePose=tileWorldPose();s.tiles=s.tilePose.offset}if(id==='A02'){s.tree=treeWorldPose();s.treeCopies=s.tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length}return s}
-function prop(g,o){const id=byObject[o.id];if(id){drawOne(g,id,worldState(id),o);return true}return false}
+function worldState(id){const s=state(id,clock,fraction(id,2.8),reduced);if(id==='P05'){s.tilePose=tileWorldPose();s.tiles=s.tilePose.offset}if(id==='A04')s.waterPose=waterWorldPose();if(id==='A06')s.butterflyPose=butterflyWorldPose();if(id==='A02'){s.tree=treeWorldPose();s.treeCopies=s.tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length}return s}
+function prop(g,o){if(o.id==='garden-flower-1'){flowerBloom(g,worldState('A04'),o);return true}const id=byObject[o.id];if(id){drawOne(g,id,worldState(id),o);return true}return false}
 function ground(g,visible){for(const id of ['P03','P05','S01','S03','S05','S06']){const c=cfg[id];if(visible(c.x,c.y,id==='S01'||id==='S03'?350:id==='P05'||id==='P03'?200:120))drawOne(g,id,worldState(id))}}
-function add(g,list,visible){for(const id of ['P04','A04','A06','S02','S04']){const c=cfg[id];if(visible(c.x,c.y,125))list.push({y:c.y,id:id+'-target',draw:()=>drawOne(g,id,worldState(id))})}}
+function add(g,list,visible){for(const id of ['P04','A04','S02','S04']){const c=cfg[id];if(visible(c.x,c.y,id==='A04'?180:125))list.push({y:c.y,id:id+'-target',draw:()=>drawOne(g,id,worldState(id))})}const p=butterflyWorldPose();if(visible(p.x,p.y,GardenMotion.FLIGHT_RADIUS))list.push({y:H+1,id:'A06-target',draw:()=>butterfly(g,{butterflyPose:p})})}
 function treePreview(node,replay,fixed){
  const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
  view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished.A02:R.descriptions.A02);node.append(view);
@@ -158,13 +188,28 @@ function tilePreview(node,replay,fixed){
  }
  requestAnimationFrame(paint);return true;
 }
+function gardenPreview(id,node,replay,fixed){
+ const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
+ view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);
+ const g=view.getContext('2d'),elapsedPreview=previewClock(),isWater=id==='A04',o=R.gardenObjects.find(o=>o.id===('garden-flower-'+(isWater?'1':'2'))),lead=4,d=duration(id);
+ function paint(now){
+  if(!view.isConnected)return;
+  const t=elapsedPreview(now),less=reduced||!replay,done=fixed||replay&&less,k=done?1:replay?clamp((t-lead)/d,0,1):0;
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);
+  g.translate(300,125);g.scale(isWater?1.50:1.55,isWater?1.50:1.55);g.translate(isWater?-1430:-1570,isWater?-486:-546);g.drawImage(scene,0,0);
+  if(isWater){const s={waterPose:GardenMotion.water(t,k,less)};can(g,s);flowerBloom(g,s,o)}
+  else{parkSprite(g,o);const p=done?GardenMotion.flightFixed(0,true):t<lead||!replay?GardenMotion.flightActive(t,less):GardenMotion.flightTransition(lead,t-lead,less);butterfly(g,{butterflyPose:p})}
+  if(replay&&!less&&t<lead+d+1.2)requestAnimationFrame(paint);
+ }
+ requestAnimationFrame(paint);return true;
+}
 function preview(id,node,replay=false,fixed=false){
  if(id.startsWith('T'))return TheatreScenes.preview(id,node,replay,fixed);
  if(id.startsWith('D'))return WorkshopScenes.preview(id,node,replay,fixed);
- if(id==='A02')return treePreview(node,replay,fixed);if(id==='P05')return tilePreview(node,replay,fixed);
+ if(id==='A04'||id==='A06')return gardenPreview(id,node,replay,fixed);if(id==='A02')return treePreview(node,replay,fixed);if(id==='P05')return tilePreview(node,replay,fixed);
  const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01'||id==='S03',framing={P02:[1.04,245],P03:[.96,274],P04:[1.35,520],P06:[1,255],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
  function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,f=fixed||replay&&less?1:replay?clamp((t-.6)/2.8,0,1):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-centerX,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,less),o);if(replay&&!less&&t<3.8)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
-return {cfg,state,prop,ground,add,preview,treeWorldPose,tileWorldPose,resetPhases,begin};
+return {cfg,state,prop,ground,add,preview,treeWorldPose,tileWorldPose,waterWorldPose,butterflyWorldPose,duration,resetPhases,begin};
 })();

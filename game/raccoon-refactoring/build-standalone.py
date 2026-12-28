@@ -2,7 +2,7 @@
 from pathlib import Path
 import base64, hashlib, json, re, sys
 root=Path(__file__).resolve().parent
-destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-v0.5.12.html'
+destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-v0.5.13.html'
 html=(root/'index.html').read_text()
 assets={p.stem:'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.webp')}
 html,nstyles=re.subn(r'<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(root/'style.css').read_text()+'\n</style>',html)
