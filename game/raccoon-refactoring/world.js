@@ -85,33 +85,39 @@ function streetBackdrop(){
 }
 function streetPlanter(g,x,y,w){shadow(g,x,y+2,w/2+6,10,.18);PaintedArt.bottom(g,'planter',x,y,w,51)}
 function bayunCoin(g,x,y,r,roundness){
- let f=R.clamp(roundness,0,1);shadow(g,x+1,y+5,r,3,.18);
- g.save();const a=g.globalAlpha;g.globalAlpha=a*(1-f);PaintedArt.center(g,'coin-square',x,y,2*r,2*r);g.globalAlpha=a*f;PaintedArt.center(g,'coin-round',x,y,2*r,2*r);g.restore();
+ const f=R.clamp(roundness,0,1);g.save();
+ // Trim the square corners geometrically as well as changing the painted
+ // face. Both textures share the same centre and outer diameter.
+ g.beginPath();g.roundRect(x-r,y-r,r*2,r*2,r*f);g.clip();
+ if(f<1)PaintedArt.box(g,'coin-square',x-r,y-r,r*2,r*2);
+ if(f>0){g.globalAlpha*=f;PaintedArt.box(g,'coin-round',x-r,y-r,r*2,r*2)}
+ g.restore()
+}
+function bayunWorldPose(){
+ if(active('S07'))return ScaleCoinMotion.active(clock,reduced);
+ if(repair?.id==='S07')return ScaleCoinMotion.transition(repair.start,clock-repair.start,reduced);
+ return ScaleCoinMotion.fixed(reduced)
 }
 function bayun(g,o={}){
- const fix=o.fix??fraction('S07',2.6),isRepair=o.repair??(repair?.id==='S07'),bad=o.bad??active('S07'),less=o.less??reduced,time=o.time??clock,t=less?2:time%5;
- const x=2208,y=493,h=122,joy=isRepair&&fix>.68&&fix<1;
- shadow(g,x,y,35,7,.20);g.save();g.translate(x,y);
- const breathe=less||joy?0:Math.sin(time*2.2)*.7;
- g.drawImage(images[joy?'bayun-happy':'bayun-idle'],-h*.5,-h+breathe,h,h-breathe);g.restore();
- // The original round mouth and moving coin share the same sockets.
+ const m=ScaleCoinMotion,p=o.pose??bayunWorldPose(),j=m.JAR,b=m.BODY,r=m.COIN_SIZE/2;
+ shadow(g,b.x,b.y,35,7,.2);BayunRig.body(g,p);
  shadow(g,2302,495,59,9,.19);PaintedArt.box(g,'counter',2245,443,114,52);
- PaintedArt.box(g,'jar',2310,402,39,41);
- // Fixed state keeps a small stack of round coins. No animation depends on answers except the repair.
- if(!bad&&!isRepair){bayunCoin(g,2268,433,8,1);bayunCoin(g,2286,434,8,1);return}
- let coinX,coinY,roundness=0,coinR=10,alpha=1;
- if(isRepair){
-  const k=R.clamp(fix/.57,0,1),e=k*k*(3-2*k);
-  roundness=e;coinX=2270+(2329-2270)*e;coinY=433+(405-433)*e;
-  if(fix>.57){let drop=R.clamp((fix-.57)/.18,0,1);coinY=405+23*drop;coinR=10*(1-.48*drop);alpha=1-drop}
-  if(less){coinX=2288;coinY=433;roundness=1;alpha=1;coinR=9}
- }else{
-  const k=less?.83:t<1.6?t/1.6:t<3.25?1:Math.max(0,1-(t-3.25)/1.4);
-  coinX=2269+(2321-2269)*k;coinY=433+(410-433)*k;
-  if(!less&&t>1.6&&t<3.25)coinX+=Math.sin(t*21)*1.5;
+ shadow(g,j.x+j.w/2,445,17,2.1,.22);PaintedArt.box(g,'jar',j.x,j.y,j.w,j.h);
+ // Spare coins are already on the counter; only their shape changes.
+ for(const [x,y] of [[2306,436],[2325,436]]){shadow(g,x,y+7,7,2,.14);bayunCoin(g,x,y,8,p.stack)}
+ if(p.coin){const q=p.coin;
+  if(q.held)bayunCoin(g,q.x,q.y,r,q.roundness);
+  else{
+   // In the drop, the visible portion is clipped against the opening,
+   // so the coin is physically occluded by the jar's front rim.
+   g.save();g.beginPath();g.rect(m.MOUTH.x-20,m.MOUTH.y-70,40,70);g.ellipse(m.MOUTH.x,m.MOUTH.y,12,3,0,0,2*Math.PI);g.clip();bayunCoin(g,q.x,q.y,r,q.roundness);g.restore()
+  }
  }
- if(alpha>.01){g.save();g.globalAlpha=alpha;bayunCoin(g,coinX,coinY,coinR,roundness);g.restore()}
- if(isRepair&&fix>.75)bayunCoin(g,2268,433,8,1);
+ // The paw overlaps the left edge of the held coin at its grip socket.
+ BayunRig.arm(g,p);
+ if(p.less&&p.coin?.held){
+  g.save();g.lineWidth=1.6;g.setLineDash([3,3]);g.strokeStyle='#59442b';g.beginPath();g.ellipse(m.MOUTH.x,m.MOUTH.y+1,13,4,0,0,2*Math.PI);g.stroke();g.restore()
+ }
 }
 function crop(g,img,rect,x,y,w,h,flip=false){
  if(!img)return;g.save();g.translate(x,y);if(flip)g.scale(-1,1);g.drawImage(img,...rect,-w/2,-h,w,h);g.restore();
@@ -159,7 +165,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','rabbit-clap','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();prepareRabbitArt();OrchestraRig.prepare();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
+async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','rabbit-clap','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();prepareRabbitArt();OrchestraRig.prepare();BayunRig.prepare();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 const bearFollow=BearCompanion.state();
 let plannedSelection=null,p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;

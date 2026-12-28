@@ -178,7 +178,7 @@ function saveDraftNow(){clearTimeout(draftTimer);if(!currentTask||!assignment||p
 }
 function diagnostics(id,fixed=false){
  const desc=fixed?Nav.finished[id]:R.descriptions[id],node=div('diagnostic',desc,el('small',{},fixed?'Состояние после ремонта.':'Наблюдай за объектом. Описание помогает заметить сбой без звука, цвета и движения.'));
- if(R.sceneNames[id])P1Scenes.preview(id,node,false,fixed);else specialDiagnostic(id,node,fixed);
+ if(id==='S07'||R.sceneNames[id])P1Scenes.preview(id,node,false,fixed);else specialDiagnostic(id,node,fixed);
  return node
 }
 function specialDiagnostic(id,node,fixed=false){
@@ -203,7 +203,6 @@ function specialDiagnostic(id,node,fixed=false){
   mark(fixed?'Опора на сиденье':'Зазор над сиденьем',453,87);
   mark(fixed?'Скамейка держит вес':'Медведь не может сесть',453,111)
  }
- if(id==='S07'){img('bayun-idle',118,115,130,145);PaintedArt.box(g,'jar',391,62,130,111);PaintedArt.center(g,fixed?'coin-round':'coin-square',290,88,53,53);arrow(330,88,414,88);mark(fixed?'Круглая монета':'Квадратная монета',288,38);mark('Круглое отверстие',454,194)}
 }
 function zoomImage(im){
  const trigger=el('button',{type:'button',class:'zoom-trigger','aria-label':'Увеличить изображение: '+(im.alt||'иллюстрация к заданию')},el('img',{src:im.dataUrl,alt:im.alt}),el('span',{},'Увеличить изображение'));
@@ -356,7 +355,7 @@ function showAlbum(){
  return div('card',el('span',{class:'badge'},'Часть '+(i+1)+' · '+d.bugId),el('strong',{},R.names[d.bugId]),p('Исправлено. Рецепт ремонта сохранён.'),
  el('details',{},el('summary',{},'Рецепт · версия '+r.controllerVersion),p('Вариант: '+r.variant),p('Район: '+params.districtId+' · якорь: '+params.anchorId),params.target?p('Цель: '+params.target.x+', '+params.target.y):null,params.benchId?p('Скамейка: '+params.benchId):null,p('Снимок банка: '+r.bankHash,'small muted')),
  btn('Посмотреть статичную диагностику',()=>openPanel(R.names[d.bugId],'album',[diagnostics(d.bugId,true),p('После ремонта объект работает нормально. Просмотр не меняет прогресс.'),btn('Назад',showAlbum)])),
- btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);if(!supported)preview.append(p('Эта версия контроллера недоступна.'),diagnostics(d.bugId,true));else if(R.sceneNames[d.bugId]){P1Scenes.preview(d.bugId,preview,true)}else Finale.repair(d.bugId,preview) }))}),pt.docs.some(d=>d.fixed)?null:p('В этой части ещё нет исправлений.','muted')]);
+ btn('Повторить ремонт',()=>{const preview=div('card');openPanel(R.names[d.bugId]+' · повтор','album',[preview,p('Повтор не меняет попытки и прогресс.'),btn('Назад',showAlbum)]);if(!supported)preview.append(p('Эта версия контроллера недоступна.'),diagnostics(d.bugId,true));else if(d.bugId==='S07'||R.sceneNames[d.bugId]){P1Scenes.preview(d.bugId,preview,true)}else Finale.repair(d.bugId,preview) }))}),pt.docs.some(d=>d.fixed)?null:p('В этой части ещё нет исправлений.','muted')]);
  if(assignment.finalShown)nodes.push(el('h3',{},'Большой финал'),div('card',el('strong',{},'Всё на своих местах'),p('Домашняя площадка: +2 см. Рецепт финала · версия '+assignment.finalRecipe.controllerVersion),el('details',{},el('summary',{},'Параметры финала'),p('Якорь: '+assignment.finalRecipe.anchorId+' · ось: '+assignment.finalRecipe.params.axis+' · 0 → 0,02 м')),btn('Повторить финал',replayFinale)));
  openPanel('Альбом ремонтов','album',nodes)
 }

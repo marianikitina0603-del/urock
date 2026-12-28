@@ -28,7 +28,7 @@ const Finale=(()=>{
  }
  function play(node,captionNode,done){const c=view(node,'Медведь поздравляет Енота. Енот измеряет табуреточку и перемещает её на два сантиметра.');timeline(c,duration,(g,t,less)=>{paint(g,t,less);const msg=caption(t);if(captionNode.textContent!==msg)captionNode.textContent=msg},done);return c}
  const areas={P01:[490,245,1.12],P07:[800,400,1.65],A01:[1250,648,1.25],A07:[1185,285,1.22],M01:[1490,331,1.18],S07:[2260,440,1.65]};
- function repair(id,node){const area=areas[id];if(!area)return false;const c=view(node,Nav.finished[id],600,250);
+ function repair(id,node){if(id==='S07')return P1Scenes.preview(id,node,true);const area=areas[id];if(!area)return false;const c=view(node,Nav.finished[id],600,250);
   if(id==='A01'){
    // Canonical stationary-player version; preview owns its own plan.
    const actor={x:R.anchors.A01.x,y:R.anchors.A01.y,dir:1,moving:false,dist:0};
@@ -80,7 +80,6 @@ const Finale=(()=>{
    });return true;
   }
   timeline(c,4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
-   if(id==='S07')bayun(g,o);
   });return true
  }
  return {play,repair,duration}
