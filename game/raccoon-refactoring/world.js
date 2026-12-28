@@ -503,7 +503,7 @@ function draw(){
  if(!pv.carried)list.push({y:pv.y-1,id:'stool',draw:()=>paintProp(g,pv)});
  if(visible(bear.x,bear.y))list.push({y:bear.y,id:'bear',draw:()=>seatPose?drawM01Bear(g,seatPose,bear.dir,reduced,active('M01')):drawMascot(g,'bear',bear,136)});
  // actual single prop: carried uses the back socket of the walking rig.
- list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried){paintProp(g,pv);line(g,[[p.x-p.dir*10,p.y-66],[p.x-p.dir*22,p.y-49]],'#876544',3)}if(prop.state==='autonomy'&&prop.phase==='Линейка'){PaintedArt.box(g,'ruler',p.x+p.dir*16,p.y-52,39,8)}if(leaf?.special?.contact)drawLeafPose(g,leaf.special,true)}});
+ list.push({y:p.y,id:'raccoon',draw:()=>{drawMascot(g,'raccoon',p,113,{push:p.push,stool:pv,travel:Math.abs(pv.x-(prop.origin?.x??pv.x)),sit:prop.state==='repair'});if(pv.carried)paintProp(g,pv);if(prop.state==='autonomy'&&prop.phase==='Линейка'){PaintedArt.box(g,'ruler',p.x+p.dir*16,p.y-52,39,8)}if(leaf?.special?.contact)drawLeafPose(g,leaf.special,true)}});
  list.sort((a,b)=>a.y-b.y||a.id.localeCompare(b.id)).forEach(o=>o.draw());
  if(searchMark&&active(searchMark)&&mode==='world'&&!repair){
   const a=R.anchors[searchMark];if(a&&visible(a.tx,a.ty,100)){
