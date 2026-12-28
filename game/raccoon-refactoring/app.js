@@ -188,7 +188,7 @@ function specialDiagnostic(id,node,fixed=false){
  const arrow=(x,y,X,Y)=>{g.strokeStyle='#58432b';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();const a=Math.atan2(Y-y,X-x);g.beginPath();g.moveTo(X,Y);g.lineTo(X-11*Math.cos(a-.5),Y-11*Math.sin(a-.5));g.lineTo(X-11*Math.cos(a+.5),Y-11*Math.sin(a+.5));g.closePath();g.fillStyle='#58432b';g.fill()};
  const img=(name,x,y,w,h,flip=false)=>{const im=images[name];if(!im)return;const k=Math.min(w/im.width,h/im.height),ww=im.width*k,hh=im.height*k;g.save();g.translate(x,y);if(flip)g.scale(1,-1);g.drawImage(im,-ww/2,-hh/2,ww,hh);g.restore()};
  const lineAt=(x,y,X,Y)=>{g.strokeStyle='#7d684d';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();g.setLineDash([])};
- if(id==='P01'){g.fillStyle='#adc4be';g.fillRect(65,103,470,72);img('park-duck',300,76,108,66);g.globalAlpha=.55;img('park-duck',fixed?300:195,127,108,60,true);g.globalAlpha=1;lineAt(300,106,300,169);if(!fixed)arrow(195,160,287,160);mark('Утка',300,25);mark('Отражение',fixed?300:195,197)}
+ if(id==='P01'){g.save();g.translate(300,105);g.scale(1.52,1.52);g.translate(-490,-249);g.drawImage(scene,0,0);drawPond(g,{bad:!fixed,fix:fixed?1:0,less:true,swapped:false});g.restore()}
  if(id==='P07'){
   const normal=RabbitEars.cycle(0,false,true),delayed=RabbitEars.cycle(2.80,true);
   drawRabbitPose(g,normal,185,173,.228);drawRabbitPose(g,fixed?normal:delayed,415,173,.228);

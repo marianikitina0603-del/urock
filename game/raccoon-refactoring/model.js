@@ -253,7 +253,7 @@ function route(a,b,r=17){if(segment(a,b,r))return [b];const step=35, key=(x,y)=>
  while(q.length){const p=q.shift();if(p.x===end.x&&p.y===end.y){found=true;break}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(!seen.has(k)&&free(x*step,y*step,r)){seen.set(k,p);q.push({x,y})}}}
  if(!found)return [];let p=end,out=[b];while(p){out.unshift({x:p.x*step,y:p.y*step});p=seen.get(key(p.x,p.y))}while(out.length&&segment(a,out[0],r)&&out.length>1&&segment(a,out[1],r))out.shift();return out.filter(p=>dist(a,p)>4);
 }
-function pondLayers(p01,p03){return {duckDelay:p01?1:0,textureSwapped:!!p03,duckMask:{x:490,y:235,rx:260,ry:125},textureMask:{x:299,y:205,rx:36,ry:19}}}
+function pondLayers(p01,p03){return {duckDelay:p01?1:0,textureSwapped:!!p03,duckMask:{x:268,y:212,w:444,h:104},textureMask:{x:426,y:178,rx:86,ry:29},lawnMask:{x:430,y:378,rx:93,ry:18}}}
 const phases=[['Осмотр',1.5],['Толкание',4],['Оценка',5.3],['Линейка',6.8],['Поворот',8.4],['Возврат',11],['Кивок',12.3]];
 function newStool(){return {state:'carried',x:0,y:0,idle:0,clock:0,lastStart:-180,elapsed:0,phase:'',origin:null,safe:null,side:1}}
 function cancelAutonomy(s,next='carried'){if(s.state==='autonomy'){s.x=s.origin.x;s.y=s.origin.y;}s.state=next;s.idle=0;s.elapsed=0;s.phase='';s.origin=null;return s}

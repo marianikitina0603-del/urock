@@ -72,8 +72,14 @@ const Finale=(()=>{
     local(g,...area,600,250);rabbit(g,{pose,less,bad:false})
    });return true;
   }
+  if(id==='P01'){
+   const lead=1.8,start=.52,seconds=lead+ParkMotion.DUCK_REPAIR+1.1;
+   timeline(c,seconds,(g,t,less)=>{
+    const f=less?1:Math.max(0,Math.min(1,(t-lead)/ParkMotion.DUCK_REPAIR));
+    local(g,490,253,1.39,600,250,false);drawPond(g,{fix:f,bad:f<1,less,time:start+t,swapped:false});
+   });return true;
+  }
   timeline(c,4.2,(g,t,less)=>{const f=less?1:ease((t-.55)/2.45),o={fix:f,bad:f<1,less,time:t,swapped:false,repair:f<1};local(g,...area,600,250,id!=='M01');
-   if(id==='P01')drawPond(g,o);
    if(id==='S07')bayun(g,o);
   });return true
  }

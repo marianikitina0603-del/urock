@@ -207,7 +207,7 @@ function transition(id){
  if(repair?.id==='P07'&&id!=='P07')rabbitEpoch=clock;
  if(id==='P07'){rabbitInitial=RabbitEars.cycle(clock-rabbitEpoch,true).phase;rabbitEpoch=clock+(reduced?0:RabbitEars.DURATION)}
  if(id==='M01'&&bear.state==='stuck'){m01Initial=BearSeat.entry(clock-m01At,reduced);if(reduced)finishSeat()}
- repair={id,start:clock};TheatreScenes.begin(id,clock)
+ repair={id,start:clock};TheatreScenes.begin(id,clock);P1Scenes.begin(id,clock)
 }
 function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
 function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){plannedSelection=null;TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
@@ -230,7 +230,7 @@ function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;plannedSelection=
 function navigate(id){const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
 function navigateGuide(d){const ok=navigatePoint(R.anchors[Nav.guides[d]?.anchor]);if(ok&&d==='A'){resetSelection();plannedSelection=Nav.guides[d].id}return ok}
 function navigateDistrict(id){plannedSelection=null;return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
-function poseAtStart(p,savedStool){leafPlan=null;leafFixedOrigin=clock;foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
+function poseAtStart(p,savedStool){leafPlan=null;leafFixedOrigin=clock;foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();P1Scenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
 function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&!m01Ready())return false;if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
@@ -287,18 +287,46 @@ function drawMascot(g,n,e,h=111,opts={}){
  const im=mov?gait.fox[phase]:images.fox;g.save();g.translate(x,y);g.scale(flip?-1:1,1);g.drawImage(im,-h*.61,-h*.94,h,h);g.restore()
 }
 function duck(g,x,y,dir,mirror=false){
- const im=images['park-duck'],w=58,h=w*im.height/im.width;
- g.save();g.translate(x,y);g.scale(dir,mirror?-.55:.96);
- if(mirror)g.globalAlpha=.36;
- g.drawImage(im,-w/2,-h+3,w,h);g.restore();
+ const im=images['park-duck'],w=ParkMotion.DUCK_WIDTH,h=w*im.height/im.width;
+ g.save();g.translate(x,y);g.scale(dir,mirror?-.78:1);
+ if(mirror)g.globalAlpha=.81;
+ g.drawImage(im,-w/2,-h,w,h);g.restore();
 }
-function duckPosition(t){return 490+Math.sin(t*.75)*137}
+function duckPosition(t){return ParkMotion.duckAt(t).x}
+function drawTextureSwap(g,alpha=1,less=false){
+ if(alpha<=.001)return;
+ const {textureMask:m,lawnMask:l}=R.pondLayers(false,true),pond=images['park-pond'];
+ // These two projected surfaces are outside the entire duck/reflection
+ // corridor. Both are painted, and only the texture layer is cross-faded.
+ const mask=(q)=>{g.beginPath();g.ellipse(q.x,q.y,q.rx,q.ry,0,0,Math.PI*2);g.clip()};
+ g.save();g.globalAlpha*=alpha;mask(m);
+ g.fillStyle=PaintedArt.material(g,'terrain-grass',585);g.fillRect(m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);
+ // A few blades echo the grass texture, with a clear silhouette in grey.
+ if(less)for(let i=0;i<5;i++){const x=m.x-55+i*27,y=m.y+5+(i%2)*6;line(g,[[x-5,y-7],[x,y],[x+1,y-12],[x,y],[x+6,y-8]],'#465332',2.4)}
+ g.restore();
+ g.save();g.globalAlpha*=alpha;mask(l);
+ g.drawImage(pond,pond.width*.34,pond.height*.33,pond.width*.38,pond.height*.32,l.x-l.rx,l.y-l.ry,l.rx*2,l.ry*2);
+ // Two rows of curved painted-water glints, stronger in the static mode.
+ for(let i=0;i<5;i++){const x=l.x-67+i*33,y=l.y+(i%2?6:-4);g.beginPath();g.moveTo(x-12,y);g.quadraticCurveTo(x,y-5,x+12,y);g.strokeStyle=less?'#f7f1cf':'rgba(237,246,217,.82)';g.lineWidth=less?2.8:1.9;g.stroke()}
+ g.restore();
+}
 function drawPond(g,o={}){
- const p=R.world.pond;g.save();g.beginPath();g.ellipse(p.x,p.y,p.rx-1,p.ry-1,0,0,Math.PI*2);g.clip();
- const layers=R.pondLayers(o.bad??active('P01'),o.swapped??p03Fixture);if(layers.textureSwapped){const m=layers.textureMask;g.save();g.beginPath();g.ellipse(m.x,m.y,m.rx,m.ry,0,0,Math.PI*2);g.clip();g.fillStyle=PaintedArt.material(g,'terrain-grass',585);g.fillRect(m.x-m.rx,m.y-m.ry,m.rx*2,m.ry*2);g.restore()}let f=o.fix??fraction('P01'),less=o.less??reduced,delay=(1-f),t=less?1.5:(o.time??clock),d=duckPosition(t),r=duckPosition(t-delay),dir=Math.cos(t*.75)>=0?1:-1;
- if(less&&(o.bad??active('P01'))){d=550;r=470;g.setLineDash([5,4]);line(g,[[d,271],[r,281]],'#394b47',2);g.setLineDash([])}
- for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.48)';g.lineWidth=1.5;g.beginPath();g.ellipse(d-dir*(13+10*i),276,28+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
- duck(g,r,274,dir,true);duck(g,d,267,dir);g.restore();
+ const p=R.world.pond,less=o.less??reduced,bad=o.bad??active('P01'),
+  fix=o.fix??(o.bad===undefined?fraction('P01',ParkMotion.DUCK_REPAIR):bad?0:1),
+  pose=ParkMotion.duck(o.time??clock,fix,less),d=pose.body,r=pose.reflection,y=ParkMotion.DUCK_Y;
+ // The fixture uses exactly the same independently-rendered swap as P03.
+ if(o.swapped??p03Fixture)drawTextureSwap(g,1,less);
+ g.save();g.beginPath();g.ellipse(p.x,p.y,p.rx-1,p.ry-1,0,0,Math.PI*2);g.clip();
+ const m=R.pondLayers(bad,false).duckMask;g.beginPath();g.rect(m.x,m.y,m.w,m.h);g.clip();
+ // Only the real duck creates a wake. The darker, foreshortened inverted
+ // sprite is a reflection, not a second swimming bird.
+ for(let i=0;i<3;i++){g.strokeStyle='rgba(239,248,225,.72)';g.lineWidth=1.7;g.beginPath();g.ellipse(d.x-d.dir*(16+10*i),y+3,35+i*8,5+i,0,Math.PI*.2,Math.PI*1.8);g.stroke()}
+ if(less&&pose.delay>.01){g.save();g.setLineDash([6,4]);line(g,[[d.x,y+1],[r.x,y+15]],'#f7f1d0',4);line(g,[[d.x,y+1],[r.x,y+15]],'#344f49',2);g.restore()}
+ duck(g,r.x,y+1,r.dir,true);
+ // Surface ripples crossing the reflected silhouette make its inversion
+ // legible even without colour. They never enter P03's patch.
+ for(let i=0;i<2;i++){const yy=y+13+i*12;g.beginPath();g.moveTo(r.x-27,yy);g.quadraticCurveTo(r.x,yy-2,r.x+27,yy);g.strokeStyle='rgba(224,241,222,.53)';g.lineWidth=1.5;g.stroke()}
+ duck(g,d.x,y,d.dir);g.restore();
 }
 // Calibrated source sprites, full crown and root continuity. Cache just
 // the upper sprite instead of re-warping pixels in the animation loop.
