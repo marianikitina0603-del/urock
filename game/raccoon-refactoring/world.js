@@ -159,7 +159,7 @@ function prepareGaits(){
   }
  }
 }
-async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','rabbit-clap','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();prepareRabbitArt();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
+async function loadArt(){await Promise.all(['bear','bear-seat','fox','rabbit','rabbit-jump','rabbit-clap','push','props','raccoon','raccoon-idle','bayun-idle','bayun-happy','street-houses','park-terrain','park-pond','park-carousel','park-wheel','park-tree','park-bench','park-flowers','park-duck','garden-bridge','garden-stream','garden-rotunda','garden-maple','garden-bench','garden-lantern','theatre-facade','theatre-stage','theatre-clock','theatre-poster','theatre-hedgehog','theatre-mouse','theatre-squirrel','giraffe-idle','giraffe-happy','giraffe-photo','workshop-awning','workshop-lady','workshop-horse','workshop-turkey','workshop-matryoshka','workshop-table','workshop-shelf','workshop-easel','workshop-palette','workshop-jars','tigress-idle','tigress-happy','painted-parkstreet','painted-streettheatre','painted-theatrecraft','painted-extra','painted-ground'].map(loadImage));prepareGaits();prepareSeatArt();prepareRabbitArt();OrchestraRig.prepare();terrainBackdrop();parkBackdrop();gardenBackdrop();streetBackdrop();TheatreScenes.backdrop(G);WorkshopScenes.backdrop(G)}
 const player={x:330,y:470,dir:1,dist:0,moving:false},bear={x:253,y:495,dir:1,dist:0,moving:false,state:'follow'};
 const bearFollow=BearCompanion.state();
 let plannedSelection=null,p03Fixture=false;let prop=R.newStool(),cam={x:0,y:0},clock=0,mode='idle',pathTarget=[],repair=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,activeDocs=[],paused=true,ready=false,taskOpen=false,selectedId=null,selectionRoster='',searchMark=null,sceneStatus='',lastFrame=0,frameTimes=[],frames=0;
@@ -207,7 +207,7 @@ function transition(id){
  if(repair?.id==='P07'&&id!=='P07')rabbitEpoch=clock;
  if(id==='P07'){rabbitInitial=RabbitEars.cycle(clock-rabbitEpoch,true).phase;rabbitEpoch=clock+(reduced?0:RabbitEars.DURATION)}
  if(id==='M01'&&bear.state==='stuck'){m01Initial=BearSeat.entry(clock-m01At,reduced);if(reduced)finishSeat()}
- repair={id,start:clock};TheatreScenes.begin(id,clock);if(id==='T02')TheatreScenes.playCue()
+ repair={id,start:clock};TheatreScenes.begin(id,clock)
 }
 function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
 function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){plannedSelection=null;TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
@@ -266,6 +266,10 @@ function update(dt){
  if(repair?.id==='A01'&&leafPlan){
   const a=leafPlan.actor,t=clock-repair.start;
   if(!leafHeadAllowed()||R.dist(a,player)>1.5||a.dir!==player.dir)LeafGravity.redirect(leafPlan,t,leafGround);
+ }
+ if(repair?.id==='T02'){
+  if(reduced){TheatreScenes.stopCue();repair=null}
+  else TheatreScenes.updateCue(clock);
  }
  if(repair?.id==='A02'&&(reduced||clock-repair.start>=RecursiveTree.DURATION))repair=null;
  if(repair?.id==='A01'&&(reduced||clock-repair.start>=LeafGravity.DURATION)){leafPlan=null;repair=null}

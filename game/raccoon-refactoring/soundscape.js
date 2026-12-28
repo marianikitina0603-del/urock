@@ -19,7 +19,7 @@ const Soundscape=(()=>{
  function gesture(e){if(!e.isTrusted)return;unlocked=true;blocked=false;update()}
  document.addEventListener('pointerdown',gesture,{capture:true});
  document.addEventListener('keydown',gesture,{capture:true});
- Prefs.subscribe((k,v)=>{if(k==='effects'){TheatreScenes.setSound(v);if(!v)TheatreScenes.stopCue()}if(k==='effectsVolume'&&TheatreScenes.cue)TheatreScenes.cue.volume=v/100;update()});
+ Prefs.subscribe((k,v)=>{if(k==='effects'){TheatreScenes.setSound(v);if(!v)TheatreScenes.stopCue()}if(k==='effectsVolume'&&TheatreScenes.cue)TheatreScenes.cue.volume=v/100;if(k==='effectsVolume'&&v===0)TheatreScenes.stopCue();update()});
  TheatreScenes.setSound(Prefs.get('effects'));
  document.addEventListener('visibilitychange',update);
  return {update,stop,get unlocked(){return unlocked},get music(){return music},get ambience(){return ambience},get district(){return district}};

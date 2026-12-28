@@ -3,7 +3,7 @@ const TheatreScenes=(()=>{
 const tau=2*Math.PI,mix=(a,b,k)=>a+(b-a)*k,ease=f=>{f=R.clamp(f,0,1);return f*f*(3-2*f)};
 const cfg={
  T01:{x:3025,y:452,cy:338,period:4,d:2.8,family:'CycleTransform'},
- T02:{x:3690,y:450,cy:390,period:6,d:3.6,family:'DelayAndSync'},
+ T02:{x:3690,y:450,cy:380,period:6,d:OrchestraMotion.DURATION,family:'DelayAndSync'},
  T03:{x:3440,y:445,cy:341,period:4,d:6.25,family:'CycleTransform'},
  T04:{x:3210,y:410,cy:350,period:0,d:2.6,family:'SwapAndStyle'},
  T05:{x:3015,y:690,cy:611,period:4,d:2.6,family:'SwapAndStyle'},
@@ -16,12 +16,13 @@ function state(id,time,fix=1,less=false,elapsed=null){
  const e=less?null:elapsed,start=e===null?t:t-e;
  let angle=tau*t/4*(2*f-1);
  if(e!==null&&id==='T01')angle=-tau*start/4+tau/4*(-e+e*e/c.d);
- const beats=[1,2,3].map((n,i)=>e===null?mix(Math.sin(tau*t*n/6+i*.8),Math.sin(tau*t/1.5),f):Math.sin(mix(tau*t*n/6+i*.8,tau*t/1.5,f)));
+ const orchestra=id==='T02'?OrchestraMotion.state(t,f===0,less,e!==null?start:f>0&&f<1?t-f*OrchestraMotion.ALIGN:null):null;
+ const beats=orchestra?.beats??[0,0,0];
  const opening=(1+Math.cos(tau*phase))/2;
  const open=e!==null?mix((1+Math.cos(tau*start/4))/2,1,ease(e/.85)):mix(opening,1,f);
  const balloonOrder=[0,1,2].map(i=>f===1?i:(i+1+Math.floor(phase*4)%2)%3);
  const arc=e===null?(t%8)/8:R.clamp(e/c.d,0,1);
- return {id,f,bad,t,phase,period:c.period,less,elapsed:e,angle,direction:e!==null?2*e/c.d-1:2*f-1,beats,open,mime:e!==null&&e>=.85&&e<5.85&&!less,
+ return {id,f,bad,t,phase,period:c.period,less,elapsed:e,angle,direction:e!==null?2*e/c.d-1:2*f-1,beats,orchestra,open,mime:e!==null&&e>=.85&&e<5.85&&!less,
  balloonOrder,birdOffset:less?[0,0]:[mix(0,104*Math.sin(tau*arc),f),mix(0,-29*(1-Math.cos(tau*arc)),f)],frame: f===0?'legs':e!==null&&e<1.85?'giraffe':e!==null?'raccoon':'giraffe'};
 }
 function sprite(g,name,x,y,h){const im=images[name],w=h*im.width/im.height;g.drawImage(im,x-w/2,y-h,w,h)}
@@ -36,12 +37,22 @@ function clockDraw(g,s){
  if(s.less&&s.bad){g.strokeStyle='#65492e';g.lineWidth=2;g.beginPath();g.arc(x,cy,27,-.8,Math.PI*1.35,true);g.stroke();arrow(g,x-13,cy-24,-6,9)}
 }
 function orchestra(g,s){
- const x=3690,y=450;shadow(g,x,y,110,12,.2);PaintedArt.box(g,'orchestra-platform',x-115,y-26,230,26);
- const players=[['hedgehog',x-72,97],['mouse',x,104],['squirrel',x+72,102]];
- for(let i=0;i<3;i++){const [name,px,h]=players[i],beat=s.beats[i],py=y-17;shadow(g,px,py,22,5,.15);sprite(g,'theatre-'+name,px,py,h);const k=s.less?0:beat*6;
-  g.save();g.translate(px+9,py-39);g.rotate((i===0?-.5:i===1?.12:0)+k*.018);PaintedArt.center(g,['violin','clarinet','drum'][i],0,k*.3,i===2?38:i===0?45:19,i===2?31:47);g.restore();
-  // Diagnostic note pulses communicate synchronization; not world scenery.
-  const pulse=s.less?1:Math.max(.15,(beat+1)/2);g.save();g.globalAlpha=.5+.5*pulse;g.fillStyle='#8b6841';g.font='17px Georgia';g.textAlign='center';const count=s.less&&s.bad?i+1:1;for(let j=0;j<count;j++)g.fillText('♪',px+(j-1)*12,py-h-5-pulse*4);g.restore();
+ const x=3690,y=450;shadow(g,x,y,114,12,.2);PaintedArt.box(g,'orchestra-platform',x-122,y-26,244,26);
+ const players=[x-76,x-1,x+70],m=s.orchestra;
+ for(let i=0;i<3;i++){
+  const px=players[i],py=y-17,phase=m.phases[i];
+  shadow(g,px,py,22,5,.15);OrchestraRig.draw(g,i,px,py,phase);
+  // A non-colour rhythm signature: identical ruler lengths, two/three/
+  // four tick marks when broken, six equally spaced marks when fixed.
+  // Active beat accents grow and fade; reduced-motion has no animation.
+  const n=m.marks[i],left=px-19,right=px+19,yy=py-116;
+  if(s.less){
+   line(g,[[left,yy],[right,yy]],'#68513b',1.6);
+   for(let j=0;j<n;j++){const xx=left+(right-left)*(j+.5)/n;line(g,[[xx,yy-5],[xx,yy+5]],'#68513b',2.4)}
+  }else{
+   const pulse=Math.pow(Math.max(0,Math.cos(phase*Math.PI*4)),5);
+   g.save();g.globalAlpha=.22+.78*pulse;g.fillStyle='#775132';g.font='600 17px Georgia';g.textAlign='center';g.fillText('♪',px,yy-4-pulse*4);g.restore();
+  }
  }
 }
 function silhouette(g,x,y,t,i){
@@ -75,18 +86,45 @@ function photographer(g,s){
  if(s.less&&s.bad){g.save();g.setLineDash([4,3]);g.strokeStyle='#f5ecd7';g.lineWidth=2;g.strokeRect(px-19,py-119,38,39);g.restore()}
 }
 const draw={T01:clockDraw,T02:orchestra,T03:stage,T04:poster,T05:balloons,T06:pigeons,T07:photographer};
-let clockEpoch=null,birdEpoch=null;
-function resetPhases(){clockEpoch=birdEpoch=null}
-function begin(id,time){if(id==='T01')clockEpoch=time;if(id==='T06')birdEpoch=time}
-function add(g,list,visible){for(const [id,c] of Object.entries(cfg))if(visible(c.x,c.y,220))list.push({id:id+'-target',y:c.y,draw:()=>{const elapsed=repair?.id===id&&!reduced?clock-repair.start:null;const s=state(id,clock,reduced?(active(id)?0:1):fraction(id,c.d),reduced,elapsed);if(!reduced&&!active(id)&&elapsed===null){if(id==='T01'&&clockEpoch!==null)s.angle=tau*(clock-2*clockEpoch-c.d)/4;if(id==='T06'&&birdEpoch!==null){const a=tau*(clock-birdEpoch-c.d)/8;s.birdOffset=[104*Math.sin(a),-29*(1-Math.cos(a))]}}draw[id](g,s)}})}
+let clockEpoch=null,birdEpoch=null,orchestraEpoch=null,orchestraCue=null;
+function resetPhases(){clockEpoch=birdEpoch=orchestraEpoch=null;orchestraCue=null}
+function begin(id,time){
+ if(id==='T01')clockEpoch=time;if(id==='T06')birdEpoch=time;
+ if(id==='T02'){orchestraEpoch=time+OrchestraMotion.ALIGN;orchestraCue=reduced?null:{at:orchestraEpoch,fired:false}}
+}
+function updateCue(time){
+ if(!orchestraCue||orchestraCue.fired||time<orchestraCue.at)return;
+ orchestraCue.fired=true;if(!reduced&&repair?.id==='T02'&&mode==='world'){playCue();Soundscape.update()}
+}
+function orchestraWorldPose(){
+ if(reduced)return OrchestraMotion.state(0,active('T02'),true);
+ if(repair?.id==='T02')return OrchestraMotion.state(clock,false,false,repair.start);
+ return OrchestraMotion.state(active('T02')?clock:clock-(orchestraEpoch??0),active('T02'));
+}
+function add(g,list,visible){for(const [id,c] of Object.entries(cfg))if(visible(c.x,c.y,220))list.push({id:id+'-target',y:c.y,draw:()=>{const elapsed=repair?.id===id&&!reduced?clock-repair.start:null;const s=state(id,clock,reduced?(active(id)?0:1):fraction(id,c.d),reduced,elapsed);if(id==='T02')s.orchestra=orchestraWorldPose();if(!reduced&&!active(id)&&elapsed===null){if(id==='T01'&&clockEpoch!==null)s.angle=tau*(clock-2*clockEpoch-c.d)/4;if(id==='T06'&&birdEpoch!==null){const a=tau*(clock-birdEpoch-c.d)/8;s.birdOffset=[104*Math.sin(a),-29*(1-Math.cos(a))]}}draw[id](g,s)}})}
+function orchestraPreview(node,replay,fixed){
+ const c=cfg.T02,view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
+ view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished.T02:R.descriptions.T02);node.append(view);
+ const g=view.getContext('2d'),previewTime=previewClock(),lead=OrchestraMotion.PERIOD,zoom=1.48;let fired=false;
+ function paint(now){
+  if(!view.isConnected)return;
+  const t=previewTime(now),less=reduced||!replay,done=fixed||replay&&less,repairing=replay&&!less&&t>=lead;
+  const m=done?OrchestraMotion.state(0,false,true):less?OrchestraMotion.state(0,true,true):repairing?OrchestraMotion.state(t,false,false,lead):OrchestraMotion.state(t,true);
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#d4c5a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);orchestra(g,{orchestra:m,less});
+  if(repairing&&!fired&&!document.hidden&&t>=lead+OrchestraMotion.ALIGN){fired=true;playCue()}
+  if(replay&&!less&&t<lead+OrchestraMotion.DURATION)requestAnimationFrame(paint);
+ }
+ requestAnimationFrame(paint);return true;
+}
 function preview(id,node,replay=false,fixed=false){
+ if(id==='T02')return orchestraPreview(node,replay,fixed);
  const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed?R.names[id]+': объект исправлен':R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),less=reduced||!replay,zoom=['T01','T03'].includes(id)?1.05:1.32;
  function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),e=replay&&!less&&t>=.6&&t<.6+c.d?t-.6:null,f=fixed||replay&&(less||t>=.6)?less||e===null?1:e/c.d:0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#d4c5a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);draw[id](g,state(id,t,f,less,e));if(replay&&!less&&t<.8+c.d)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
 let soundEnabled=true,cue=null;try{soundEnabled=localStorage.getItem('raccoon-theatre-sound')!=='off'}catch{}
-function stopCue(){if(cue){cue.pause();cue.currentTime=0}}
-function playCue(){if(!soundEnabled||document.hidden||typeof Soundscape!=='undefined'&&!Soundscape.unlocked||typeof Prefs!=='undefined'&&(!Prefs.get('effects')||Prefs.get('effectsVolume')===0))return false;try{stopCue();cue=new Audio(typeof THEATRE_AUDIO_DATA==='string'?THEATRE_AUDIO_DATA:'assets/theatre-orchestra.mp3');cue.volume=typeof Prefs!=='undefined'?Prefs.get('effectsVolume')/100:.55;cue.play().catch(()=>{});return true}catch{return false}}
+function stopCue(){orchestraCue=null;if(cue){cue.pause();cue.currentTime=0}}
+function playCue(){if(!soundEnabled||document.hidden||typeof Soundscape!=='undefined'&&!Soundscape.unlocked||typeof Prefs!=='undefined'&&(!Prefs.get('effects')||Prefs.get('effectsVolume')===0))return false;try{if(cue){cue.pause();cue.currentTime=0}cue=new Audio(typeof THEATRE_AUDIO_DATA==='string'?THEATRE_AUDIO_DATA:'assets/theatre-orchestra-v2.mp3');cue.volume=typeof Prefs!=='undefined'?Prefs.get('effectsVolume')/100:.55;cue.play().catch(()=>{});return true}catch{return false}}
 function setSound(v){soundEnabled=!!v;if(!soundEnabled)stopCue();try{localStorage.setItem('raccoon-theatre-sound',soundEnabled?'on':'off')}catch{}}
-return {cfg,state,duration,begin,resetPhases,backdrop,add,preview,playCue,stopCue,setSound,get soundEnabled(){return soundEnabled},get cue(){return cue}};
+return {cfg,state,duration,begin,resetPhases,backdrop,add,preview,playCue,stopCue,updateCue,orchestraWorldPose,setSound,get soundEnabled(){return soundEnabled},get cue(){return cue}};
 })();

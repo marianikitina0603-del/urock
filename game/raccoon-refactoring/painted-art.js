@@ -491,5 +491,5 @@ const PaintedArt=(()=>{
  // The texture phase is shared globally. Mirroring each half at tile edges
  // avoids the hard joins of a repeated painted scan, without adding geometry.
  function material(g,name,scale=360){const key=name+'|'+scale;let tile=materials.get(key);if(!tile){tile=canvas(scale*2,scale*2);const q=tile.getContext('2d');const [sheet,sx,sy,sw,sh]=entry(name);for(let row=0;row<2;row++)for(let col=0;col<2;col++){q.save();q.translate((col?2:0)*scale,(row?2:0)*scale);q.scale(col?-1:1,row?-1:1);q.drawImage(images[sheet],sx,sy,sw,sh,0,0,scale,scale);q.restore()}materials.set(key,tile)}let byContext=patterns.get(g);if(!byContext){byContext=new Map();patterns.set(g,byContext)}if(!byContext.has(key))byContext.set(key,g.createPattern(tile,'repeat'));return byContext.get(key)}
- return {box,fit,bottom,center,tinted,material};
+ return {box,fit,bottom,center,tinted,material,entry};
 })();
