@@ -100,11 +100,13 @@ function bayunWorldPose(){
 }
 function bayun(g,o={}){
  const m=ScaleCoinMotion,p=o.pose??bayunWorldPose(),j=m.JAR,b=m.BODY,r=m.COIN_SIZE/2;
- shadow(g,b.x,b.y,35,7,.2);BayunRig.body(g,p);
+ shadow(g,b.x,b.y,35,7,.2);
  shadow(g,2302,495,59,9,.19);PaintedArt.box(g,'counter',2245,443,114,52);
  shadow(g,j.x+j.w/2,445,17,2.1,.22);PaintedArt.box(g,'jar',j.x,j.y,j.w,j.h);
  // Spare coins are already on the counter; only their shape changes.
  for(const [x,y] of [[2306,436],[2325,436]]){shadow(g,x,y+7,7,2,.14);bayunCoin(g,x,y,8,p.stack)}
+ // The far shoulder is occluded by the torso; the continuous sleeve stays in front of the jar.
+ BayunRig.sleeve(g,p);BayunRig.body(g,p);
  if(p.coin){const q=p.coin;
   if(q.held)bayunCoin(g,q.x,q.y,r,q.roundness);
   else{

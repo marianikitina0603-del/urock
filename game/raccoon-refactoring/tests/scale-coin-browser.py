@@ -63,15 +63,17 @@ with sync_playwright() as pw:
         submit(p,'0');wait(p,f"dFor('{id}').attempts.length===1&&!pending&&!busy")
         assert p.evaluate(f"wa.active('{id}')&&!wa.repair")
         # Observe the actual render calls, not just independently recomputed model values.
-        p.evaluate("""(id)=>{window.cap=[];window.originalBox=PaintedArt.box;window.originalArm=BayunRig.arm;
+        p.evaluate("""(id)=>{window.cap=[];window.originalBox=PaintedArt.box;window.originalArm=BayunRig.arm;window.originalSleeve=BayunRig.sleeve;window.originalBody=BayunRig.body;window.order=[];
         PaintedArt.box=function(g,n,x,y,w,h){if(n==='wheel-cabin'&&id==='P06'&&wa.repair?.id===id&&wa.mode==='world'){
           let a=cap.at(-1);if(!a||a.clock!==wa.clock){a={clock:wa.clock,pose:P1Scenes.wheelWorldPose(),draws:[]};cap.push(a)}a.draws.push({x,y,w,h})}
           return originalBox(g,n,x,y,w,h)};
-        BayunRig.arm=function(g,pose){if(id==='S07'&&wa.repair?.id===id&&wa.mode==='world')cap.push({clock:wa.clock,pose});return originalArm(g,pose)};
+        BayunRig.sleeve=function(g,pose){if(id==='S07'&&wa.repair?.id===id&&wa.mode==='world')order=['sleeve'];return originalSleeve(g,pose)};
+        BayunRig.body=function(g,pose){if(id==='S07'&&wa.repair?.id===id&&wa.mode==='world')order.push('body');return originalBody(g,pose)};
+        BayunRig.arm=function(g,pose){if(id==='S07'&&wa.repair?.id===id&&wa.mode==='world')cap.push({clock:wa.clock,pose,order:[...order,'paw']});return originalArm(g,pose)};
         }""",id)
         submit(p,p.evaluate("currentTask.task.answers[0]"));wait(p,f"wa.repair?.id==='{id}'")
         wait(p,"!wa.repair");p.wait_for_timeout(150)
-        data=p.evaluate("()=>{PaintedArt.box=originalBox;BayunRig.arm=originalArm;return cap}")
+        data=p.evaluate("()=>{PaintedArt.box=originalBox;BayunRig.arm=originalArm;BayunRig.sleeve=originalSleeve;BayunRig.body=originalBody;return cap}")
         assert len(data)>30,(id,len(data))
         if id=='P06':
             assert all(len(q['draws'])==8 for q in data)
@@ -86,6 +88,7 @@ with sync_playwright() as pw:
             assert p.evaluate("P1Scenes.wheelWorldPose().cabins.every(c=>c.scaleY===1&&c.scaleX===1)&&wa.active('S07')")
             print('P06',len(data),'actual rendered frames; width',widths[0],'; vertical scale only PASS',flush=True)
         else:
+            assert all(q['order']==['sleeve','body','paw'] for q in data)
             poses=[q['pose'] for q in data]
             held=[q for q in poses if q.get('coin') and q['coin']['held']]
             falling=[q for q in poses if q.get('coin') and not q['coin']['held']]

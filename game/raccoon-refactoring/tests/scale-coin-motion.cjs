@@ -53,3 +53,33 @@ test('Reduced motion: static comparison and correct final states',()=>{
  assert.deepEqual(M.active(0,true),M.active(99,true));assert.deepEqual(M.transition(2,0,true),M.fixed(true));
  assert.ok(M.wheel(0,1,true).cabins.every(c=>c.scaleY===1&&c.scaleX===1))
 });
+require('../bayun-rig.js');const rig=BayunRig;
+test('S07: sleeve is a continuous non-inverting mesh and the shoulder stays out of the tight fold',()=>{
+ const area=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ function check(q){
+  arm(q);
+  const reach=Math.hypot(q.hand.x-q.shoulder.x,q.hand.y-q.shoulder.y);
+  assert.ok(reach>16 && reach<M.L1+M.L2-1,reach);
+  const strips=rig.mesh(q);
+  assert.equal(strips.length,7);
+  for(let i=0;i<strips.length;i++){
+   const {d}=strips[i];
+   assert.ok(area(d[0],d[1],d[2])>1 && area(d[1],d[3],d[2])>1,'sleeve mesh inverted');
+   if(i){same(d[0],strips[i-1].d[2]);same(d[1],strips[i-1].d[3])}
+  }
+ }
+ for(let t=0;t<M.COIN_PERIOD;t+=1/60)check(M.active(t));
+ for(let s=0;s<M.COIN_PERIOD;s+=.053)for(let t=0;t<M.COIN_REPAIR;t+=1/60)check(M.transition(s,t));
+ check(M.fixed())
+});
+test('S07: no sudden arm/paw rotation at 60 Hz, including release and resting pose',()=>{
+ const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),delta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+ function check(a,b){
+  assert.ok(delta(angle(a.shoulder,a.elbow),angle(b.shoulder,b.elbow))<.075);
+  assert.ok(delta(angle(a.elbow,a.hand),angle(b.elbow,b.hand))<.075);
+  assert.ok(delta(rig.pawAngle(a),rig.pawAngle(b))<.035);
+  assert.ok(Math.hypot(b.hand.x-a.hand.x,b.hand.y-a.hand.y)<1.5)
+ }
+ for(let t=0;t<M.COIN_PERIOD;t+=1/60)check(M.active(t),M.active(t+1/60));
+ for(let s=0;s<M.COIN_PERIOD;s+=.053)for(let t=0;t<M.COIN_REPAIR;t+=1/60)check(M.transition(s,t),M.transition(s,t+1/60))
+});
