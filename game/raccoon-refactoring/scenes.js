@@ -6,7 +6,7 @@ const tau=Math.PI*2,clamp=R.clamp,mix=(a,b,k)=>a+(b-a)*k,ease=f=>{f=clamp(f,0,1)
 const cfg={
  P02:{family:'DelayAndSync',x:128,y:345,period:5},P03:{family:'SwapAndStyle',x:300,y:280,period:4},P04:{family:'CycleTransform',x:330,y:575,period:4},
  P05:{family:'CycleTransform',x:431,y:525,period:4},P06:{family:'CycleTransform',x:845,y:350,period:6},
- A02:{family:'PoolDuplicate',x:1355,y:125,period:5},A03:{family:'CharacterScript',x:1480,y:710,period:6},A04:{family:'CycleTransform',x:1365,y:555,period:4},
+ A02:{family:'PoolDuplicate',x:1305,y:125,period:5},A03:{family:'CharacterScript',x:1480,y:710,period:6},A04:{family:'CycleTransform',x:1365,y:555,period:4},
  A05:{family:'SwapAndStyle',x:1515,y:289,period:5},A06:{family:'CycleTransform',x:1570,y:600,period:4},
  S01:{family:'SwapAndStyle',x:2018,y:233,period:4},S02:{family:'PoolDuplicate',x:2090,y:422,period:4},S03:{family:'DelayAndSync',x:2160,y:350,period:4},
  S04:{family:'CycleTransform',x:2495,y:524,period:4},S05:{family:'SwapAndStyle',x:2595,y:407,period:4},S06:{family:'CycleTransform',x:2540,y:379,period:4}
@@ -15,8 +15,9 @@ function state(id,time,fix=1,less=false){
  if(id.startsWith('T'))return TheatreScenes.state(id,time,fix,less);
  if(id.startsWith('D'))return WorkshopScenes.state(id,time,fix,less);
  const c=cfg[id],f=ease(fix),bad=1-f,t=less?c.period*.32:time,phase=((t%c.period)+c.period)%c.period/c.period,tone=phase*tau;
- return {id,f,bad,t,phase,tone,less,period:c.period,
-  baseAngle:tone,figureAngle:tone*f,treeCopies:Math.min(8,Math.ceil((phase<.45?4:8)*bad)),benchShift:Math.sin(tone)*48*bad,
+ const tree=id==='A02'?(fix>=1||less&&fix>0?RecursiveTree.fixed():fix<=0?RecursiveTree.cycle(t,less):RecursiveTree.repair(t,clamp(fix,0,1)*RecursiveTree.DURATION)):null;
+ return {id,f,bad,t,phase,tone,less,period:c.period,tree,
+  baseAngle:tone,figureAngle:tone*f,treeCopies:tree?tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length:0,benchShift:Math.sin(tone)*48*bad,
   balloonY:mix(29,-65,f)+Math.sin(tone)*4*(less?0:1),tiles:phase*34*bad,cabinScale:i=>1+(.3*Math.sin(tone+i*.9))*bad,
   waterTarget:mix(0,1,f),shadowX:Math.sin(tone)*55*bad+44*bad,
   breadCopies:Math.min(8,3+Math.floor(6*phase*bad)),cupScale:mix(3.2,1,f),
@@ -43,12 +44,37 @@ function wheel(g,s,o){
  for(let i=0;i<8;i++){const a=s.tone+i*tau/8,bx=cx+Math.cos(a)*r,by=cy+Math.sin(a)*r,sc=s.cabinScale(i),cw=w*.20*sc,ch=w*.23*sc;PaintedArt.fit(g,'wheel-cabin',bx-cw/2,by-5,cw,ch)}
  if(s.less&&s.bad>.2){g.strokeStyle='#554c3c';g.setLineDash([4,3]);g.strokeRect(cx+r-18,cy-17,36,39);g.setLineDash([])}
 }
+function treeTwig(g,root,end,k,level){
+ if(k<=.001)return;
+ // Thin physical twig, shaded like the birch bark. It lengthens with its
+ // attached copy and retracts as the copy becomes fruit.
+ g.save();g.globalAlpha*=Math.min(1,k*2);
+ const dx=end.x-root.x,dy=end.y-root.y;
+ g.beginPath();g.moveTo(root.x,root.y);g.bezierCurveTo(root.x+dx*.33,root.y+dy*.16-3,end.x-dx*.27,end.y+dy*.12+4,end.x,end.y);
+ g.lineCap='round';g.lineJoin='round';g.strokeStyle='#725538';g.lineWidth=(level===1?3.5:2.3)*Math.max(.4,k);g.stroke();
+ g.strokeStyle='#b79869';g.lineWidth=(level===1?1.25:.85)*Math.max(.4,k);g.stroke();g.restore();
+}
 function treeRecursive(g,s,o){
+ const pose=s.tree||(!s.bad?RecursiveTree.fixed():s.f?RecursiveTree.repair(s.t,s.f*RecursiveTree.DURATION,s.less):RecursiveTree.cycle(s.t,s.less));
  parkSprite(g,o);
- for(let i=0;i<8;i++){let dx=[-42,31,-16,48,-55,18,-28,46][i],dy=[-61,-55,-93,-86,-104,-115,-133,-122][i],a=clamp(s.bad*1.6-i*.07,0,1);if(i>=s.treeCopies)a=0;
-  if(a>.01){g.save();g.globalAlpha=a;const w=(i<4?37:21)*(0.65+0.35*a);sprite(g,o.asset,o.x+dx,o.y+dy,w);g.restore()}
-  if(s.f>.01){g.save();g.globalAlpha=s.f;PaintedArt.center(g,'apple',o.x+dx,o.y+dy-5,12,13);g.restore()}
+ g.save();g.translate(o.x,o.y);
+ // Main generation sits on the main tree. The next generation sits on
+ // the four visibly independent branches of these copies.
+ for(const p of pose.trees){
+  if(p.alpha<=.005||p.w<=.1)continue;
+  treeTwig(g,p.root,p,p.twig,p.level);
+  g.save();g.globalAlpha*=p.alpha;sprite(g,o.asset,p.x,p.y,p.w);g.restore();
  }
+ for(const f of pose.fruit){
+  if(f.alpha<=.005)continue;
+  g.save();g.globalAlpha*=f.alpha;PaintedArt.center(g,'apple',f.x,f.y,16*f.scale,18*f.scale);g.restore();
+ }
+ g.restore();
+}
+function treeWorldPose(){
+ if(reduced)return active('A02')?RecursiveTree.cycle(0,true):RecursiveTree.fixed();
+ if(repair?.id==='A02')return RecursiveTree.repair(repair.start,clock-repair.start);
+ return active('A02')?RecursiveTree.cycle(clock):RecursiveTree.fixed();
 }
 function benchFollow(g,s,o){
  const passerX=1480+Math.sin(s.tone)*48,passerY=746;parkSprite(g,{...o,x:o.x+s.benchShift});
@@ -87,16 +113,32 @@ const objects={P02:'carousel',P06:'ferris-wheel',A02:'garden-tree-1',A03:'garden
 const byObject=Object.fromEntries(Object.entries(objects).map(([id,o])=>[o,id]));
 const individual={P03:texture,P04:balloon,P05:tiles,A04:can,A06:butterfly,S01:signs,S02:bakery,S03:doors,S04:cup,S05:lamp,S06:mat};
 function drawOne(g,id,s,o){if(id==='P02')carousel(g,s,o);else if(id==='P06')wheel(g,s,o);else if(id==='A02')treeRecursive(g,s,o);else if(id==='A03')benchFollow(g,s,o);else if(id==='A05')rotunda(g,s,o);else individual[id]?.(g,s)}
-function worldState(id){return state(id,clock,fraction(id,2.8),reduced)}
+function worldState(id){const s=state(id,clock,fraction(id,2.8),reduced);if(id==='A02'){s.tree=treeWorldPose();s.treeCopies=s.tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length}return s}
 function prop(g,o){const id=byObject[o.id];if(id){drawOne(g,id,worldState(id),o);return true}return false}
 function ground(g,visible){for(const id of ['P03','P05','S01','S03','S05','S06']){const c=cfg[id];if(visible(c.x,c.y,id==='S01'||id==='S03'?350:120))drawOne(g,id,worldState(id))}}
 function add(g,list,visible){for(const id of ['P04','A04','A06','S02','S04']){const c=cfg[id];if(visible(c.x,c.y,125))list.push({y:c.y,id:id+'-target',draw:()=>drawOne(g,id,worldState(id))})}}
+function treePreview(node,replay,fixed){
+ const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
+ view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished.A02:R.descriptions.A02);node.append(view);
+ const g=view.getContext('2d'),elapsedPreview=previewClock(),o=R.gardenObjects.find(o=>o.id===objects.A02);
+ const LEAD=3.45;
+ function paint(now){
+  if(!view.isConnected)return;
+  const t=elapsedPreview(now),less=reduced||!replay;
+  const pose=fixed||replay&&less?RecursiveTree.fixed():less?RecursiveTree.cycle(0,true):t<LEAD?RecursiveTree.cycle(t):RecursiveTree.repair(LEAD,t-LEAD);
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);
+  g.translate(300,0);g.scale(1.17,1.17);g.translate(-o.x,0);g.drawImage(scene,0,0);treeRecursive(g,{tree:pose},o);
+  if(replay&&!less&&t<LEAD+RecursiveTree.DURATION+.5)requestAnimationFrame(paint);
+ }
+ requestAnimationFrame(paint);return true;
+}
 function preview(id,node,replay=false,fixed=false){
  if(id.startsWith('T'))return TheatreScenes.preview(id,node,replay,fixed);
  if(id.startsWith('D'))return WorkshopScenes.preview(id,node,replay,fixed);
- const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01'||id==='S03',framing={P02:[1.04,245],P03:[1.15,286],P04:[1.35,520],P06:[1,255],A02:[.95,70],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
+ if(id==='A02')return treePreview(node,replay,fixed);
+ const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01'||id==='S03',framing={P02:[1.04,245],P03:[1.15,286],P04:[1.35,520],P06:[1,255],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
  function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,f=fixed||replay&&less?1:replay?clamp((t-.6)/2.8,0,1):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-centerX,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,less),o);if(replay&&!less&&t<3.8)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
-return {cfg,state,prop,ground,add,preview};
+return {cfg,state,prop,ground,add,preview,treeWorldPose};
 })();

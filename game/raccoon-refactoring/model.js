@@ -99,7 +99,7 @@ function verifySnapshot(a){
     let fixed=false;
     for(const u of d.attempts){const op=u.operationId??u.attemptId;if(fixed||!validId(u.attemptId)||!validId(op)||(u.operationId!==undefined&&u.attemptId===u.operationId)||attempts.has(u.attemptId)||ops.has(op)||!nonnegative(u.time)||!validDraft(t,u.value)||!['correct','wrong'].includes(u.result)||check(t,u.value)!==u.result)return false;attempts.add(u.attemptId);ops.add(op);fixed=u.result==='correct'}
     if(d.fixed!==fixed||!!d.recipe!==fixed)return false;
-    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||(!Number.isSafeInteger(r.controllerVersion)||r.controllerVersion<1)||r.variant!==(sceneNames[d.bugId]?'p1':'p0')||r.params!==undefined&&canonical(r.params)!==canonical(repairParams(d.bugId)))return false}
+    if(fixed){const r=d.recipe;if(r.assignmentId!==a.assignmentId||r.partId!==pt.partId||r.bugId!==d.bugId||r.anchorId!==d.bugId+'-anchor'||r.bankHash!==a.bankHash||(!Number.isSafeInteger(r.controllerVersion)||r.controllerVersion<1)||r.variant!==(sceneNames[d.bugId]?'p1':'p0')||r.params!==undefined&&!validRepairParams(d.bugId,r.params))return false}
    }
   }
   return validFinal(a)&&ops.size===a.operations.length&&a.operations.every(o=>ops.has(o));
@@ -118,6 +118,11 @@ function completed(a){return !!a?.parts?.length&&a.parts.every(p=>!p.closedEarly
 // Immutable home pad, separate from the movable world prop. +X is the axis.
 const homeAnchor=Object.freeze({id:'raccoon-home-pad',district:'P',x:405,y:505,axis:'x',unitsPerMeter:226});
 function repairParams(bugId){const a=anchors[bugId];return {districtId:districtForBug(bugId).id,anchorId:bugId+'-anchor',target:{x:a.tx,y:a.ty},approach:{x:a.x,y:a.y},...(bugId==='M01'?{benchId:'garden-m01-bench'}:{})}}
+function validRepairParams(id,params){
+ const key=canonical(params);
+ if(key===canonical(repairParams(id)))return true;
+ return id==='A02'&&key===canonical({districtId:'A',anchorId:'A02-anchor',target:{x:1355,y:120},approach:{x:1350,y:175}});
+}
 function repairRecipe(a,partId,bugId){return {assignmentId:a.assignmentId,partId,bugId,anchorId:bugId+'-anchor',bankHash:a.bankHash,controllerVersion:1,variant:sceneNames[bugId]?'p1':'p0',params:repairParams(bugId)}}
 function finalState(a){return a.finalShown?'finalShown':completed(a)?'finalPending':'incomplete'}
 function finaleRecipe(a){return {assignmentId:a.assignmentId,bankHash:a.bankHash,anchorId:homeAnchor.id,controllerVersion:1,variant:'home-pad',params:{districtId:homeAnchor.district,axis:homeAnchor.axis,from:0,to:.02}}}
@@ -169,7 +174,7 @@ const gardenObjects=[
  {id:'garden-maple',asset:'garden-maple',x:1280,y:705,w:220,foot:{x:1230,y:671,w:100,h:34}},
  {id:'garden-m01-bench',asset:'garden-bench',x:1490,y:401,w:145,foot:{x:1435,y:360,w:125,h:48}},
  {id:'garden-bench-south',asset:'garden-bench',x:1480,y:710,w:154,foot:{x:1365,y:676,w:230,h:34}},
- ...[[1015,133,138],[1355,125,146],[1650,150,150],[1005,770,140],[1650,745,152]].map(([x,y,w],i)=>({id:'garden-tree-'+i,asset:'park-tree',x,y,w,foot:{x:x-22,y:y-25,w:44,h:25}})),
+ ...[[1015,133,138],[1305,190,146],[1650,150,150],[1005,770,140],[1650,745,152]].map(([x,y,w],i)=>({id:'garden-tree-'+i,asset:'park-tree',x,y,w,foot:{x:x-22,y:y-25,w:44,h:25}})),
  ...[[1375,407],[1648,552],[965,620]].map(([x,y],i)=>({id:'garden-lamp-'+i,asset:'garden-lantern',x,y,w:33,foot:{x:x-9,y:y-14,w:18,h:14}})),
  ...[[990,397,85],[1365,555,92],[1570,600,92],[1390,218,87],[1610,326,80]].map(([x,y,w],i)=>({id:'garden-flower-'+i,asset:'park-flowers',x,y,w,foot:{x:x-w*.38,y:y-19,w:w*.76,h:19}}))
 ];
@@ -227,7 +232,7 @@ const world={w:5280,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:1
  {x:4140,y:62,w:1080,h:290},{x:4143,y:347,w:39,h:36},{x:4390,y:347,w:37,h:36},{x:4928,y:347,w:39,h:36},{x:5180,y:347,w:38,h:36},
  {x:4150,y:399,w:200,h:35},{x:4420,y:408,w:200,h:32},{x:4715,y:399,w:200,h:35},{x:5037,y:402,w:126,h:42},
  {x:4205,y:658,w:190,h:32},{x:4485,y:648,w:200,h:32},{x:4878,y:666,w:89,h:26},{x:4985,y:657,w:166,h:30}]};
-const anchors={D01:{x:4250,y:485,tx:4250,ty:326},D02:{x:4520,y:490,tx:4520,ty:370},D03:{x:4815,y:485,tx:4815,ty:330},D04:{x:5100,y:490,tx:5100,ty:325},D05:{x:4300,y:740,tx:4300,ty:566},D06:{x:4585,y:735,tx:4585,ty:600},D07:{x:4920,y:745,tx:4920,ty:620},T01:{x:3010,y:490,tx:3025,ty:287},T04:{x:3220,y:455,tx:3210,ty:350},T03:{x:3430,y:490,tx:3440,ty:348},T02:{x:3710,y:490,tx:3690,ty:370},T05:{x:3080,y:700,tx:3015,ty:600},T06:{x:3395,y:735,tx:3400,ty:610},T07:{x:3850,y:705,tx:3930,ty:545},P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1350,y:175,tx:1355,ty:120},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
+const anchors={D01:{x:4250,y:485,tx:4250,ty:326},D02:{x:4520,y:490,tx:4520,ty:370},D03:{x:4815,y:485,tx:4815,ty:330},D04:{x:5100,y:490,tx:5100,ty:325},D05:{x:4300,y:740,tx:4300,ty:566},D06:{x:4585,y:735,tx:4585,ty:600},D07:{x:4920,y:745,tx:4920,ty:620},T01:{x:3010,y:490,tx:3025,ty:287},T04:{x:3220,y:455,tx:3210,ty:350},T03:{x:3430,y:490,tx:3440,ty:348},T02:{x:3710,y:490,tx:3690,ty:370},T05:{x:3080,y:700,tx:3015,ty:600},T06:{x:3395,y:735,tx:3400,ty:610},T07:{x:3850,y:705,tx:3930,ty:545},P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1340,y:258,tx:1305,ty:125},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}

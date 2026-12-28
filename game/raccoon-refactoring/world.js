@@ -267,6 +267,7 @@ function update(dt){
   const a=leafPlan.actor,t=clock-repair.start;
   if(!leafHeadAllowed()||R.dist(a,player)>1.5||a.dir!==player.dir)LeafGravity.redirect(leafPlan,t,leafGround);
  }
+ if(repair?.id==='A02'&&(reduced||clock-repair.start>=RecursiveTree.DURATION))repair=null;
  if(repair?.id==='A01'&&(reduced||clock-repair.start>=LeafGravity.DURATION)){leafPlan=null;repair=null}
  if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
 }
