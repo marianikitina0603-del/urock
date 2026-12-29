@@ -16,7 +16,11 @@ def safe(source):return re.sub(r'</script',r'<\\/script',source,flags=re.I)
 def inline(m):
  name=m[1].split('?',1)[0];source=(root/name).read_text()
  if name=='world.js':
-  source='const ASSET_DATA='+json.dumps(assets,separators=(',',':'))+';\n'+source.replace("i.src='assets/'+name+'.webp'","i.src=ASSET_DATA[name]")
+  assert "ASSET_DATA[name]" in source, "World must select embedded image sources"
+  fallback="const MATRYOSHKA_FALLBACK='"+assets['workshop-matryoshka']+"';"
+  assert fallback in source, 'Matryoshka backup must be byte-identical to the asset'
+  source=source.replace(fallback,"const MATRYOSHKA_FALLBACK=ASSET_DATA['workshop-matryoshka'];")
+  source='const ASSET_DATA='+json.dumps(assets,separators=(',',':'))+';\n'+source
  if name=='theatre.js':
   source='const THEATRE_AUDIO_DATA='+json.dumps('data:audio/mpeg;base64,'+base64.b64encode((root/'assets/theatre-orchestra-v2.mp3').read_bytes()).decode())+';\n'+source
  if name=='soundscape.js':

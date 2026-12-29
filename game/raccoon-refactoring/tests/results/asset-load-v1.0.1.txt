@@ -1,0 +1,19 @@
+BASELINE: reproduced the reported startup error with a simulated HTTP 503
+TRANSIENT: 503 + connection reset on matryoshka and reset on bench; startup recovered automatically
+FALLBACK: all three matryoshka requests failed; byte-identical embedded image loaded and existing assignment retained
+PERMANENT: stops after three attempts; no premature save access or starting
+RETRY: original assignment and committed answer preserved / zero JavaScript errors
+Opening Chromium
+TITLE frozen / normal mobile DPR preserved
+TASK / wrong and right / pause and skip ordinary repair / persisted attempts PASS
+ALBUM preview animates while world frame count and clock stay frozen PASS
+SYNTHETIC hidden handler / ten actual menu cycles PASS
+WORKER actual message for 100-task bank / 0 JS errors PASS
+ℹ tests 122
+ℹ suites 0
+ℹ pass 122
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18748.100581
