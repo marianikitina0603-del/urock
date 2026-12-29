@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
     c=b.new_context(viewport={'width':1366,'height':768},reduced_motion='no-preference')
     p=c.new_page();errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
-    p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,"typeof loading!=='undefined'&&!loading");p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
+    p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,"typeof loading!=='undefined'&&!loading");p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
     p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false)")
     hook(p);bridge=p.evaluate('R.gardenBridge')
     p.click('#objects');card(p).get_by_role('button',name='Подойти',exact=True).click()

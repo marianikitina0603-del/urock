@@ -34,7 +34,7 @@ function mappingFor(n,algorithm,i=0){
  if(algorithm==='p0-fixture-1')return (i%3===0?LEGACY_P0:i%3===1?['P01','P07','M01','A01','A07']:['P01','P07','A07','M01','A01']).slice(0,n);
  return (i%3===0?['P01','P07','S07','A01','A07','M01']:i%3===1?['P01','P07','M01','A07','S07','A01']:['P01','P07','A07','M01','S07','A01']).slice(0,n)
 }
-function maxPart(algorithm){return algorithm===READY_ALGORITHM?ACTIVE_LIMIT:algorithm===NORMATIVE_ALGORITHM?36:algorithm===LEGACY_THEATRE_ALGORITHM?29:algorithm===LEGACY_READY_ALGORITHM?22:algorithm==='p0-fixture-1'?5:6}
+function maxPart(algorithm){return algorithm===SCENARIO||algorithm===READY_ALGORITHM?ACTIVE_LIMIT:algorithm===NORMATIVE_ALGORITHM?36:algorithm===LEGACY_THEATRE_ALGORITHM?29:algorithm===LEGACY_READY_ALGORITHM?22:algorithm==='p0-fixture-1'?5:6}
 const split=(B,L)=>{if(!Number.isInteger(L)||L<1||L>36)throw Error('Размер части: целое число от 1 до 36.');if(!B)return [];const k=Math.ceil(B/L),q=Math.floor(B/k),r=B%k;return Array.from({length:k},(_,i)=>q+(i<r?1:0))};
 function normative(n){if(!Number.isInteger(n)||n<1||n>36)throw Error('N: 1–36');const prefix=['P01','A07','S07','T07','D07','M01'],out=prefix.slice(0,n),districts=['P','A','S','T','D'],qs={P:['P01','P07','P02','P03','P04','P05','P06']};for(const d of districts.slice(1))qs[d]=[d+'07',...Array.from({length:6},(_,i)=>d+'0'+(i+1))];while(out.length<n){const d=districts.filter(d=>qs[d].some(x=>!out.includes(x))).sort((a,b)=>out.filter(x=>x[0]===a).length-out.filter(x=>x[0]===b).length||districts.indexOf(a)-districts.indexOf(b))[0];out.push(qs[d].find(x=>!out.includes(x)))}return out}
 function activeNormative(n){if(!Number.isInteger(n)||n<1||n>ACTIVE_LIMIT)throw Error('N: 1–'+ACTIVE_LIMIT);return ACTIVE_ORDER.slice(0,n)}
@@ -60,15 +60,34 @@ function preview(b){
  }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
  return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
 }
-const algorithms=['p0-fixture-1','p0-fixture-2',LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,NORMATIVE_ALGORITHM,READY_ALGORITHM];
+const SCENARIO='teacher-scenes-v1';
+function scenePlan(sizes,random=false){
+ const pool=[...ACTIVE_ORDER];
+ if(random)for(let i=pool.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [pool[i],pool[j]]=[pool[j],pool[i]];
+ }
+ let pos=0;
+ return sizes.map(n=>Array.from({length:n},()=>pool[pos++%pool.length]));
+}
+function validatePlan(plan,sizes){
+ if(!Array.isArray(plan)||plan.length!==sizes.length)throw Error('Проверьте число частей сценария.');
+ for(const [i,n] of sizes.entries()){
+  const row=plan[i];
+  if(!Array.isArray(row)||row.length!==n||new Set(row).size!==n||!Array.from(row).every(id=>ACTIVE_ORDER.includes(id)))
+   throw Error('Часть '+(i+1)+'. Каждому заданию нужна отдельная действующая сцена.');
+ }
+}
+const algorithms=[SCENARIO,'p0-fixture-1','p0-fixture-2',LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,NORMATIVE_ALGORITHM,READY_ALGORITHM];
 function createAssignment(bank,L,isDemo=false,algorithm=READY_ALGORITHM){
  if(!algorithms.includes(algorithm))throw Error('Неизвестная версия назначения.');
  const limit=maxPart(algorithm);
- if(!Number.isInteger(L)||L<1||L>36||(algorithm.startsWith('p0-')||algorithm===READY_ALGORITHM)&&L>limit)throw Error('Недопустимый размер части.');if(split(bank.tasks.length,L).some(n=>n>limit))throw Error('Часть больше '+limit+' доступных целей. Выберите меньший L.');
+ if(!Number.isInteger(L)||L<1||L>36||(algorithm.startsWith('p0-')||algorithm===READY_ALGORITHM||algorithm===SCENARIO)&&L>limit)throw Error('Недопустимый размер части.');if(split(bank.tasks.length,L).some(n=>n>limit))throw Error('Часть больше '+limit+' доступных целей. Выберите меньший L.');
  if(!bank.tasks.length)throw Error('Нет принятых заданий.');
+ if(algorithm===SCENARIO)validatePlan(bank.scenePlan,split(bank.tasks.length,L));
  const a={kind:'assignment',schemaVersion:1,assignmentId:id(),bank,bankHash:null,L,algorithm,isDemo,parts:[],created:Date.now(),partIndex:0,revision:0,operations:[],finalState:'incomplete',finalShown:false,homeOffset:0,finalRecipe:null};
  let pos=0;split(bank.tasks.length,L).forEach((n,i)=>{
-  const ids=mappingFor(n,algorithm,i);
+  const ids=algorithm===SCENARIO?bank.scenePlan[i]:mappingFor(n,algorithm,i);
   a.parts.push({partId:id(),closedEarly:false,position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
  });return a;
 }
@@ -293,5 +312,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,foxRepairPose,foxTiming,foxBrokenCycle,districts,districtAt,districtForBug,ORDER,ACTIVE_ORDER,ACTIVE_LIMIT,RETIRED_IDS,isRetired,normative,activeNormative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={SCENARIO,scenePlan,validatePlan,P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,foxRepairPose,foxTiming,foxBrokenCycle,districts,districtAt,districtForBug,ORDER,ACTIVE_ORDER,ACTIVE_LIMIT,RETIRED_IDS,isRetired,normative,activeNormative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);

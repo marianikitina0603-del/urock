@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
  # New demo also uses normative, not the old fixture.
  p.click('#demo');wait(p,"assignment?.algorithm===R.READY_ALGORITHM&&part()?.docs.length===12")
  assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.activeNormative(12).join()')
- p.click('#home');p.click('#test36');wait(p,"assignment?.algorithm===R.READY_ALGORITHM&&part()?.docs.length===34&&document.querySelector('#titleScreen').hidden")
+ p.click('#home');p.click('#catalog');p.click('#test36');wait(p,"assignment?.algorithm===R.READY_ALGORITHM&&part()?.docs.length===34&&document.querySelector('#titleScreen').hidden")
  assert p.evaluate('R.ACTIVE_ORDER.every(id=>worldAPI.active(id))&&R.districts.length===5')
  # Independent pure-state and reduced motion regression.
  assert p.evaluate("""()=>{const S=WorkshopScenes.state;
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
  assert p.get_by_role('button',name='Запустить назначение').is_enabled()
  p.get_by_role('button',name='Запустить назначение').click()
  wait(p,"assignment?.nickname==='Мастерская: 34 цели'&&document.querySelector('#titleScreen').hidden")
- assert p.evaluate("!assignment.isDemo&&assignment.algorithm===R.READY_ALGORITHM&&part().docs.map(d=>d.bugId).join()===R.ACTIVE_ORDER.join()")
+ assert p.evaluate("!assignment.isDemo&&assignment.algorithm===R.SCENARIO&&part().docs.map(d=>d.bugId).join()===R.ACTIVE_ORDER.join()")
  assert p.evaluate("(async()=>{const a=await store.read('"+mainid+"');return a.parts[0].docs.every(d=>d.fixed)})()")
  p.reload();wait(p,"!loading&&assignment?.nickname==='Мастерская: 34 цели'")
  assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.ACTIVE_ORDER.join()')

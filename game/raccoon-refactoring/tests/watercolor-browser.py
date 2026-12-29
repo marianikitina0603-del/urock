@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
     p=b.new_page(viewport={'width':1366,'height':768})
     errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
-    p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,"typeof loading!=='undefined'&&!loading");p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
+    p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,"typeof loading!=='undefined'&&!loading");p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
     p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',true)")
     # Real opening and keyboard input remain functional.
     p.evaluate("worldAPI.snapFor('P01');worldAPI.resetSelection();document.querySelector('#world').focus()")

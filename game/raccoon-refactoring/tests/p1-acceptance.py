@@ -34,7 +34,7 @@ with sync_playwright() as pw:
  p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda a:(dialogs.append(a.message),a.dismiss()));p.goto(url);wait(p,'!loading')
  p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false)")
  if mode=='matrix':
-  p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
+  p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
   ids=p.evaluate("R.ACTIVE_ORDER.slice().sort((x,y)=>R.anchors[x].x-R.anchors[y].x)")
   aid=p.evaluate('assignment.assignmentId')
   assert p.evaluate("()=>{wa.setDocs([]);let ok=R.ACTIVE_ORDER.every(id=>!wa.active(id));wa.setDocs(part().docs);return ok&&R.ACTIVE_ORDER.every(id=>wa.active(id))}")

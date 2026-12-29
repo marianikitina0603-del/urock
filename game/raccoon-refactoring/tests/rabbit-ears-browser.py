@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     def fresh():
         p=b.new_page(viewport={'width':1366,'height':768})
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.goto(url);wait(p,'!loading');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P07')")
+        p.goto(url);wait(p,'!loading');p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P07')")
         p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false)")
         return p
     p=fresh()

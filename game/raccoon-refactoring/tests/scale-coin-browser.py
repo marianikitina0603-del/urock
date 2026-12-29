@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     def fresh(less=False):
         p=b.new_page(viewport={'width':390,'height':844} if less else {'width':1366,'height':768})
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.goto(url);wait(p,'!loading');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P06')&&wa.active('S07')")
+        p.goto(url);wait(p,'!loading');p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P06')&&wa.active('S07')")
         p.evaluate("(r)=>{Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',r);wa.poseAtStart({x:785,y:502})}",less)
         return p
     p=fresh()

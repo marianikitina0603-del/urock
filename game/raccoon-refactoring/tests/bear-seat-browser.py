@@ -21,7 +21,7 @@ def wait(p, expr,timeout=35):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
  p=b.new_page(viewport={'width':1366,'height':768});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
- p.goto(url);wait(p,"!loading");p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('M01')")
+ p.goto(url);wait(p,"!loading");p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('M01')")
  p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false);wa.setMode('idle')")
  # actual world from route, never snap to bench
  p.evaluate("wa.poseAtStart({x:1320,y:465});wa.setMode('world');wa.navigate('M01')")
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
  # Fresh browser contexts preserve original saved assignment while exercising skip and reduced.
  for less in [False,True]:
   q=b.new_page(viewport={'width':1366,'height':768});q.on('pageerror',lambda e:errors.append(str(e)))
-  q.goto(url);wait(q,"!loading");q.click('#test36');wait(q,"wa.mode==='world'&&wa.active('M01')")
+  q.goto(url);wait(q,"!loading");q.click('#catalog');q.click('#test36');wait(q,"wa.mode==='world'&&wa.active('M01')")
   q.evaluate("v=>{wa.reduced=v;wa.snapFor('M01');hud()}",less)
   wait(q,"wa.m01Ready()");q.click('#interact');wait(q,"currentTask?.doc.bugId==='M01'")
   q.evaluate("()=>{const el=document.querySelector('#answer');el.value=currentTask.task.answers[0];el.dispatchEvent(new Event('input',{bubbles:true}))}")

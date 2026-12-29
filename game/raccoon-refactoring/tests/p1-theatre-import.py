@@ -18,7 +18,7 @@ with sync_playwright() as pw:
  assert p.get_by_role('button',name='Запустить назначение').is_enabled()
  p.get_by_role('button',name='Запустить назначение').click()
  wait("assignment?.nickname==='Театр: 29 заданий'&&document.querySelector('#titleScreen').hidden")
- assert p.evaluate("!assignment.isDemo&&assignment.algorithm===R.READY_ALGORITHM&&part().docs.length===29&&R.verifySnapshot(assignment)")
+ assert p.evaluate("!assignment.isDemo&&assignment.algorithm===R.SCENARIO&&part().docs.length===29&&R.verifySnapshot(assignment)")
  old=p.evaluate('assignment.assignmentId');mapping=p.evaluate('part().docs.map(d=>[d.taskId,d.bugId])')
  p.reload();wait("!loading&&assignment?.nickname==='Театр: 29 заданий'");assert p.evaluate('part().docs.map(d=>[d.taskId,d.bugId])')==mapping
  p.click('#resume');p.click('#settings')

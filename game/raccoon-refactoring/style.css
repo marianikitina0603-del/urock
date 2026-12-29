@@ -100,3 +100,21 @@ details[open] summary::before{content:'▾'}
 .title-main .launch-status{font-size:calc(14px * var(--ui-scale));line-height:1.45;margin:10px 0;padding:9px 12px;border:1px solid #c5b594;border-radius:10px;background:#fff8e9;color:#534632}
 .title-main .launch-status.startup-error{border-color:#b77757;background:#fae3c9;color:#703c29}
 .title-buttons #retryStartup{grid-column:1/-1}
+
+/* Teacher gallery */
+#panel:has(.scene-grid){width:min(1040px,calc(100vw - 24px))}
+.scene-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:12px}
+.scene-tile,.scene-editor,.scene-rows,.scene-task{display:grid;gap:10px;min-width:0}
+.scene-tile{padding:12px;background:#fffaf0;border:1px solid #d5c6ab;border-radius:16px;grid-template-rows:auto auto 1fr}
+.scene-tile:has(:checked){border-color:#496548;box-shadow:inset 0 0 0 1px #496548;background:#f1f5e8}
+.scene-tile .row{align-self:end;justify-content:space-between}
+.scene-check{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
+.scene-check input{width:21px;height:21px;accent-color:#405f42}
+#panel:has(.scene-grid) .panel-top{position:static}
+.scene-tools{position:sticky;top:0;z-index:2;background:var(--paper);padding:8px 0;border-bottom:1px solid #d5c6ab}
+.scene-tools select,.scene-editor select{min-width:0;max-width:100%;padding:10px;border:1px solid #a68e6a;border-radius:10px;background:#fffaf0;color:inherit;font:inherit}
+.scene-editor h3,.scene-thumb canvas.scene-preview{margin:0}
+.scene-task{padding:10px 0;border-top:1px solid #d5c6ab;overflow-wrap:anywhere}
+.scene-task .task-text{max-height:9em;overflow:auto}
+.scene-editor summary{cursor:pointer;font-weight:600}
+@media(max-height:550px){.scene-tools{position:static}}

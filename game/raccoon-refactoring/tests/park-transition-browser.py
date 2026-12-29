@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':1366,'height':768})
     errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,'!loading')
-    p.click('#test36');wait(p,"wa.mode==='world'")
+    p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'")
     p.evaluate("""()=>{Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false);
       window.samples={P01:[],P03:[]};let oldDuck=ParkMotion.duck,oldSwap=drawTextureSwap;
       ParkMotion.duck=(...args)=>{const pose=oldDuck(...args);if(wa.mode==='world'&&wa.repair?.id==='P01')samples.P01.push(pose.delay);return pose};

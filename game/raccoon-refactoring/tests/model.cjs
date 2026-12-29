@@ -171,3 +171,25 @@ test('retired targets persist in legacy snapshots and recipes; new assignments p
  assert(next.parts.every(p=>p.docs.every(d=>!R.isRetired(d.bugId))));assert(R.verifySnapshot(next));
  assert.throws(()=>R.createAssignment(src,36,false));
 });
+test('teacher allocation rotates all scenes, validates task bindings and preserves earlier assignments',()=>{
+ const b=bank(Array.from({length:100},(_,i)=>task('q'+i)));
+ for(let l=1;l<=34;l++)for(const random of [false,true]){
+  const sizes=R.split(100,l),plan=R.scenePlan(sizes,random);
+  R.validatePlan(plan,sizes);
+  assert.equal(new Set(plan.flat().slice(0,34)).size,34);
+  assert.equal(new Set(plan.flat().slice(34,68)).size,34);
+  if(!random)assert.equal(plan[0][0],'P01');
+ }
+ const old=R.createAssignment(b,12);
+ assert.equal(old.parts[1].docs[0].bugId,'P01');
+ const scenePlan=R.scenePlan(R.split(100,12));
+ scenePlan[0].reverse();
+ const a=R.createAssignment({...b,scenePlan},12,false,R.SCENARIO);
+ assert(R.verifySnapshot(a));assert.deepEqual(a.parts.flatMap(p=>p.docs.map(d=>d.bugId)),scenePlan.flat());
+ const d=a.parts[0].docs[0],result=R.applyAttempt(a,a.parts[0].partId,d.taskId,'2','ok');
+ assert(R.verifySnapshot(result.next));
+ d.bugId='P01';assert(!R.verifySnapshot(a));
+ for(const id of ['P05','S03','X01',null,scenePlan[0][1]]){
+  scenePlan[0][0]=id;assert.throws(()=>R.createAssignment({...b,scenePlan},12,false,R.SCENARIO));
+ }
+});

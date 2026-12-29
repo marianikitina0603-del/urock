@@ -10,7 +10,7 @@ def wait(p,e,timeout=60):
  raise AssertionError(e)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
- p=b.new_page(viewport={'width':1024,'height':660});p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,'!loading',20);p.click('#test36');wait(p,"worldAPI.mode==='world'")
+ p=b.new_page(viewport={'width':1024,'height':660});p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,'!loading',20);p.click('#catalog');p.click('#test36');wait(p,"worldAPI.mode==='world'")
  # Reduced motion disables idle autonomous scene, so 45 visible seconds are
  # consecutive exploration seconds. Position away from any target.
  p.evaluate("Prefs.set('reduced',true);Prefs.set('music',false);Prefs.set('effects',false);worldAPI.poseAtStart({x:300,y:735});resetSearch()")

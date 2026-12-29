@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  c=b.new_context(viewport={'width':1366,'height':768},accept_downloads=True)
  p=c.new_page();p.on('pageerror',lambda e: errors.append(str(e)));p.on('dialog',lambda a:a.accept());p.goto(url);wait(p,'!loading')
  assert p.evaluate('!Soundscape.unlocked&&!Soundscape.music&&!Soundscape.ambience')
- p.click('#test36');wait(p,"assignment?.parts[0]?.docs.length===34&&document.querySelector('#titleScreen').hidden")
+ p.click('#catalog');p.click('#test36');wait(p,"assignment?.parts[0]?.docs.length===34&&document.querySelector('#titleScreen').hidden")
  wait(p,'Soundscape.unlocked&&Soundscape.music?.readyState>=2&&!Soundscape.music.paused&&Soundscape.ambience?.readyState>=2&&!Soundscape.ambience.paused')
  printpass('AUDIO GESTURE AND DECODE')
  # Actual keyboard movement and opening; no accidental Enter response.
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
  printpass('TEACHER IMAGE ZOOM KEYBOARD')
  # Mobile actual CDP touch events in 360x640 context.
  m=b.new_context(viewport={'width':360,'height':640},has_touch=True,is_mobile=True,device_scale_factor=1)
- q=m.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.goto(url);wait(q,'!loading');q.click('#test36');wait(q,"worldAPI.mode==='world'")
+ q=m.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.goto(url);wait(q,'!loading');q.click('#catalog');q.click('#test36');wait(q,"worldAPI.mode==='world'")
  q.evaluate("worldAPI.poseAtStart({x:300,y:735});Prefs.set('scale',130);Prefs.set('accessList',true);Prefs.set('reduced',true)")
  assert q.evaluate('document.documentElement.scrollWidth<=innerWidth') and q.locator('#joystick').is_visible()
  cdp=m.new_cdp_session(q);box=q.locator('#joystick').bounding_box();cx=box['x']+box['width']/2;cy=box['y']+box['height']/2

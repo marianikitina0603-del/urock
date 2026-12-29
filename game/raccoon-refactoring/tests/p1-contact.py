@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])
  p=b.new_page(viewport={'width':1366,'height':768})
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
- p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,'!loading');p.click('#test36');wait(p,"wa.mode==='world'")
+ p.goto(Path(sys.argv[2]).resolve().as_uri());wait(p,'!loading');p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'")
  p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false)")
  # Four independently rendered P01/P03 combinations in the diagnostics fixture.
  combinations=p.evaluate("""()=>{let canvas=document.createElement('canvas');canvas.width=700;canvas.height=450;let g=canvas.getContext('2d');const hashes=[];for(let bad of [false,true])for(let swapped of [false,true]){g.clearRect(0,0,700,450);g.drawImage(scene,0,0,700,450,0,0,700,450);drawPond(g,{bad,swapped,fix:bad?0:1,less:true,time:2});hashes.push(canvas.toDataURL())}return new Set(hashes).size}""")

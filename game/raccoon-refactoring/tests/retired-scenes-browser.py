@@ -78,7 +78,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
         p.get_by_role('button',name='Назад',exact=True).click()
     assert p.evaluate("reportObject().parts[0].total===36&&reportObject().parts[0].fixed===2")
     p.click('#close');print('ACTUAL v0.5.16 → v0.5.17, old 36 preserved, archived answer/reload/report PASS',flush=True)
-    p.click('#home');p.click('#test36');wait(p,"wa.mode==='world'&&assignment.algorithm===R.READY_ALGORITHM")
+    p.click('#home');p.click('#catalog');p.click('#test36');wait(p,"wa.mode==='world'&&assignment.algorithm===R.READY_ALGORITHM")
     assert p.evaluate("part().docs.length===34&&R.ACTIVE_ORDER.every(id=>wa.active(id))&&wa.active('S06')")
     no_retired_world(p)
     p.click('#objects');assert p.get_by_role('heading',name='Архивные задания',exact=True).count()==0;p.click('#close')

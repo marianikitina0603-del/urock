@@ -68,7 +68,7 @@ with sync_playwright() as pw:
  assert q.evaluate("!store.memory&&loading&&assignment===null")
  q.evaluate("document.getElementById('test36').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
  assert not dialogs,dialogs
- q.click('#retryStartup');wait(q,'typeof loading!=="undefined"&&!loading');q.click('#test36');wait(q,'assignment?.parts[0]?.docs.length===34&&wa.mode==="world"')
+ q.click('#retryStartup');wait(q,'typeof loading!=="undefined"&&!loading');q.click('#catalog');q.click('#test36');wait(q,'assignment?.parts[0]?.docs.length===34&&wa.mode==="world"')
  assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
  passed('BLOCKED STORAGE / NO WRITER BYPASS / RETRY / MOBILE')
  assert not errors,errors;print('PAGE ERRORS: 0',flush=True)
