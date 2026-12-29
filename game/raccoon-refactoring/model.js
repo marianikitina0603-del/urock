@@ -302,7 +302,20 @@ const world={w:5280,h:850,pond:{x:490,y:235,rx:260,ry:125},obstacles:[{x:230,y:1
 const anchors={D01:{x:4250,y:485,tx:4250,ty:326},D02:{x:4520,y:490,tx:4520,ty:370},D03:{x:4815,y:485,tx:4815,ty:330},D04:{x:5100,y:490,tx:5100,ty:325},D05:{x:4300,y:740,tx:4300,ty:566},D06:{x:4585,y:735,tx:4585,ty:600},D07:{x:4920,y:745,tx:4920,ty:620},T01:{x:3010,y:490,tx:3025,ty:287},T04:{x:3220,y:455,tx:3210,ty:350},T03:{x:3430,y:490,tx:3440,ty:348},T02:{x:3710,y:490,tx:3690,ty:370},T05:{x:3080,y:700,tx:3015,ty:600},T06:{x:3395,y:735,tx:3400,ty:610},T07:{x:3850,y:705,tx:3930,ty:545},P02:{x:140,y:385,tx:128,ty:260},P03:{x:315,y:395,tx:299,ty:205},P04:{x:280,y:560,tx:330,ty:574},P05:{x:475,y:550,tx:431,ty:525},P06:{x:840,y:385,tx:845,ty:240},A02:{x:1340,y:258,tx:1305,ty:125},A03:{x:1480,y:635,tx:1480,ty:710},A04:{x:1325,y:585,tx:1365,ty:555},A05:{x:1645,y:290,tx:1515,ty:289},A06:{x:1630,y:655,tx:1570,ty:600},S01:{x:1910,y:405,tx:1870,ty:233},S02:{x:2090,y:465,tx:2090,ty:413},S03:{x:2190,y:405,tx:2170,ty:345},S04:{x:2450,y:555,tx:2495,ty:520},S05:{x:2595,y:455,tx:2595,ty:407},S06:{x:2540,y:405,tx:2540,ty:379},P01:{x:500,y:392,tx:500,ty:350},P07:{x:735,y:480,tx:800,ty:459},A01:{x:1190,y:725,tx:1280,ty:684},A07:{x:1320,y:350,tx:1188,ty:305},M01:{x:1490,y:465,tx:1490,ty:401},S07:{x:2280,y:555,tx:2300,ty:475}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-function free(x,y,r=17){return x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25&&!world.obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
+// Static collision geometry; index by horizontal bands, independent of radius.
+ // The original strict rectangle predicates and boundaries are unchanged.
+ const OBSTACLE_BAND=160,staticObstacles=world.obstacles,staticCount=staticObstacles.length;
+ const obstacleBands=Array.from({length:Math.floor(world.w/OBSTACLE_BAND)+1},()=>[]);
+ for(const o of staticObstacles)for(let i=Math.max(0,Math.floor(o.x/OBSTACLE_BAND));i<=Math.min(obstacleBands.length-1,Math.floor((o.x+o.w)/OBSTACLE_BAND));i++)obstacleBands[i].push(o);
+ function free(x,y,r=17){
+  if(!(x>=r+25&&x<=world.w-r-25&&y>=r+35&&y<=world.h-r-25))return false;
+  const left=x-r,right=x+r,top=y-r,bottom=y+r;
+  if(r<0||world.obstacles!==staticObstacles||world.obstacles.length!==staticCount)return !world.obstacles.some(o=>right>o.x&&left<o.x+o.w&&bottom>o.y&&top<o.y+o.h);
+  for(let i=Math.floor(left/OBSTACLE_BAND),end=Math.floor(right/OBSTACLE_BAND);i<=end;i++){
+   for(const o of obstacleBands[i])if(right>o.x&&left<o.x+o.w&&bottom>o.y&&top<o.y+o.h)return false;
+  }
+  return true;
+ }
 function safePosition(p){
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return {x:330,y:470};
  if(free(p.x,p.y))return {x:p.x,y:p.y};
@@ -316,9 +329,37 @@ function safePosition(p){
 }
 function move(a,dx,dy,r=17){let n={x:a.x,y:a.y};const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8));for(let i=0;i<steps;i++){if(free(n.x+dx/steps,n.y,r))n.x+=dx/steps;if(free(n.x,n.y+dy/steps,r))n.y+=dy/steps}return n}
 function segment(a,b,r=17){let n=Math.max(1,Math.ceil(dist(a,b)/7));for(let i=0;i<=n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r))return false;return true}
-function route(a,b,r=17){if(segment(a,b,r))return [b];const step=35, key=(x,y)=>x+','+y, start={x:Math.round(a.x/step),y:Math.round(a.y/step)}, end={x:Math.round(b.x/step),y:Math.round(b.y/step)},q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
- while(q.length){const p=q.shift();if(p.x===end.x&&p.y===end.y){found=true;break}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(!seen.has(k)&&free(x*step,y*step,r)){seen.set(k,p);q.push({x,y})}}}
+function routeReference(a,b,r=17){if(segment(a,b,r))return [b];const step=35, key=(x,y)=>x+','+y, start={x:Math.round(a.x/step),y:Math.round(a.y/step)}, end={x:Math.round(b.x/step),y:Math.round(b.y/step)},q=[start],seen=new Map([[key(start.x,start.y),null]]);let found=false;
+ for(let head=0;head<q.length;head++){const p=q[head];if(p.x===end.x&&p.y===end.y){found=true;break}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(!seen.has(k)&&free(x*step,y*step,r)){seen.set(k,p);q.push({x,y})}}}
  if(!found)return [];let p=end,out=[b];while(p){out.unshift({x:p.x*step,y:p.y*step});p=seen.get(key(p.x,p.y))}while(out.length&&segment(a,out[0],r)&&out.length>1&&segment(a,out[1],r))out.shift();return out.filter(p=>dist(a,p)>4);
+}
+// The 35-unit route grid is static. A compact occupancy grid, numeric
+// FIFO and predecessor array preserve the old BFS neighbour order and
+// endpoint pruning, but avoid string keys and repeated collision probes.
+const ROUTE_STEP=35,routeCols=Math.floor(world.w/ROUTE_STEP)+1,routeRows=Math.floor(world.h/ROUTE_STEP)+1,routeSize=routeCols*routeRows;
+const routeGrids=new Map(),routeDirs=[[1,0],[-1,0],[0,1],[0,-1]];
+function routeGrid(r){
+ let grid=routeGrids.get(r);if(grid){routeGrids.delete(r);routeGrids.set(r,grid);return grid}
+ grid=new Uint8Array(routeSize);
+ for(let y=0;y<routeRows;y++)for(let x=0;x<routeCols;x++)grid[y*routeCols+x]=free(x*ROUTE_STEP,y*ROUTE_STEP,r)?1:0;
+ if(routeGrids.size>=8)routeGrids.delete(routeGrids.keys().next().value);routeGrids.set(r,grid);return grid
+}
+function route(a,b,r=17){
+ if(segment(a,b,r))return [b];
+ const step=ROUTE_STEP,sx=Math.round(a.x/step),sy=Math.round(a.y/step),ex=Math.round(b.x/step),ey=Math.round(b.y/step);
+ const valid=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<routeCols&&y>=0&&y<routeRows;
+ if(!valid(sx,sy)||!valid(ex,ey)||!Number.isFinite(r)||r<0||world.obstacles!==staticObstacles||world.obstacles.length!==staticCount)return routeReference(a,b,r);
+ const start=sy*routeCols+sx,end=ey*routeCols+ex,grid=routeGrid(r),prev=new Int32Array(routeSize).fill(-2),q=new Int32Array(routeSize);let head=0,tail=1,found=false;
+ q[0]=start;prev[start]=-1;
+ while(head<tail){
+  const at=q[head++];if(at===end){found=true;break}
+  const x=at%routeCols,y=Math.floor(at/routeCols);
+  for(const [dx,dy] of routeDirs){const nx=x+dx,ny=y+dy;if(!valid(nx,ny))continue;const n=ny*routeCols+nx;if(prev[n]===-2&&grid[n]){prev[n]=at;q[tail++]=n}}
+ }
+ if(!found)return [];
+ const out=[b];for(let at=end;at>=0;at=prev[at])out.unshift({x:(at%routeCols)*step,y:Math.floor(at/routeCols)*step});
+ while(out.length&&segment(a,out[0],r)&&out.length>1&&segment(a,out[1],r))out.shift();
+ return out.filter(p=>dist(a,p)>4);
 }
 function pondLayers(p01,p03){return {duckDelay:p01?1:0,textureSwapped:!!p03,duckMask:{x:268,y:212,w:444,h:104},textureMask:{x:426,y:178,rx:86,ry:29},lawnMask:{x:430,y:378,rx:93,ry:18}}}
 const phases=[['Осмотр',1.5],['Толкание',4],['Оценка',5.3],['Линейка',6.8],['Поворот',8.4],['Возврат',11],['Кивок',12.3]];

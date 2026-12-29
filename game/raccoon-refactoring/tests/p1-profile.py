@@ -1,5 +1,5 @@
 """Real-duration headless Chromium route; default 1800 measured seconds.
-Run: python tests/p1-profile.py /path/to/chrome game.html result.json [seconds] [--warm-all]
+Run: python tests/p1-profile.py /path/to/chrome game.html result.json [seconds] [--warm-all|--warm-snaps]
 Test machine not a substitute for the agreed real minimum hardware/browser.
 """
 from pathlib import Path
@@ -16,6 +16,7 @@ def wait(p,expr,seconds=25):
 seconds=int(sys.argv[4]) if len(sys.argv)>4 else 1800
 out=Path(sys.argv[3])
 warm_all='--warm-all' in sys.argv[5:]
+warm_snaps='--warm-snaps' in sys.argv[5:]
 result={'target_seconds':seconds,'environment':{'platform':platform.platform(),'cpu':platform.processor(),'logical_cpus':psutil.cpu_count(),'viewport':[1366,768],'headless':True,'device_pixel_ratio':1},'samples':[],'district_changes':[],'error_events':[],'route_failures':[],'random_input_seconds':0,'random_input_events':0,'collisions':[]}
 def save():
  out.write_text(json.dumps(result,ensure_ascii=False,indent=2))
@@ -31,7 +32,7 @@ def sample(p,cdp,elapsed,base=False):
  data=p.evaluate("""()=>{const q=window.profile;return {hist:q.hist,frames:q.frames,intervalSum:q.intervalSum,over33:q.over33,longCount:q.longCount,longMax:q.longMax,longTotal:q.longTotal,hidden:q.hidden,prop:wa.prop.state,player:{x:wa.player.x,y:wa.player.y},bear:{x:wa.bear.x,y:wa.bear.y,state:wa.bear.state},district:R.districtAt(wa.player.x).id,invalid:q.invalid,worldStats:wa.stats().propCount,steps:q.steps}}""")
  hist=data.pop('hist');n=sum(hist);total=data['intervalSum']
  data.update({'elapsed_seconds':round(elapsed,2),'p95_ms':percentile(hist,.95) if n else None,'p99_ms':percentile(hist,.99) if n else None,'over33_3_pct':round(100*data['over33']/n,3) if n else None,'mean_fps':round(1000*n/total,3) if total else None,**snapshot_metrics(cdp)})
- result['samples'].append(data);save()
+ data['pools']=p.evaluate("(()=>{const {intervals,frames,...rest}=wa.stats();return rest})()");result['samples'].append(data);save()
  print(json.dumps({k:data[k] for k in ['elapsed_seconds','district','frames','mean_fps','p95_ms','p99_ms','over33_3_pct','longCount','JSHeapUsedSize','JSEventListeners','invalid']},ensure_ascii=False),flush=True)
 
 rng=random.Random(137)
@@ -52,6 +53,11 @@ with sync_playwright() as pw:
  warm_start=time.monotonic()
  p.wait_for_timeout(15000);cdp.send('HeapProfiler.collectGarbage')
  result['baseline']=snapshot_metrics(cdp);result['warmup_seconds']=15
+ if warm_snaps:
+  result['initial_park_gc']=result['baseline']
+  for id in ['P01','M01','S07','T02','D07','P01']:
+   assert p.evaluate('(id)=>wa.snapFor(id)',id);p.wait_for_timeout(900)
+  result['warmup_method']='safe anchor snapshots in all five districts'
  if warm_all:
   result['initial_park_gc']=result['baseline']
   # Traverse every district to populate renderer and navigation caches.
@@ -60,7 +66,7 @@ with sync_playwright() as pw:
    assert wait(p,f"R.dist(wa.player,R.districts.find(d=>d.id==='{target}').walk)<13",85),target
   p.wait_for_timeout(5000)
  p.evaluate("""()=>{const q=window.profile={hist:Array(10001).fill(0),frames:0,intervalSum:0,over33:0,longCount:0,longMax:0,longTotal:0,hidden:0,invalid:0,steps:0};let last=0;const obs=new PerformanceObserver(list=>{for(const t of list.getEntries()){q.longCount++;q.longMax=Math.max(q.longMax,t.duration);q.longTotal+=t.duration}});obs.observe({type:'longtask'});function tick(t){if(document.hidden){q.hidden++;last=0}else if(wa.mode==='world'){if(last){const dt=t-last;q.hist[Math.min(10000,Math.round(dt*10))]++;q.frames++;q.intervalSum+=dt;if(dt>33.3)q.over33++}last=t;q.steps++;if(!R.free(wa.player.x,wa.player.y)||!['carried','ground','autonomy','repair'].includes(wa.prop.state))q.invalid++}else last=0;requestAnimationFrame(tick)}requestAnimationFrame(tick);document.addEventListener('visibilitychange',()=>last=0)}""")
- if warm_all:
+ if warm_all or warm_snaps:
   # Include the measurement structures in the GC baseline on both sides.
   p.wait_for_timeout(1500);cdp.send('HeapProfiler.collectGarbage')
   result['baseline']=snapshot_metrics(cdp);result['warmup_seconds']=round(time.monotonic()-warm_start,2)
