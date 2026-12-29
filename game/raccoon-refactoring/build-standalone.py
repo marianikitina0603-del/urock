@@ -2,8 +2,11 @@
 from pathlib import Path
 import base64, hashlib, json, re, sys
 root=Path(__file__).resolve().parent
-destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'raccoon-refactoring-v0.9.0.html'
 html=(root/'index.html').read_text()
+versions=re.findall(r'34 ремонта · v([0-9]+\.[0-9]+\.[0-9]+)(?=</span>)',html)
+assert len(versions)==1, 'Expected one release version footer'
+version=versions[0]
+destination=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/f'raccoon-refactoring-v{version}.html'
 assets={p.stem:'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.webp')}
 html,nstyles=re.subn(r'<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(root/'style.css').read_text()+'\n</style>',html)
 assert nstyles==1, 'Expected one stylesheet to inline'
@@ -20,7 +23,11 @@ def inline(m):
   tracks={p.stem:'data:audio/mpeg;base64,'+base64.b64encode(p.read_bytes()).decode() for p in (root/'assets').glob('*.mp3') if p.stem.startswith('ambience-') or p.stem=='cozy-theme'}
   source='const SOUNDS_DATA='+json.dumps(tracks,separators=(',',':'))+';\n'+source
  if name=='app.js':
-  worker=(root/'bank-donor.js').read_text()+'\n'+(root/'model.js').read_text()+'\n'+(root/'import-worker.js').read_text().replace("importScripts('bank-donor.js?v=0.5.20','model.js?v=0.9.0');",'')
+  worker_main=(root/'import-worker.js').read_text()
+  assert f"'model.js?v={version}'" in worker_main and f"'import-worker.js?v={version}'" in source, 'Worker and release versions must match'
+  worker_main,count=re.subn(r"importScripts\('bank-donor\.js\?v=[0-9.]+','model\.js\?v=[0-9.]+'\);",'',worker_main)
+  assert count==1 and 'importScripts(' not in worker_main, 'Expected one local worker dependency declaration'
+  worker=(root/'bank-donor.js').read_text()+'\n'+(root/'model.js').read_text()+'\n'+worker_main
   source='const IMPORT_WORKER_SOURCE='+json.dumps(worker,ensure_ascii=False)+';\n'+source
   source=source.replace("href:'../sheep-deadline/'","href:'https://marianikitina0603-del.github.io/urock/game/sheep-deadline/'")
  source='\n'+safe(source)+'\n'

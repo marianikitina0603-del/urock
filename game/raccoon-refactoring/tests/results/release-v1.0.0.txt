@@ -1,0 +1,27 @@
+Release smoke v1.0.0 (2026-12-29)
+
+Node suite tail:
+ℹ tests 122
+ℹ suites 0
+ℹ pass 122
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11995.332164
+
+HTTP upgrade:
+v0.9.0 verified persisted wrong and correct attempts
+v1.0.0 HTTP upgrade: old assignment ID, hash, revision and attempts preserved
+v1.0.0 HTTP Worker accepted 100 tasks; no JS errors or HTTP 4xx/5xx
+
+Standalone browser:
+Opening Chromium
+TITLE frozen / normal mobile DPR preserved
+TASK / wrong and right / pause and skip ordinary repair / persisted attempts PASS
+ALBUM preview animates while world frame count and clock stay frozen PASS
+SYNTHETIC hidden handler / ten actual menu cycles PASS
+WORKER actual message for 100-task bank / 0 JS errors PASS
+
+Standalone SHA-256:
+b190b9bc27506f1eebc52fa8380b8b36b938d028dace1060f7d341a5743cbb00  raccoon-refactoring-v1.0.0.html
