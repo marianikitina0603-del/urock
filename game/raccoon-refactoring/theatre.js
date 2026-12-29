@@ -65,10 +65,27 @@ function stage(g,s){
  const w=73*(1-s.open)+8;for(const d of [-1,1]){const xx=d===-1?x-74:x+74-w;g.save();if(d===1){g.translate(xx+w,0);g.scale(-1,1);PaintedArt.box(g,'curtain',0,y-158,w,117)}else PaintedArt.box(g,'curtain',xx,y-158,w,117);g.restore()}
  g.restore();if(s.less&&s.bad){arrow(g,x-14,y-100,-36,0);arrow(g,x+14,y-100,36,0);arrow(g,x-48,y-79,30,0);arrow(g,x+48,y-79,-30,0)}
 }
+// A portrait-shaped opening constructed from the existing painted frame.
+// Headpiece, finials and legs keep their aspect ratio; only vertical uprights
+// and blank backing elongate. The poster never extends beyond the opening.
+const posterLayout=(()=>{
+ const x=3210,y=410,k=.25,src={w:379,h:409,top:93,bottom:279,left:53,right:324};
+ const apertureW=(src.right-src.left)*k,innerW=apertureW-2,innerH=innerW*221/193,apertureH=innerH+2;
+ const topH=src.top*k,bottomH=(src.h-src.bottom)*k,w=src.w*k,h=topH+apertureH+bottomH,left=x-w/2,top=y-h;
+ return {x,y,k,src,w,h,left,top,topH,apertureH,bottomH,art:{x:left+src.left*k+1,y:top+topH+1,w:innerW,h:innerH}};
+})();
 function poster(g,s){
- const x=3210,y=410;shadow(g,x,y,58,8,.16);sprite(g,'theatre-poster',x,y,112);
- const xx=x-31+14*s.f,yy=y-94;PaintedArt.box(g,'theatre-poster-art',xx,yy,57,78);
- if(s.bad>.001){g.save();g.globalAlpha=s.bad;PaintedArt.box(g,'poster-cover',x-45,yy-3,36,85);g.setLineDash([4,3]);g.strokeStyle='#66513b';g.lineWidth=1.5;g.strokeRect(xx,yy,Math.max(1,36-14*s.f),78);g.restore()}
+ const p=posterLayout,a=p.art,im=images['theatre-poster'],src=p.src;
+ shadow(g,p.x,p.y,p.w*.55,8,.16);
+ g.drawImage(im,0,0,src.w,src.top,p.left,p.top,p.w,p.topH);
+ g.drawImage(im,0,src.top,src.w,src.bottom-src.top,p.left,p.top+p.topH,p.w,p.apertureH);
+ g.drawImage(im,0,src.bottom,src.w,src.h-src.bottom,p.left,p.top+p.topH+p.apertureH,p.w,p.bottomH);
+ // The opaque backing hides the left part of the portrait during the fault.
+ // Reveal it from right to left without moving or stretching the illustration.
+ const occluded=a.w*.44*s.bad;
+ g.save();g.beginPath();g.rect(a.x+occluded,a.y,a.w-occluded,a.h);g.clip();
+ PaintedArt.box(g,'theatre-poster-art',a.x,a.y,a.w,a.h);g.restore();
+ if(s.bad>.001){g.save();g.globalAlpha=s.bad*.72;g.strokeStyle='#7c6346';g.lineWidth=.85;g.beginPath();g.moveTo(a.x+occluded,a.y);g.lineTo(a.x+occluded,a.y+a.h);g.stroke();g.restore()}
 }
 const ink='#715d45',balloonArt=['balloon-stripe','balloon-dot','balloon-chevron'],tagArt=['tag-stripe','tag-dot','tag-chevron'];
 function balloons(g,s){
@@ -126,5 +143,5 @@ let soundEnabled=true,cue=null;try{soundEnabled=localStorage.getItem('raccoon-th
 function stopCue(){orchestraCue=null;if(cue){cue.pause();cue.currentTime=0}}
 function playCue(){if(!soundEnabled||document.hidden||typeof Soundscape!=='undefined'&&!Soundscape.unlocked||typeof Prefs!=='undefined'&&(!Prefs.get('effects')||Prefs.get('effectsVolume')===0))return false;try{if(cue){cue.pause();cue.currentTime=0}cue=new Audio(typeof THEATRE_AUDIO_DATA==='string'?THEATRE_AUDIO_DATA:'assets/theatre-orchestra-v2.mp3');cue.volume=typeof Prefs!=='undefined'?Prefs.get('effectsVolume')/100:.55;cue.play().catch(()=>{});return true}catch{return false}}
 function setSound(v){soundEnabled=!!v;if(!soundEnabled)stopCue();try{localStorage.setItem('raccoon-theatre-sound',soundEnabled?'on':'off')}catch{}}
-return {cfg,state,duration,begin,resetPhases,backdrop,add,preview,playCue,stopCue,updateCue,orchestraWorldPose,setSound,get soundEnabled(){return soundEnabled},get cue(){return cue}};
+return {posterLayout,cfg,state,duration,begin,resetPhases,backdrop,add,preview,playCue,stopCue,updateCue,orchestraWorldPose,setSound,get soundEnabled(){return soundEnabled},get cue(){return cue}};
 })();

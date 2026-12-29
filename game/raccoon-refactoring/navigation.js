@@ -21,7 +21,7 @@ const finished={
 };
 const remaining=(docs,closed=false)=>closed?[]:docs.filter(d=>!d.fixed);
 function nearestRemaining(docs,district,player,R,closed=false){
- const all=remaining(docs,closed);
+ const all=remaining(docs,closed).filter(d=>!R.isRetired(d.bugId));
  const rank=arr=>[...arr].sort((a,b)=>R.dist(player,R.anchors[a.bugId])-R.dist(player,R.anchors[b.bugId])||a.bugId.localeCompare(b.bugId));
  const local=rank(all.filter(d=>R.districtForBug(d.bugId)?.id===district));return {local:local[0]?.bugId||null,other:local.length?null:rank(all)[0]?.bugId||null};
 }
@@ -29,6 +29,7 @@ function orient(docs,district,player,R,closed=false){
  const {local,other}=nearestRemaining(docs,district,player,R,closed);
  if(local)return hints[local];
  if(other)return 'Здесь всё спокойно. Ещё нужна помощь: '+R.districtForBug(other).name+'. '+hints[other];
+ if(!closed&&remaining(docs).some(d=>R.isRetired(d.bugId)))return 'Остались задания из старой версии. Открой их в разделе «Архивные задания» на карте.';
  return closed?'Эта часть закрыта. Можно просто погулять.':'Все неисправности в этой части исправлены. Спасибо за помощь!';
 }
 // Count visible search time only, no learning/assignment mutation.

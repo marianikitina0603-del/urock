@@ -1,4 +1,4 @@
-"""Real renders and end-to-end P01/P03/P05 regression.
+"""Real renders and end-to-end P01/P03 regression and absence of retired P05.
 python tests/park-priority-browser.py /path/to/chromium [standalone.html]
 """
 from pathlib import Path
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     def fresh(reduced=False):
         p=b.new_page(viewport={'width':390,'height':844} if reduced else {'width':1366,'height':768})
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.goto(url);wait(p,'!loading');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P01')&&wa.active('P03')&&wa.active('P05')")
+        p.goto(url);wait(p,'!loading');p.click('#test36');wait(p,"wa.mode==='world'&&wa.active('P01')&&wa.active('P03')&&!wa.active('P05')")
         p.evaluate("(r)=>{Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',r);wa.poseAtStart({x:330,y:470})}",reduced)
         return p
     p=fresh()
@@ -65,31 +65,16 @@ with sync_playwright() as pw:
     }return out}""")
     assert all(r['duck']>200 and r['swap']>10000 and r['overlap']==0 and r['wrong']==0 for r in results),results
     print('P01/P03',len(results),'four-combination pixel checks; duck min',min(r['duck'] for r in results),'swap min',min(r['swap'] for r in results),'overlap 0',flush=True)
-    pixels=p.evaluate("""()=>{const c=canvas(800,650),g=c.getContext('2d',{willReadFrequently:true}),old=clock;
-      const frame=t=>{clock=t;g.drawImage(scene,0,0,800,650,0,0,800,650);P1Scenes.ground(g,(x,y)=>x===500&&y===474);return g.getImageData(320,400,360,145).data};
-      const a=frame(.21),b=frame(4.21),c1=frame(3.99),c2=frame(4.01),d=frame(2);
-      clock=old;const delta=(a,b)=>{let n=0,mae=0;for(let i=0;i<a.length;i+=4){if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])n++;mae+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])}return {pixels:n,mae:mae/(a.length*.75)}};
-      return {exact:delta(a,b),seam:delta(c1,c2),half:delta(c1,d)}}""")
-    assert pixels['exact']['pixels']==0 and pixels['seam']['mae']<pixels['half']['mae']*.5,pixels
-    print('P05 real texture render: exact 4 s repeat;',pixels,flush=True)
+    assert p.evaluate("""()=>{const c=canvas(360,145),g=c.getContext('2d');g.translate(-320,-400);g.drawImage(scene,0,0);const a=c.toDataURL();P1Scenes.ground(g,(x,y)=>x===500&&y===474);return a===c.toDataURL()&&!P1Scenes.cfg.P05}""")
+    print('P05 retired overlay absent PASS',flush=True)
     # P01 first, P03 still active; full UI repair.
-    approach(p,'P01',True);fix(p,'P01');assert p.evaluate("wa.active('P03')&&wa.active('P05')")
+    approach(p,'P01',True);fix(p,'P01');assert p.evaluate("wa.active('P03')&&!wa.active('P05')")
     # P03 then skip: never resets P01.
-    approach(p,'P03',True);fix(p,'P03',skip=True);assert p.evaluate("!wa.active('P01')&&wa.active('P05')")
-    # P05: inspect actual frame-derived phase and speed through end of repair.
-    approach(p,'P05',True);submit(p,'0');wait(p,"dFor('P05').attempts.length===1&&!pending&&!busy")
-    p.evaluate("""()=>{window.cap=[];window.rec=true;function f(){if(!rec)return;cap.push({clock:wa.clock,repair:wa.repair?.id,...P1Scenes.tileWorldPose()});requestAnimationFrame(f)}requestAnimationFrame(f)}""")
-    submit(p,p.evaluate("currentTask.task.answers[0]"));wait(p,"wa.repair?.id==='P05'");wait(p,"!wa.repair");p.wait_for_timeout(220);p.evaluate("rec=false")
-    data=p.evaluate('cap');r=[x for x in data if x.get('repair')=='P05']
-    assert len(r)>35 and r[0]['velocity']>45 and r[-1]['velocity']<1.5 and all(y['velocity']<=x['velocity']+1e-8 for x,y in zip(r,r[1:])),r
-    stable=[x for x in data if x['clock']>r[-1]['clock'] and not x.get('repair')]
-    assert stable and all(x['velocity']==0 and x['offset']==stable[0]['offset'] for x in stable)
-    assert p.evaluate("dFor('P05').fixed&&dFor('P05').attempts.length===2")
-    print('P05 actual braking',len(r),'frames; stationary fixed texture',flush=True)
+    approach(p,'P03',True);fix(p,'P03',skip=True);assert p.evaluate("!wa.active('P01')&&!wa.active('P05')")
     p.reload();wait(p,"!loading&&!!assignment");p.click('#resume');wait(p,"wa.mode==='world'")
-    assert p.evaluate("['P01','P03','P05'].every(id=>dFor(id).fixed&&dFor(id).attempts.length===2&&!wa.active(id))&&!wa.repair&&P1Scenes.tileWorldPose().velocity===0")
+    assert p.evaluate("['P01','P03'].every(id=>dFor(id).fixed&&dFor(id).attempts.length===2&&!wa.active(id))&&!wa.repair&&!P1Scenes.cfg.P05")
     p.click('#album')
-    for id in ['P01','P03','P05']:
+    for id in ['P01','P03']:
         c=card(p,id);c.get_by_role('button',name='Посмотреть статичную диагностику',exact=True).click()
         view=p.locator('canvas.scene-preview');view.wait_for();p.wait_for_timeout(150)
         a=view.evaluate('(c)=>c.toDataURL()');p.wait_for_timeout(300);assert a==view.evaluate('(c)=>c.toDataURL()')
@@ -98,7 +83,7 @@ with sync_playwright() as pw:
         c.get_by_role('button',name='Повторить ремонт',exact=True).click()
         view.wait_for();p.wait_for_timeout(300);a=view.evaluate('(c)=>c.toDataURL()');p.wait_for_timeout(1200)
         mid=view.evaluate('(c)=>c.toDataURL()')
-        p.wait_for_timeout({'P01':4400,'P03':2900,'P05':6600}[id])
+        p.wait_for_timeout({'P01':4400,'P03':2900}[id])
         end=view.evaluate('(c)=>c.toDataURL()');p.wait_for_timeout(330)
         assert a!=mid or mid!=end,id
         assert end==view.evaluate('(c)=>c.toDataURL()'),id
@@ -107,11 +92,9 @@ with sync_playwright() as pw:
     p.close()
     # Reverse order in reduced-motion viewport; P03 repair must not repair P01.
     q=fresh(True);approach(q,'P03');fix(q,'P03',wrong=False)
-    assert q.evaluate("wa.active('P01')&&!wa.active('P03')&&wa.active('P05')")
-    a=q.evaluate("JSON.stringify(P1Scenes.tileWorldPose())");q.wait_for_timeout(300)
-    assert a==q.evaluate("JSON.stringify(P1Scenes.tileWorldPose())")
-    approach(q,'P01');fix(q,'P01',wrong=False);approach(q,'P05');fix(q,'P05',wrong=False)
-    assert q.evaluate("['P01','P03','P05'].every(id=>dFor(id).fixed)&&P1Scenes.tileWorldPose().velocity===0")
+    assert q.evaluate("wa.active('P01')&&!wa.active('P03')&&!wa.active('P05')")
+    approach(q,'P01');fix(q,'P01',wrong=False)
+    assert q.evaluate("['P01','P03'].every(id=>dFor(id).fixed)&&!P1Scenes.cfg.P05")
     assert q.evaluate("document.documentElement.scrollWidth<=innerWidth")
     print('Reverse order, reduced motion 390×844, all fixed PASS',flush=True)
     q.close();assert not errors,errors;b.close()

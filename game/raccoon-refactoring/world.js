@@ -192,7 +192,7 @@ function leafWorldPose(){
 }
 function setDocs(docs){
  const was=active('A07'),initial=was?R.foxPose(clock-foxEpoch,0,reduced):null;
- activeDocs=docs;
+ activeDocs=docs.filter(d=>!R.isRetired(d.bugId));
  if(was!==active('A07')){
   // The committed answer arrives while the task is open. Capture exactly
   // the pose that was visible, then finish a real crossing after the panel.
@@ -207,6 +207,7 @@ function foxWorldPose(){
 function docFor(id){return activeDocs.find(d=>d.bugId===id)}
 function active(id){const d=docFor(id);return !!d&&!d.fixed}
 function transition(id){
+ if(R.isRetired(id))return;
  if(repair?.id==='A01')leafPlan=null;
  if(id==='A01'){
   leafFixedOrigin=2*clock+LeafGravity.TURN;
@@ -233,13 +234,13 @@ function target(){
 }
 function cycleTarget(wrap=true){plannedSelection=null;const current=target(),list=nearest();if(list.length<2)return false;const i=list.findIndex(o=>o.id===current?.id);if(!wrap&&i===list.length-1){selectedId=null;return false}selectedId=list[(i+1)%list.length].id;return true}
 function resetSelection(){selectedId=null;selectionRoster='';plannedSelection=null}
-function snapFor(id){let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];BearCompanion.reset(bearFollow);resetSelection();if(id==='M01'&&active(id)){Object.assign(bear,BearSeat.GOAL,{state:'stuck',moving:false});m01At=clock-BearSeat.ENTRY;m01Initial=null;m01Leaving=null}R.cancelAutonomy(prop);return true}
+function snapFor(id){if(R.isRetired(id))return false;let a=R.anchors[id];if(!a||!R.free(a.x,a.y))return false;player.x=a.x;player.y=a.y;pathTarget=[];BearCompanion.reset(bearFollow);resetSelection();if(id==='M01'&&active(id)){Object.assign(bear,BearSeat.GOAL,{state:'stuck',moving:false});m01At=clock-BearSeat.ENTRY;m01Initial=null;m01Leaving=null}R.cancelAutonomy(prop);return true}
 function navigatePoint(a){if(!a||!R.free(a.x,a.y))return false;plannedSelection=null;pathTarget=R.route(player,a);if(!pathTarget.length&&R.dist(player,a)>6)return false;R.cancelAutonomy(prop);return true}
-function navigate(id){const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
+function navigate(id){if(R.isRetired(id))return false;const ok=navigatePoint(R.anchors[id]);if(ok&&id==='A07'){resetSelection();plannedSelection=id}return ok}
 function navigateGuide(d){const ok=navigatePoint(R.anchors[Nav.guides[d]?.anchor]);if(ok&&d==='A'){resetSelection();plannedSelection=Nav.guides[d].id}return ok}
 function navigateDistrict(id){plannedSelection=null;return navigatePoint(R.districts.find(d=>d.id===id)?.walk)}
 function poseAtStart(p,savedStool){leafPlan=null;leafFixedOrigin=clock;foxEpoch=clock;foxJourney=null;rabbitEpoch=clock;rabbitInitial=0;TheatreScenes.stopCue();TheatreScenes.resetPhases();P1Scenes.resetPhases();repair=null;propVisual=null;const restored=R.safePosition(p);player.x=restored.x;player.y=restored.y;{const spot=[[-86,24],[86,24],[0,86],[0,-86],[-64,-64],[64,-64],[-64,64],[64,64]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20)&&R.segment(player,p,17))||[[-86,24],[86,24],[0,86],[0,-86]].map(([x,y])=>({x:player.x+x,y:player.y+y})).find(p=>R.free(p.x,p.y,20))||R.safePosition(player);bear.x=spot.x;bear.y=spot.y}bear.state='follow';m01At=0;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow);bear.moving=false;prop=R.newStool();if(savedStool?.state==='ground'&&R.free(savedStool.x,savedStool.y,28)&&R.dist(player,savedStool)<90){Object.assign(prop,{state:'ground',x:savedStool.x,y:savedStool.y,idle:2,side:savedStool.x>=player.x?1:-1})}pathTarget=[];resetSelection();searchMark=null;cam={x:player.x,y:player.y}}
-function enterRepair(id){const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&!m01Ready())return false;if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
+function enterRepair(id){if(R.isRetired(id))return false;const a=R.anchors[id];if(!a||R.dist(player,a)>=87||!R.segment(player,a))return false;if(id==='M01'&&active(id)&&!m01Ready())return false;if(!a||!R.free(a.x,a.y))return false;R.cancelAutonomy(prop,'repair');player.x=a.x;player.y=a.y;player.dir=a.tx>=a.x?1:-1;prop.x=player.x;prop.y=player.y+1;prop.state='repair';prop.elapsed=0;setMode('task');return true}
 function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
 function update(dt){

@@ -44,7 +44,7 @@ with sync_playwright() as pw:
  p.on('dialog',lambda a:(result['error_events'].append('Unexpected dialog: '+a.message),a.dismiss()))
  p.goto(Path(sys.argv[2]).resolve().as_uri())
  assert wait(p,"typeof loading!=='undefined'&&!loading"),'startup'
- p.click('#test36');assert wait(p,"wa.mode==='world'&&part()?.docs.length===36"),'test fixture'
+ p.click('#test36');assert wait(p,"wa.mode==='world'&&part()?.docs.length===34"),'test fixture'
  p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);document.querySelector('#world').focus()")
  cdp=ctx.new_cdp_session(p);cdp.send('Performance.enable')
  # Warm the visible renderer, let the first periodic save settle, and force

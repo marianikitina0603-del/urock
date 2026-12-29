@@ -27,3 +27,9 @@ test('local orient excludes fixed, separate M01, other district, all fixed and c
  assert.match(Nav.orient(docs.map(x=>({...x,fixed:true})),'P',{x:1,y:1},R),/Все неисправности/);
  assert.match(Nav.orient(docs,'P',{x:1,y:1},R,true),/закрыта/);
 });
+
+test('archived tasks never receive a physical navigation hint',()=>{
+ const docs=[{bugId:'P05',fixed:false},{bugId:'S03',fixed:false}];
+ assert.deepEqual(Nav.nearestRemaining(docs,'P',{x:500,y:474},R),{local:null,other:null});assert.match(Nav.orient(docs,'P',{x:500,y:474},R),/Архивные задания/);
+ const n=[...docs,{bugId:'T04',fixed:false}];assert.equal(Nav.nearestRemaining(n,'P',{x:500,y:474},R).other,'T04');
+});

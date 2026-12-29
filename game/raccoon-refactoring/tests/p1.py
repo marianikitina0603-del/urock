@@ -26,12 +26,16 @@ with sync_playwright() as pw:
  c=b.new_context(viewport={'width':1366,'height':768},accept_downloads=True)
  p=page(c);p.evaluate("start(testBank22,22,true,R.LEGACY_READY_ALGORITHM,'Проверка 22 сцен')");wait(p,"assignment?.parts[0]?.docs.length===22 && document.querySelector('#titleScreen').hidden")
  ids=p.evaluate('part().docs.map(d=>d.bugId)')
- assert p.evaluate("R.READY22.every(b=>worldAPI.active(b))")
+ assert p.evaluate("R.READY22.every(b=>R.isRetired(b)?!worldAPI.active(b):worldAPI.active(b))")
  for i,id in enumerate(ids):
-  p.evaluate('(id)=>worldAPI.snapFor(id)',id);p.wait_for_timeout(120);p.click('#interact');wait(p,"currentTask!==null")
+  if id in ['P05','S03']:
+   p.click('#objects');p.locator('.object-row').filter(has=p.get_by_text(p.evaluate('(id)=>R.names[id]',id),exact=True)).get_by_role('button',name='Решить задание').click()
+  else:
+   p.evaluate('(id)=>worldAPI.snapFor(id)',id);p.wait_for_timeout(120);p.click('#interact')
+  wait(p,"currentTask!==null")
   assert p.evaluate('currentTask.doc.bugId')==id
   p.fill('#answer','0');p.click('#submit');wait(p,"document.querySelector('#feedback').textContent.includes('не получилось')")
-  assert p.evaluate('(id)=>!dFor(id).fixed&&worldAPI.active(id)',id)
+  assert p.evaluate('(id)=>!dFor(id).fixed&&(R.isRetired(id)?!worldAPI.active(id):worldAPI.active(id))',id)
   p.fill('#answer',str(i+2));p.click('#submit');wait(p,f"dFor('{id}').fixed")
   assert p.evaluate('(id)=>!worldAPI.active(id)&&dFor(id).attempts.length===2',id)
   print('REPAIR',id,'PASS',flush=True)
@@ -46,7 +50,7 @@ with sync_playwright() as pw:
  bank={'schemaVersion':1,'title':'Большой проверочный банк','tasks':[{'id':f't{i}','type':'number','prompt':f'{i}+1 '+(' ' * 6000),'answers':[str(i+1)],'options':[],'hints':[],'images':[{'dataUrl':data,'alt':'Тест PNG'}] if i==0 else []} for i in range(100)],'settings':{'count':100,'shuffle':False,'frequency':'normal'}}
  worker=[];p.on('worker',lambda w:worker.append(w.url));upload(p,bank);wait(p,"document.querySelector('#modalTitle').textContent==='Предпросмотр импорта'")
  assert p.locator('#partSize').input_value()=='12';assert '12 + 11 + 11' in p.locator('#panelBody').inner_text();assert len(worker)>0,worker
- p.fill('#partSize','36');assert '34 + 33 + 33' in p.locator('#panelBody').inner_text();assert p.get_by_role('button',name='Запустить назначение').is_enabled()
+ p.fill('#partSize','34');assert '34 + 33 + 33' in p.locator('#panelBody').inner_text();assert p.get_by_role('button',name='Запустить назначение').is_enabled()
  p.fill('#partSize','12');p.fill('#nickname','Учебное 1');click(p,'Запустить назначение');wait(p,"assignment?.nickname==='Учебное 1'")
  ids2=p.evaluate('assignment.assignmentId');assert p.evaluate('assignment.parts.length===9')
  # 5 large independent assignments; two distinct snapshot manifests; one shared resource.

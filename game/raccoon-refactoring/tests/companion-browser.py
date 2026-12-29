@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     assert results['keyboard approach, pass, stop']['min_gap']>=37
     place([1640,270,1],[1385,270,1]);page.wait_for_timeout(5200);capture('rotunda obstacle detour')
     assert results['rotunda obstacle detour']['end_gap']<=132
-    page.evaluate("start(testBank,36,true)");wait(page,"worldAPI.mode==='world'&&worldAPI.active('M01')")
+    page.evaluate("start(testBank,R.ACTIVE_LIMIT,true)");wait(page,"worldAPI.mode==='world'&&worldAPI.active('M01')")
     place([1490,465,1],[1370,460,1],True)
     wait(page,"worldAPI.m01Ready()",timeout=15)
     page.evaluate("finishCapture()")

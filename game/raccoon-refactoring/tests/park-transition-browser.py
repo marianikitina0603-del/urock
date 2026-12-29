@@ -19,14 +19,13 @@ with sync_playwright() as pw:
       ParkMotion.duck=(...args)=>{const pose=oldDuck(...args);if(wa.mode==='world'&&wa.repair?.id==='P01')samples.P01.push(pose.delay);return pose};
       drawTextureSwap=(g,alpha,less)=>{if(wa.mode==='world'&&wa.repair?.id==='P03')samples.P03.push(alpha);return oldSwap(g,alpha,less)}
     }""")
-    for id in ['P03','P01','P05']:
+    for id in ['P03','P01']:
         p.evaluate("(id)=>{wa.snapFor(id);wa.resetSelection();hud()}",id)
         for _ in range(10):
             if p.evaluate(f"wa.target()?.id==='{id}'"):break
             p.click('#cycleTarget')
         p.click('#interact');wait(p,f"currentTask?.doc.bugId==='{id}'")
         p.fill('#answer',str(p.evaluate('currentTask.task.answers[0]')));p.click('#submit');wait(p,f"wa.repair?.id==='{id}'")
-        if id=='P05':p.click('#skip')
         wait(p,'!wa.repair')
         if id in ['P03','P01']:
             vals=p.evaluate(f"samples.{id}")
@@ -35,6 +34,6 @@ with sync_playwright() as pw:
             print(id,len(vals),'actual rendered transition samples; first',round(vals[0],3),'last',round(vals[-1],3),flush=True)
         if id=='P03':assert p.evaluate("wa.active('P01')&&!wa.active('P03')")
         if id=='P01':assert p.evaluate("!wa.active('P03')&&!wa.active('P01')")
-    assert p.evaluate("P1Scenes.tileWorldPose().velocity===0&&!wa.active('P05')")
+    assert p.evaluate("!P1Scenes.cfg.P05&&!wa.active('P05')")
     assert not errors,errors;b.close()
-    print('PASS: full P03 and P01 transitions, P05 skip, no errors',flush=True)
+    print('PASS: full P03 and P01 transitions, P05 retired, no errors',flush=True)

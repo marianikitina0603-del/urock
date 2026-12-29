@@ -106,12 +106,13 @@ test('Theatre district 29 ready slots, legacy mapping and both walking radii',()
  }
  assert(!R.free(3480,240));assert(R.free(2880,540));assert(R.free(3450,540));
 });
-test('five districts and all 36 normative slots; historical 29 and 22 remain exact',()=>{
- assert.equal(R.READY_ALGORITHM,R.NORMATIVE_ALGORITHM);assert.equal(R.districts.length,5);assert.equal(R.districtAt(4080).id,'D');
+test('five districts and historical 36, 29 and 22 layouts remain exact; new layout has 34 slots',()=>{
+ assert.notEqual(R.READY_ALGORITHM,R.NORMATIVE_ALGORITHM);assert.equal(R.ACTIVE_LIMIT,34);assert.deepEqual(R.ACTIVE_ORDER,R.ORDER.filter(id=>!['P05','S03'].includes(id)));assert.equal(R.districts.length,5);assert.equal(R.districtAt(4080).id,'D');
  assert.deepEqual(R.normative(36),R.ORDER);assert.equal(new Set(R.ORDER).size,36);
  for(let n=1;n<=36;n++){
-  const src=bank(Array.from({length:n},(_,i)=>task('all'+i))), a=R.createAssignment(src,n,false,R.READY_ALGORITHM);
+  const src=bank(Array.from({length:n},(_,i)=>task('all'+i))), a=R.createAssignment(src,n,false,R.NORMATIVE_ALGORITHM);
   assert.deepEqual(a.parts[0].docs.map(d=>d.bugId),R.ORDER.slice(0,n));assert(R.verifySnapshot(a));
+  if(n<=R.ACTIVE_LIMIT){const current=R.createAssignment(src,n,false);assert.deepEqual(current.parts[0].docs.map(d=>d.bugId),R.activeNormative(n));assert(R.verifySnapshot(current));}
   for(const [alg,expected] of [[R.LEGACY_READY_ALGORITHM,R.READY22],[R.LEGACY_THEATRE_ALGORITHM,R.READY29]]){
    if(n<=expected.length){const old=R.createAssignment(src,n,false,alg);assert.deepEqual(old.parts[0].docs.map(d=>d.bugId),expected.slice(0,n));assert(R.verifySnapshot(old))}
   }
@@ -121,7 +122,7 @@ test('five districts and all 36 normative slots; historical 29 and 22 remain exa
   for(const r of [17,20]){assert(R.free(a.x,a.y,r),id);const path=R.route({x:3950,y:540},a,r);assert(path.length,id);let p={x:3950,y:540};for(const q of path){assert(R.segment(p,q,r),id+JSON.stringify(q));p=q}}
  }
  assert(R.free(4080,540));assert(R.free(4680,540));assert(!R.free(4700,200));
- for(const b of [37,47,100]){const src=bank(Array.from({length:b},(_,i)=>task('n'+i))),a=R.createAssignment(src,36,false,R.READY_ALGORITHM);assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,36));assert(R.verifySnapshot(a))}
+ for(const b of [37,47,100]){const src=bank(Array.from({length:b},(_,i)=>task('n'+i))),a=R.createAssignment(src,34,false,R.READY_ALGORITHM);assert.deepEqual(a.parts.map(pt=>pt.docs.length),R.split(b,34));assert(R.verifySnapshot(a))}
 });
 
 test('A07 visible broken round: complete forward leg, fade only on bank, hidden reset, reappearance',()=>{
@@ -159,4 +160,14 @@ test('A07 correct answer from every sampled phase: reaches far bank then returns
   assert(far&&returned,[start,initial]);
  }
  const p=R.foxRepairPose(R.foxPose(4,0),1,true);assert(!p.moving&&p.opacity===1);
+});
+
+test('retired targets persist in legacy snapshots and recipes; new assignments preserve every bank task',async()=>{
+ const src=bank(Array.from({length:36},(_,i)=>task('retired'+i))),old=R.createAssignment(src,36,false,R.NORMATIVE_ALGORITHM);
+ old.bankHash=await R.hash(src);
+ let a=old;for(const bug of R.RETIRED_IDS){const pt=a.parts[0],d=pt.docs.find(d=>d.bugId===bug),t=a.bank.tasks.find(t=>t.id===d.taskId);a=R.applyAttempt(a,pt.partId,d.taskId,t.answers[0],'op-'+bug).next;assert(a.parts[0].docs.find(q=>q.bugId===bug).fixed);assert(R.verifySnapshot(a))}
+ assert.equal(a.parts[0].docs.length,36);assert.equal(a.bankHash,old.bankHash);
+ const next=R.createAssignment(src,34,false);assert.equal(next.parts.length,2);assert.deepEqual(next.parts.flatMap(p=>p.docs.map(d=>d.taskId)),src.tasks.map(t=>t.id));
+ assert(next.parts.every(p=>p.docs.every(d=>!R.isRetired(d.bugId))));assert(R.verifySnapshot(next));
+ assert.throws(()=>R.createAssignment(src,36,false));
 });

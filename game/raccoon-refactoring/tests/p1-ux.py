@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  c=b.new_context(viewport={'width':1366,'height':768},accept_downloads=True)
  p=c.new_page();p.on('pageerror',lambda e: errors.append(str(e)));p.on('dialog',lambda a:a.accept());p.goto(url);wait(p,'!loading')
  assert p.evaluate('!Soundscape.unlocked&&!Soundscape.music&&!Soundscape.ambience')
- p.click('#test36');wait(p,"assignment?.parts[0]?.docs.length===36&&document.querySelector('#titleScreen').hidden")
+ p.click('#test36');wait(p,"assignment?.parts[0]?.docs.length===34&&document.querySelector('#titleScreen').hidden")
  wait(p,'Soundscape.unlocked&&Soundscape.music?.readyState>=2&&!Soundscape.music.paused&&Soundscape.ambience?.readyState>=2&&!Soundscape.ambience.paused')
  printpass('AUDIO GESTURE AND DECODE')
  # Actual keyboard movement and opening; no accidental Enter response.
@@ -88,9 +88,9 @@ with sync_playwright() as pw:
  printpass('INDEPENDENT SOUND SETTINGS RELOAD AND SCALE')
  # Every active and fixed diagnostic has actual raster pixels, semantic text,
  # reduced motion static, no color dependency in its accessible description.
- result=p.evaluate("""async()=>{const host=document.createElement('div');host.style.cssText='position:fixed;left:-2000px;top:0;width:600px;filter:grayscale(1)';document.body.append(host);let counts=[0,0];for(const id of R.ORDER)for(const fixed of [false,true]){const n=diagnostics(id,fixed);host.append(n);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const c=n.querySelector('canvas'),aria=c?.getAttribute('aria-label'),pixels=c?.getContext('2d').getImageData(0,0,c.width,c.height).data;if(!c||!aria||!n.textContent.includes(fixed?Nav.finished[id]:R.descriptions[id]))throw Error('Missing '+id+fixed);if(!pixels.some((v,i)=>i%4===3&&v>0))throw Error('Empty '+id);counts[+fixed]++;n.remove()}host.remove();return counts}""")
- assert result==[36,36],result
- printpass('72 STATIC DIAGNOSTICS WITH TEXT AND PIXELS')
+ result=p.evaluate("""async()=>{const host=document.createElement('div');host.style.cssText='position:fixed;left:-2000px;top:0;width:600px;filter:grayscale(1)';document.body.append(host);let counts=[0,0];for(const id of R.ACTIVE_ORDER)for(const fixed of [false,true]){const n=diagnostics(id,fixed);host.append(n);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const c=n.querySelector('canvas'),aria=c?.getAttribute('aria-label'),pixels=c?.getContext('2d').getImageData(0,0,c.width,c.height).data;if(!c||!aria||!n.textContent.includes(fixed?Nav.finished[id]:R.descriptions[id]))throw Error('Missing '+id+fixed);if(!pixels.some((v,i)=>i%4===3&&v>0))throw Error('Empty '+id);counts[+fixed]++;n.remove()}host.remove();return counts}""")
+ assert result==[34,34],result
+ printpass('68 STATIC DIAGNOSTICS WITH TEXT AND PIXELS')
  # Image zoom via keyboard, ESC returns to button without closing task, then draft saved.
  im=Image.new('RGB',(90,50),'#a67c59');bio=io.BytesIO();im.save(bio,format='PNG');img={'dataUrl':'data:image/png;base64,'+base64.b64encode(bio.getvalue()).decode(),'alt':'Тестовая схема'}
  bank={'schemaVersion':1,'title':'UX test','settings':{'count':1,'shuffle':False,'frequency':'normal'},'tasks':[{'id':'ux','type':'number','prompt':'Вычисли $1+1$.','answers':['2'],'options':[],'hints':['Учебная подсказка'],'images':[img]}]}

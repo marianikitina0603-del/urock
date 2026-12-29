@@ -62,14 +62,14 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/p10-mobile.png');p.get_by_role('button',name='Завершить',exact=True).click();wait(p,"assignment.finalShown&&wa.mode==='world'")
  passed('REDUCED MOTION / 360x640 / EXPLICIT FINISH')
  # Generate a valid completed fixture via model, not via a bypass in game code.
- p.set_viewport_size({'width':1366,'height':768});p.evaluate("""async()=>{let a=R.createAssignment(testBank,36,true);a.bankHash=await R.hash(a.bank);for(const d of a.parts[0].docs)a=R.applyAttempt(a,a.parts[0].partId,d.taskId,a.bank.tasks.find(t=>t.id===d.taskId).answers[0],crypto.randomUUID()).next;R.finishFinale(a);a.parts[0].docs[0].recipe.controllerVersion=2;if(!R.verifySnapshot(a))throw Error('fixture');await installAssignment(a);launch()}""")
- p.click('#album');assert p.get_by_role('button',name='Повторить ремонт',exact=True).count()==36
- # All 36 recipes, one incompatible version must fall back to static diagnostic.
- for i in range(36):
+ p.set_viewport_size({'width':1366,'height':768});p.evaluate("""async()=>{let a=R.createAssignment(testBank,R.ACTIVE_LIMIT,true);a.bankHash=await R.hash(a.bank);for(const d of a.parts[0].docs)a=R.applyAttempt(a,a.parts[0].partId,d.taskId,a.bank.tasks.find(t=>t.id===d.taskId).answers[0],crypto.randomUUID()).next;R.finishFinale(a);a.parts[0].docs[0].recipe.controllerVersion=2;if(!R.verifySnapshot(a))throw Error('fixture');await installAssignment(a);launch()}""")
+ p.click('#album');assert p.get_by_role('button',name='Повторить ремонт',exact=True).count()==34
+ # All 34 recipes, one incompatible version must fall back to static diagnostic.
+ for i in range(34):
   p.get_by_role('button',name='Повторить ремонт',exact=True).nth(i).click();wait(p,"!!document.querySelector('canvas.scene-preview')")
   wait(p,"document.querySelector('canvas.scene-preview').getContext('2d').getImageData(300,125,1,1).data[3]>0")
   if i==0:assert p.get_by_text('Эта версия контроллера недоступна.',exact=True).is_visible()
   p.get_by_role('button',name='Назад',exact=True).click()
  assert p.evaluate("assignment.parts[0].docs.every(d=>d.attempts.length===1)&&assignment.homeOffset===.02")
- passed('36 ALBUM REPLAYS / STATIC FALLBACK / NO MUTATION')
+ passed('34 ALBUM REPLAYS / STATIC FALLBACK / NO MUTATION')
  assert not errors,errors;print('PAGE ERRORS: 0',flush=True);b.close()

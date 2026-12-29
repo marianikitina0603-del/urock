@@ -59,7 +59,7 @@ test('A02 repair preserves exact starting pose; no new copies; fruit stable for 
 });
 test('A02 old exact v1 repair parameters remain valid; other coordinates rejected',()=>{
  const tasks=Array.from({length:36},(_,i)=>({id:'tree'+i,type:'number',prompt:'1+1',answers:['2'],options:[],hints:[],images:[]}));
- const a=R.createAssignment({schemaVersion:1,title:'Проверка',tasks,settings:{count:36,shuffle:false,frequency:'normal'}},36);
+ const a=R.createAssignment({schemaVersion:1,title:'Проверка',tasks,settings:{count:36,shuffle:false,frequency:'normal'}},36,false,R.NORMATIVE_ALGORITHM);
  const pt=a.parts[0],d=pt.docs.find(x=>x.bugId==='A02');assert.ok(d);
  let n=R.applyAttempt(a,pt.partId,d.taskId,'2','a02-correct').next,doc=n.parts[0].docs.find(x=>x.bugId==='A02');
  assert.ok(R.verifySnapshot(n));

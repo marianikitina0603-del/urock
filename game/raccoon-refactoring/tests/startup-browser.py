@@ -48,15 +48,15 @@ with sync_playwright() as pw:
  p.click('#skip');p.click('#home');wait(p,"!document.querySelector('#titleScreen').hidden")
  # Simultaneous events, same event loop: start must be single-flight.
  p.evaluate("""()=>{const el=document.getElementById('test36');el.dispatchEvent(new MouseEvent('click',{bubbles:true}));el.dispatchEvent(new MouseEvent('click',{bubbles:true}));}""")
- wait(p,'assignment?.parts[0]?.docs.length===36&&wa.mode==="world"&&!starting')
- assert p.evaluate("R.verifySnapshot(assignment)&&assignment.isDemo&&assignment.parts.length===1&&assignment.parts[0].docs.length===36")
+ wait(p,'assignment?.parts[0]?.docs.length===34&&wa.mode==="world"&&!starting')
+ assert p.evaluate("R.verifySnapshot(assignment)&&assignment.isDemo&&assignment.parts.length===1&&assignment.parts[0].docs.length===34")
  assert p.evaluate('(async()=> (await store.list()).length)()')==2
  assert p.evaluate("(async id=>{const a=await store.read(id);return a.parts[0].docs[0].fixed&&a.parts[0].docs[0].attempts.length===1})",old_id)
  test_id=p.evaluate('assignment.assignmentId')
  p.reload(wait_until='domcontentloaded');wait(p,'typeof loading!=="undefined"&&!loading');assert p.evaluate('assignment.assignmentId')==test_id
- p.click('#resume');wait(p,'wa.mode==="world"');assert p.evaluate('part().docs.length===36')
+ p.click('#resume');wait(p,'wa.mode==="world"');assert p.evaluate('part().docs.length===34')
  assert not dialogs,dialogs
- passed('36 REPAIRS / DOUBLE CLICK / ORIGINAL DEMO PRESERVED / RELOAD')
+ passed('34 REPAIRS / DOUBLE CLICK / ORIGINAL DEMO PRESERVED / RELOAD')
  c.close()
  # Block only first opening. Verify no false memory fallback, then a real
  # reload through the new retry button recovers the normal storage path.
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
  assert q.evaluate("!store.memory&&loading&&assignment===null")
  q.evaluate("document.getElementById('test36').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
  assert not dialogs,dialogs
- q.click('#retryStartup');wait(q,'typeof loading!=="undefined"&&!loading');q.click('#test36');wait(q,'assignment?.parts[0]?.docs.length===36&&wa.mode==="world"')
+ q.click('#retryStartup');wait(q,'typeof loading!=="undefined"&&!loading');q.click('#test36');wait(q,'assignment?.parts[0]?.docs.length===34&&wa.mode==="world"')
  assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
  passed('BLOCKED STORAGE / NO WRITER BYPASS / RETRY / MOBILE')
  assert not errors,errors;print('PAGE ERRORS: 0',flush=True)

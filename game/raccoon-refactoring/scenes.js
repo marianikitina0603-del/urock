@@ -5,10 +5,10 @@ const P1Scenes=(()=>{
 const tau=Math.PI*2,clamp=R.clamp,mix=(a,b,k)=>a+(b-a)*k,ease=f=>{f=clamp(f,0,1);return f*f*(3-2*f)};
 const cfg={
  P02:{family:'DelayAndSync',x:128,y:345,period:5},P03:{family:'SwapAndStyle',x:426,y:274,period:4},P04:{family:'CycleTransform',x:330,y:575,period:4},
- P05:{family:'CycleTransform',x:500,y:474,period:4},P06:{family:'CycleTransform',x:845,y:350,period:6},
+ P06:{family:'CycleTransform',x:845,y:350,period:6},
  A02:{family:'PoolDuplicate',x:1305,y:125,period:5},A03:{family:'CharacterScript',x:1480,y:710,period:6},A04:{family:'CycleTransform',x:1490,y:511,period:4},
  A05:{family:'SwapAndStyle',x:1515,y:289,period:5},A06:{family:'CycleTransform',x:1570,y:600,period:4},
- S01:{family:'SwapAndStyle',x:2018,y:233,period:4},S02:{family:'PoolDuplicate',x:2090,y:422,period:4},S03:{family:'DelayAndSync',x:2160,y:350,period:4},
+ S01:{family:'SwapAndStyle',x:2018,y:233,period:4},S02:{family:'PoolDuplicate',x:2090,y:422,period:4},
  S04:{family:'CycleTransform',x:2495,y:524,period:4},S05:{family:'SwapAndStyle',x:2595,y:407,period:4},S06:{family:'CycleTransform',x:2540,y:379,period:4}
 };
 function state(id,time,fix=1,less=false){
@@ -18,10 +18,9 @@ function state(id,time,fix=1,less=false){
  const tree=id==='A02'?(fix>=1||less&&fix>0?RecursiveTree.fixed():fix<=0?RecursiveTree.cycle(t,less):RecursiveTree.repair(t,clamp(fix,0,1)*RecursiveTree.DURATION)):null;
  return {id,f,bad,t,phase,tone,less,period:c.period,tree,
   baseAngle:tone,figureAngle:tone*f,treeCopies:tree?tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length:0,benchShift:Math.sin(tone)*48*bad,
-  balloonY:mix(29,-65,f)+Math.sin(tone)*4*(less?0:1),tiles:(id==='P05'?(fix>=1?ParkMotion.tileFixed():less?ParkMotion.tileActive(0,true):fix<=0?ParkMotion.tileActive(t):ParkMotion.tileRepair(t-fix*ParkMotion.TILE_REPAIR,fix*ParkMotion.TILE_REPAIR)).offset:0),cabinScale:i=>1+(.3*Math.sin(tone+i*.9))*bad,
+  balloonY:mix(29,-65,f)+Math.sin(tone)*4*(less?0:1),cabinScale:i=>1+(.3*Math.sin(tone+i*.9))*bad,
   waterTarget:mix(0,1,f),shadowX:Math.sin(tone)*55*bad+44*bad,
   breadCopies:Math.min(8,3+Math.floor(6*phase*bad)),cupScale:mix(3.2,1,f),
-  doorA:(.5+.5*Math.sin(tone))*0.85,doorB:mix((.5-.5*Math.sin(tone))*.85,(.5+.5*Math.sin(tone+1.9))*.85,f),
   matRoll:(.5+.5*Math.sin(tone))*bad}
 }
 function sprite(g,name,x,y,w){const im=images[name],h=w*im.height/im.width;g.drawImage(im,x-w/2,y-h,w,h)}
@@ -99,29 +98,13 @@ function rotunda(g,s,o){shadow(g,o.x+s.shadowX,o.y+5+(s.bad*6),o.w*.42,12,.24);s
 function balloon(g,s){const {x,y}=cfg.P04;shadow(g,x,y,21,6,.2);PaintedArt.bottom(g,'balloon-stand',x,y,30,49);const yy=y-41+s.balloonY,xx=x+12+Math.sin(s.tone)*4;
  // A flexible thread is the physical connector, not a decorative placeholder.
  g.beginPath();g.moveTo(x,y-48);g.quadraticCurveTo(x-7,(yy+y-48)/2,xx,yy+18*Math.cos(Math.PI*(1-s.f)));g.strokeStyle='#745e48';g.lineWidth=1.4;g.stroke();g.save();g.translate(xx,yy);g.rotate(Math.PI*(1-s.f));PaintedArt.center(g,'balloon-red',0,0,37,44);g.restore();if(s.less&&s.bad>.2)arrow(g,xx+25,yy-14,0,29)}
-let tileStopStart=null,flightEpoch=null;
-function resetPhases(){tileStopStart=null;flightEpoch=null}
-function begin(id,time){if(id==='P05')tileStopStart=time;if(id==='A06')flightEpoch=time+GardenMotion.FLIGHT_REPAIR}
+let flightEpoch=null;
+function resetPhases(){flightEpoch=null}
+function begin(id,time){if(id==='A06')flightEpoch=time+GardenMotion.FLIGHT_REPAIR}
 function duration(id){return id==='P06'?ScaleCoinMotion.WHEEL_REPAIR:id==='S07'?ScaleCoinMotion.COIN_REPAIR:id==='A04'?GardenMotion.WATER_REPAIR:id==='A06'?GardenMotion.FLIGHT_REPAIR:0}
 function waterWorldPose(){return GardenMotion.water(clock,fraction('A04',GardenMotion.WATER_REPAIR),reduced)}
 function butterflyWorldPose(){if(active('A06'))return GardenMotion.flightActive(clock,reduced);if(repair?.id==='A06'&&!reduced)return GardenMotion.flightTransition(repair.start,clock-repair.start);return GardenMotion.flightFixed(clock-(flightEpoch??0),reduced)}
-function tileWorldPose(){
- if(active('P05'))return ParkMotion.tileActive(clock,reduced);
- if(repair?.id==='P05'&&!reduced)return ParkMotion.tileRepair(repair.start,clock-repair.start);
- return ParkMotion.tileFixed(tileStopStart,reduced);
-}
-function tiles(g,s){
- const p=s.tilePose??{offset:s.tiles,less:s.less,bad:s.bad>.001},a=ParkMotion.TRACK;
- g.save();g.translate(a.x,a.y);g.rotate(a.angle);
- // The long paved stretch follows the main gravel walkway. Its rounded
- // boundary and edging stay still; only the underlying stone scan moves.
- g.beginPath();g.roundRect(-a.w/2,-a.h/2,a.w,a.h,18);
- g.strokeStyle='rgba(132,104,69,.31)';g.lineWidth=5;g.stroke();
- g.strokeStyle='rgba(239,221,177,.8)';g.lineWidth=2;g.stroke();
- g.clip();g.translate(p.offset,0);g.fillStyle=PaintedArt.material(g,'terrain-stone',ParkMotion.TILE_SCALE);
- g.fillRect(-a.w/2-ParkMotion.TILE_REPEAT,-a.h/2,a.w+ParkMotion.TILE_REPEAT,a.h);g.restore();
- if(p.less&&p.bad){g.save();g.translate(a.x,a.y);g.rotate(a.angle);for(const x of [-111,-17,77]){line(g,[[x,-16],[x+42,-16]],'#f9efd6',5);arrow(g,x,-16,42,0)}g.restore()}
-}
+
 function texture(g,s){drawTextureSwap(g,s.bad,s.less)}
 function can(g,s){
  const p=s.waterPose||GardenMotion.water(s.t,s.f,s.less),a=GardenMotion.CAN;
@@ -161,17 +144,17 @@ function plaque(g,x,label,kind){const w=kind==='book'?101:109;PaintedArt.box(g,'
 function signs(g,s){const k=s.f,xa=mix(2165,1870,k),xb=mix(1870,2165,k);plaque(g,xa,'Лавка','book');plaque(g,xb,'Пекарня','bread');PaintedArt.box(g,'sign-board',2418,219,85,29);g.fillStyle='#503e30';g.font='600 15px Georgia';g.textAlign='center';g.fillText('Кафе',2460,238)}
 function loaf(g,x,y,scale=1){PaintedArt.center(g,'loaf',x,y,26*scale,16*scale)}
 function bakery(g,s){const x=2090,y=421;shadow(g,x,y,45,7,.2);PaintedArt.box(g,'bread-table',x-44,y-54,88,54);for(let i=0;i<8;i++){const extra=i>=3;if(extra&&i>=s.breadCopies&&s.f===0)continue;const k=extra?(s.f>0?s.bad:1):1;if(k<=.01)continue;g.save();g.globalAlpha=k;loaf(g,x-29+(i%4)*19,y-46-Math.floor(i/4)*13,extra?.72*k:1);g.restore()}}
-function doors(g,s){for(const [x,k] of [[1973,s.doorA],[2262,s.doorB]]){PaintedArt.box(g,'door-frame',x-21,302,42,50);const w=Math.max(5,38*(1-k));PaintedArt.box(g,'door',x-19,307,w,44);if(s.less&&s.bad>.2)arrow(g,x-12,360,24*(x===1973?1:-1),0)}}
+
 function cup(g,s){const {x,y}=cfg.S04;shadow(g,x,y,29,8,.18);PaintedArt.box(g,'cafe-table',x-29,y-41,58,41);const k=s.cupScale,w=25*k,h=21*k,yy=y-36;PaintedArt.bottom(g,'cup',x,yy,w,h);if(s.less&&s.bad>.2){g.setLineDash([3,3]);g.strokeStyle='#554c3c';g.strokeRect(x-11,yy-21,22,21);g.setLineDash([])}}
 function lamp(g,s){const {x,y}=cfg.S05,rad=61+(s.less?0:Math.sin(s.tone)*5);const dark=g.createRadialGradient(x,y,3,x,y,rad);dark.addColorStop(0,'rgba(49,43,35,'+(.40*s.bad)+')');dark.addColorStop(1,'rgba(49,43,35,0)');const light=g.createRadialGradient(x,y-10,3,x,y-10,rad);light.addColorStop(0,'rgba(255,232,159,'+(.55*s.f)+')');light.addColorStop(1,'rgba(255,232,159,0)');ellipse(g,x,y,rad,rad*.53,dark);ellipse(g,x,y-10,rad,rad*.58,light);if(s.less&&s.bad>.2)arrow(g,x+16,y-14,-14,8)}
 function mat(g,s){const {x,y}=cfg.S06,k=s.matRoll,w=72;g.save();g.translate(x,y);const flat=w*(1-.82*k);g.save();g.beginPath();g.rect(-w/2,-8,flat,16);g.clip();PaintedArt.box(g,'mat-flat',-w/2,-8,w,16);g.restore();if(k>.02)PaintedArt.box(g,'mat-roll',-w/2+flat-3,-11,25,22);g.restore();if(s.less&&s.bad>.2)arrow(g,x+30,y-16,-25,0)}
 const objects={P02:'carousel',P06:'ferris-wheel',A02:'garden-tree-1',A03:'garden-bench-south',A05:'garden-rotunda'};
 const byObject=Object.fromEntries(Object.entries(objects).map(([id,o])=>[o,id]));
-const individual={P03:texture,P04:balloon,P05:tiles,A04:can,A06:butterfly,S01:signs,S02:bakery,S03:doors,S04:cup,S05:lamp,S06:mat};
+const individual={P03:texture,P04:balloon,A04:can,A06:butterfly,S01:signs,S02:bakery,S04:cup,S05:lamp,S06:mat};
 function drawOne(g,id,s,o){if(id==='P02')carousel(g,s,o);else if(id==='P06')wheel(g,s,o);else if(id==='A02')treeRecursive(g,s,o);else if(id==='A03')benchFollow(g,s,o);else if(id==='A05')rotunda(g,s,o);else individual[id]?.(g,s)}
-function worldState(id){const s=state(id,clock,fraction(id,2.8),reduced);if(id==='P05'){s.tilePose=tileWorldPose();s.tiles=s.tilePose.offset}if(id==='P06')s.wheelPose=wheelWorldPose();if(id==='A04')s.waterPose=waterWorldPose();if(id==='A06')s.butterflyPose=butterflyWorldPose();if(id==='A02'){s.tree=treeWorldPose();s.treeCopies=s.tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length}return s}
+function worldState(id){const s=state(id,clock,fraction(id,2.8),reduced);if(id==='P06')s.wheelPose=wheelWorldPose();if(id==='A04')s.waterPose=waterWorldPose();if(id==='A06')s.butterflyPose=butterflyWorldPose();if(id==='A02'){s.tree=treeWorldPose();s.treeCopies=s.tree.trees.filter(p=>p.alpha>.005&&p.w>.1).length}return s}
 function prop(g,o){if(o.id==='garden-flower-1'){flowerBloom(g,worldState('A04'),o);return true}const id=byObject[o.id];if(id){drawOne(g,id,worldState(id),o);return true}return false}
-function ground(g,visible){for(const id of ['P03','P05','S01','S03','S05','S06']){const c=cfg[id];if(visible(c.x,c.y,id==='S01'||id==='S03'?350:id==='P05'||id==='P03'?200:120))drawOne(g,id,worldState(id))}}
+function ground(g,visible){for(const id of ['P03','S01','S05','S06']){const c=cfg[id];if(visible(c.x,c.y,id==='S01'?350:id==='P03'?200:120))drawOne(g,id,worldState(id))}}
 function add(g,list,visible){for(const id of ['P04','A04','S02','S04']){const c=cfg[id];if(visible(c.x,c.y,id==='A04'?180:125))list.push({y:c.y,id:id+'-target',draw:()=>drawOne(g,id,worldState(id))})}const p=butterflyWorldPose();if(visible(p.x,p.y,GardenMotion.FLIGHT_RADIUS))list.push({y:H+1,id:'A06-target',draw:()=>butterfly(g,{butterflyPose:p})})}
 function treePreview(node,replay,fixed){
  const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
@@ -188,19 +171,7 @@ function treePreview(node,replay,fixed){
  }
  requestAnimationFrame(paint);return true;
 }
-function tilePreview(node,replay,fixed){
- const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
- view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished.P05:R.descriptions.P05);node.append(view);
- const g=view.getContext('2d'),elapsedPreview=previewClock(),lead=ParkMotion.TILE_PERIOD,a=ParkMotion.TRACK;
- function paint(now){
-  if(!view.isConnected)return;
-  const t=elapsedPreview(now),less=reduced||!replay;
-  const pose=fixed||replay&&less?ParkMotion.tileFixed(null,true):less?ParkMotion.tileActive(0,true):t<lead?ParkMotion.tileActive(t):ParkMotion.tileRepair(lead,t-lead);
-  g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(1.48,1.48);g.translate(-a.x,-a.y);g.drawImage(scene,0,0);tiles(g,{tilePose:pose});
-  if(replay&&!less&&t<lead+ParkMotion.TILE_REPAIR+.5)requestAnimationFrame(paint);
- }
- requestAnimationFrame(paint);return true;
-}
+
 function gardenPreview(id,node,replay,fixed){
  const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
  view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);
@@ -232,12 +203,13 @@ function scaleCoinPreview(id,node,replay,fixed){
  requestAnimationFrame(paint);return true
 }
 function preview(id,node,replay=false,fixed=false){
+ if(R.isRetired(id))return false;
  if(id.startsWith('T'))return TheatreScenes.preview(id,node,replay,fixed);
  if(id.startsWith('D'))return WorkshopScenes.preview(id,node,replay,fixed);
- if(id==='P06'||id==='S07')return scaleCoinPreview(id,node,replay,fixed);if(id==='A04'||id==='A06')return gardenPreview(id,node,replay,fixed);if(id==='A02')return treePreview(node,replay,fixed);if(id==='P05')return tilePreview(node,replay,fixed);
- const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01'||id==='S03',framing={P02:[1.04,245],P03:[.96,274],P04:[1.35,520],P06:[1,255],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
+ if(id==='P06'||id==='S07')return scaleCoinPreview(id,node,replay,fixed);if(id==='A04'||id==='A06')return gardenPreview(id,node,replay,fixed);if(id==='A02')return treePreview(node,replay,fixed);
+ const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01',framing={P02:[1.04,245],P03:[.96,274],P04:[1.35,520],P06:[1,255],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
  function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,f=fixed||replay&&less?1:replay?clamp((t-.6)/2.8,0,1):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-centerX,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,less),o);if(replay&&!less&&t<3.8)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
-return {cfg,state,prop,ground,add,preview,treeWorldPose,tileWorldPose,waterWorldPose,butterflyWorldPose,wheelWorldPose,duration,resetPhases,begin};
+return {cfg,state,prop,ground,add,preview,treeWorldPose,waterWorldPose,butterflyWorldPose,wheelWorldPose,duration,resetPhases,begin};
 })();

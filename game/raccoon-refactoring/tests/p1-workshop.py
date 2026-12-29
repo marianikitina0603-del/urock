@@ -1,4 +1,4 @@
-"""Block 8 real Chromium integration, 36 repair forms and in-place v0.2.1 -> v0.3.0 upgrade.
+"""Block 8 real Chromium integration, 34 repair forms and in-place v0.2.1 -> v0.3.0 upgrade.
 Run: python tests/p1-workshop.py /path/to/chrome NEW.html OLD.html
 """
 from playwright.sync_api import sync_playwright
@@ -44,10 +44,10 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
  assert p.evaluate('part().docs.map(d=>[d.taskId,d.bugId,d.fixed,d.attempts])')==oldmap
  print('ACTUAL V0.2.1 -> V0.3.0 UPGRADE PASS',flush=True)
  # New demo also uses normative, not the old fixture.
- p.click('#demo');wait(p,"assignment?.algorithm==='normative-v1.3'&&part()?.docs.length===12")
- assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.normative(12).join()')
- p.click('#home');p.click('#test36');wait(p,"assignment?.algorithm==='normative-v1.3'&&part()?.docs.length===36&&document.querySelector('#titleScreen').hidden")
- assert p.evaluate('R.ORDER.every(id=>worldAPI.active(id))&&R.districts.length===5')
+ p.click('#demo');wait(p,"assignment?.algorithm===R.READY_ALGORITHM&&part()?.docs.length===12")
+ assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.activeNormative(12).join()')
+ p.click('#home');p.click('#test36');wait(p,"assignment?.algorithm===R.READY_ALGORITHM&&part()?.docs.length===34&&document.querySelector('#titleScreen').hidden")
+ assert p.evaluate('R.ACTIVE_ORDER.every(id=>worldAPI.active(id))&&R.districts.length===5')
  # Independent pure-state and reduced motion regression.
  assert p.evaluate("""()=>{const S=WorkshopScenes.state;
   if(S('D01',1.5,0).swap < .95||S('D01',1.5,1).swap!==0)return false;
@@ -75,15 +75,15 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
   wait(p,f"R.dist(worldAPI.player,R.anchors.{id})<12",25)
   solve(p,id,finish=True)
   if id=='D07':p.screenshot(path='/tmp/d8-tigress-fixed.png')
- # All previous 29 objectives reached at safe anchors (the same operation the
+ # All previous 27 active objectives reached at safe anchors (the same operation the
  # explicit map transition uses) then solved through real inputs/buttons.
- for id in p.evaluate("R.ORDER.filter(id=>!id.startsWith('D'))"):
+ for id in p.evaluate("R.ACTIVE_ORDER.filter(id=>!id.startsWith('D'))"):
   assert p.evaluate('(id)=>worldAPI.snapFor(id)',id)
   solve(p,id,finish=False)
- assert p.evaluate("part().docs.length===36&&part().docs.every(d=>d.fixed&&d.attempts.length===2)&&R.completed(assignment)&&R.verifySnapshot(assignment)")
+ assert p.evaluate("part().docs.length===34&&part().docs.every(d=>d.fixed&&d.attempts.length===2)&&R.completed(assignment)&&R.verifySnapshot(assignment)")
  mainid=p.evaluate('assignment.assignmentId')
  p.reload();wait(p,"!loading&&part()?.docs.every(d=>d.fixed)");assert p.evaluate('assignment.assignmentId')==mainid
- p.click('#resume');p.click('#album');assert p.locator('#panelBody .card').count()==36
+ p.click('#resume');p.click('#album');assert p.locator('#panelBody .card').count()==34
  # Replay each D scene in full, distinct recipe with no repeat attempt.
  for id in ['D01','D02','D03','D04','D05','D06','D07']:
   p.locator('#panelBody .card').filter(has=p.get_by_text('Часть 1 · '+id,exact=True)).get_by_role('button',name='Повторить ремонт',exact=True).click()
@@ -92,28 +92,28 @@ with tempfile.TemporaryDirectory(prefix='raccoon-p18-') as d, sync_playwright() 
   p.wait_for_timeout(int((dur+1.1+(4 if id=='D01' else 5 if id=='D07' else 0))*1000))
   p.get_by_role('button',name='Назад',exact=True).click()
  assert p.evaluate("part().docs.every(d=>d.fixed&&d.attempts.length===2)")
- print('36 REPAIRS + RELOAD + 7 FULL REPLAYS PASS',flush=True)
+ print('34 REPAIRS + RELOAD + 7 FULL REPLAYS PASS',flush=True)
  p.click('#close');p.click('#settings')
  with p.expect_download() as dl:p.get_by_role('button',name='Отчёт учителю (JSON)',exact=True).click()
  report=json.loads(Path(dl.value.path()).read_text())
- assert report['parts'][0]['total']==36 and report['parts'][0]['fixed']==36
+ assert report['parts'][0]['total']==34 and report['parts'][0]['fixed']==34
  assert all(len(r['attempts'])==2 for r in report['parts'][0]['results'])
  p.get_by_text('Уменьшить движение',exact=True).click();assert p.evaluate('worldAPI.reduced')
  p.click('#close');p.evaluate("worldAPI.snapFor('D07')");p.wait_for_timeout(500);p.set_viewport_size({'width':360,'height':640});p.wait_for_timeout(400)
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');p.click('#objects');assert p.get_by_role('button',name='Идти: Дымковская мастерская').is_visible();p.click('#close')
- # Teacher: fresh 36-task JSON, normative mapping after reload, "L=36" enabled.
+ # Teacher: fresh 34-task JSON, normative mapping after reload, "L=34" enabled.
  p.set_viewport_size({'width':1366,'height':768});p.click('#home');p.click('#teacher')
  bank=p.evaluate('testBank');p.locator('#bankFile').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps(bank).encode()})
  wait(p,"document.querySelector('#modalTitle').textContent==='Предпросмотр импорта'")
- p.locator('#partSize').evaluate("el=>{el.value='36';el.dispatchEvent(new Event('input',{bubbles:true}))}");p.locator('#nickname').evaluate("el=>{el.value='Мастерская: 36 целей';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+ p.locator('#partSize').evaluate("el=>{el.value='34';el.dispatchEvent(new Event('input',{bubbles:true}))}");p.locator('#nickname').evaluate("el=>{el.value='Мастерская: 34 цели';el.dispatchEvent(new Event('input',{bubbles:true}))}")
  assert p.get_by_role('button',name='Запустить назначение').is_enabled()
  p.get_by_role('button',name='Запустить назначение').click()
- wait(p,"assignment?.nickname==='Мастерская: 36 целей'&&document.querySelector('#titleScreen').hidden")
- assert p.evaluate("!assignment.isDemo&&assignment.algorithm==='normative-v1.3'&&part().docs.map(d=>d.bugId).join()===R.ORDER.join()")
+ wait(p,"assignment?.nickname==='Мастерская: 34 цели'&&document.querySelector('#titleScreen').hidden")
+ assert p.evaluate("!assignment.isDemo&&assignment.algorithm===R.READY_ALGORITHM&&part().docs.map(d=>d.bugId).join()===R.ACTIVE_ORDER.join()")
  assert p.evaluate("(async()=>{const a=await store.read('"+mainid+"');return a.parts[0].docs.every(d=>d.fixed)})()")
- p.reload();wait(p,"!loading&&assignment?.nickname==='Мастерская: 36 целей'")
- assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.ORDER.join()')
- print('TEACHER 36, REPORT AND ISOLATION PASS',flush=True)
+ p.reload();wait(p,"!loading&&assignment?.nickname==='Мастерская: 34 цели'")
+ assert p.evaluate('part().docs.map(d=>d.bugId).join()===R.ACTIVE_ORDER.join()')
+ print('TEACHER 34, REPORT AND ISOLATION PASS',flush=True)
  assert not errors,errors
- results.update({'repaired':36,'wrong_correct_attempts':72,'new_targets_walked':7,'old_targets_safe_anchor':29,'full_new_replays':7,'upgrade_old29':True,'teacher_36':True,'mobile_360':True,'pageerrors':errors})
+ results.update({'repaired':34,'wrong_correct_attempts':68,'new_targets_walked':7,'old_targets_safe_anchor':27,'full_new_replays':7,'upgrade_old29':True,'teacher_34':True,'mobile_360':True,'pageerrors':errors})
  print(json.dumps(results,ensure_ascii=False),flush=True);b.close()

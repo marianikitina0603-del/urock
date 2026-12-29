@@ -34,11 +34,11 @@ with sync_playwright() as pw:
  p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda a:(dialogs.append(a.message),a.dismiss()));p.goto(url);wait(p,'!loading')
  p.evaluate("Prefs.set('music',false);Prefs.set('effects',false);Prefs.set('reduced',false)")
  if mode=='matrix':
-  p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===36")
-  ids=p.evaluate("R.ORDER.slice().sort((x,y)=>R.anchors[x].x-R.anchors[y].x)")
+  p.click('#test36');wait(p,"wa.mode==='world'&&part()?.docs.length===34")
+  ids=p.evaluate("R.ACTIVE_ORDER.slice().sort((x,y)=>R.anchors[x].x-R.anchors[y].x)")
   aid=p.evaluate('assignment.assignmentId')
-  assert p.evaluate("()=>{wa.setDocs([]);let ok=R.ORDER.every(id=>!wa.active(id));wa.setDocs(part().docs);return ok&&R.ORDER.every(id=>wa.active(id))}")
-  passed('36 INACTIVE/ACTIVE')
+  assert p.evaluate("()=>{wa.setDocs([]);let ok=R.ACTIVE_ORDER.every(id=>!wa.active(id));wa.setDocs(part().docs);return ok&&R.ACTIVE_ORDER.every(id=>wa.active(id))}")
+  passed('34 INACTIVE/ACTIVE')
   # Validate connected actual walk while every bug remains active. Safe snaps
   # below test the independent response/transaction state machine, not routes.
   for id in ids:
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
    wait(p,f"R.dist(wa.player,R.anchors['{id}'])<12",35)
    assert p.evaluate("(id)=>R.free(wa.player.x,wa.player.y)&&wa.nearest().some(x=>x.id===id&&x.active)",id)
    passed('WALK '+id)
-  assert p.evaluate("R.ORDER.every(id=>wa.active(id))")
+  assert p.evaluate("R.ACTIVE_ORDER.every(id=>wa.active(id))")
   # Test every transaction, retry same operation, skip, and durable reload.
   for id in ids:
    open_task(p,id);canvas(p)
@@ -78,14 +78,14 @@ with sync_playwright() as pw:
    assert p.locator('.scene-preview').get_attribute('aria-label')
    p.get_by_role('button',name='Назад',exact=True).click()
    card.get_by_role('button',name='Повторить ремонт',exact=True).click();first=canvas(p)
-   dur=p.evaluate("(id)=>id.startsWith('T')?TheatreScenes.duration(id):id==='D01'?7.6:id==='D07'?9:id.startsWith('D')?WorkshopScenes.duration(id):id==='A07'?11:id==='P07'?8.5:id==='P01'?5.5:id==='P05'?7.3:id==='A04'?8.5:id==='A06'?11.9:id==='P06'?10:id==='S07'?10.5:4.2",id)
+   dur=p.evaluate("(id)=>id.startsWith('T')?TheatreScenes.duration(id):id==='D01'?7.6:id==='D07'?9:id.startsWith('D')?WorkshopScenes.duration(id):id==='A07'?11:id==='P07'?8.5:id==='P01'?5.5:id==='A04'?8.5:id==='A06'?11.9:id==='P06'?10:id==='S07'?10.5:4.2",id)
    p.wait_for_timeout(900);middle=canvas(p)
    p.wait_for_timeout(int((dur+.8)*1000));last=canvas(p)
    assert first!=middle or middle!=last, 'No animation change '+id
    p.get_by_role('button',name='Назад',exact=True).click()
    passed('FIXED DIAGNOSTIC / FULL ANIMATED REPLAY '+id)
   assert p.evaluate("JSON.stringify([assignment.parts.map(p=>p.docs),assignment.homeOffset,assignment.finalRecipe,wa.prop,wa.player])")==before
-  passed('36 FULL REPLAYS NO WORLD MUTATION')
+  passed('34 FULL REPLAYS NO WORLD MUTATION')
  else:
   tasks=[{'id':f'qa-{i:03}','type':'number','prompt':f'{i} − {i+2}', 'answers':['-2'],'options':[],'hints':[],'images':[]} for i in range(100)]
   bank={'schemaVersion':1,'title':'QA synthetic 100','settings':{'count':100,'shuffle':False,'frequency':'normal'},'tasks':tasks}
