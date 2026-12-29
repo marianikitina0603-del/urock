@@ -1,3 +1,3 @@
 'use strict';
-importScripts('bank-donor.js','model.js');
-self.onmessage=async({data:{file,ext}})=>{try{const txt=(await file.text()).replace(/^\uFEFF/,'');const obj=ext==='csv'?csvBank(txt):ext==='tsv'?bankFromTable(txt,'\t'):JSON.parse(txt);const preview=['progress','assignment','report'].includes(obj.kind)?null:Refactor.preview(obj);self.postMessage({obj,preview})}catch(e){self.postMessage({error:e.message})}};
+importScripts('bank-donor.js?v=0.5.20','model.js?v=0.5.20');
+self.onmessage=async({data:{file,ext}})=>{try{self.postMessage(Refactor.parseImportText(await file.text(),ext))}catch(e){self.postMessage({error:e instanceof TypeError||e instanceof RangeError||e instanceof SyntaxError?'Некорректная структура файла. Проверьте формат и поля назначения.':e.message||'Не удалось прочитать файл.'})}};

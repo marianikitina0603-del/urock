@@ -54,36 +54,42 @@ function validateBank(b){
  assert(s&&Number.isInteger(s.count)&&s.count>=0&&s.count<=b.tasks.length&&typeof s.shuffle==='boolean'&&['rare','normal','often'].includes(s.frequency),'Неверные настройки банка.');
  return b;
 }
-function parseTable(text,delimiter){
- const rows=[];let row=[],cell='',quoted=false;
+// Locations are separate from the bank: physical source lines never change
+// the durable bank format, hashes or answer-checking semantics.
+function parseTable(text,delimiter,locations=[]){
+ const rows=[];let row=[],cell='',quoted=false,line=1,start=1;
  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ const finish=()=>{row.push(cell);if(row.some(x=>x.trim())){rows.push(row);locations.push(start)}row=[];cell=''};
  for(let i=0;i<text.length;i++){
   const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++}else if(quoted||cell==='')quoted=!quoted;else cell+=c}
   else if(!quoted&&c===delimiter){row.push(cell);cell=''}
-  else if(!quoted&&c==='\n'){row.push(cell);if(row.some(x=>x.trim()))rows.push(row);row=[];cell=''}
+  else if(c==='\n'){if(quoted)cell+=c;else{finish();start=line+1}line++}
   else cell+=c;
  }
- if(quoted)throw Error('Незакрытые кавычки.');
- row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows;
+ if(quoted)throw Error('Строка '+start+': незакрытые кавычки.');
+ finish();return rows;
 }
-function csvBank(text){
- // Try both common spreadsheet dialects. Never guess when both parse differently.
- const valid=[],errors=[]
+function csvData(text){
+ // Detect the dialect from the table structure, not the validity of answers.
+ const valid=[],errors=[];
  for(const delimiter of [',',';']){
-  try{valid.push(bankFromTable(text,delimiter))}catch(e){errors.push(e)}
+  try{valid.push(tableData(text,delimiter))}catch(e){errors.push(e)}
  }
- if(!valid.length)throw errors[text.split(/\r?\n/)[0].includes(';')?1:0]
- assert(valid.length===1,'Неоднозначный CSV. Заключите поля с разделителями в кавычки или используйте TSV.')
- return valid[0]
+ if(!valid.length)throw errors[text.split(/\r?\n/)[0].includes(';')?1:0];
+ assert(valid.length===1,'Неоднозначный CSV. Заключите поля с разделителями в кавычки или используйте TSV.');
+ return valid[0];
 }
-function bankFromTable(text,delimiter){
- let rows=parseTable(text,delimiter);if(/^(условие|prompt)$/i.test(rows[0]?.[0]?.trim()))rows.shift();
+function tableData(text,delimiter){
+ const sourceRows=[],rows=parseTable(text,delimiter,sourceRows);
+ if(/^(условие|prompt)$/i.test(rows[0]?.[0]?.trim())){rows.shift();sourceRows.shift()}
  assert(rows.length,'В таблице нет заданий.');
- const b=emptyBank();b.title='Импорт заданий';
- b.tasks=rows.map((r,i)=>{
-  if(r.length<2||r.length>3)throw Error('Строка '+(i+1)+': ожидаются условие, ответ, тип');
+ const bank=emptyBank();bank.title='Импорт заданий';
+ bank.tasks=rows.map((r,i)=>{
+  if(r.length<2||r.length>3)throw Error('Строка '+sourceRows[i]+': ожидаются условие, ответ, тип');
   const t=newTask();t.prompt=r[0];t.type=r[2]?.trim()||'number';
   t.answers=t.type==='manual'?[]:r[1].split(';').map(x=>x.trim());
   return t;
- });b.settings.count=b.tasks.length;return validateBank(b);
+ });bank.settings.count=bank.tasks.length;return {bank,sourceRows};
 }
+function csvBank(text){return validateBank(csvData(text).bank)}
+function bankFromTable(text,delimiter){return validateBank(tableData(text,delimiter).bank)}

@@ -41,24 +41,44 @@ function activeNormative(n){if(!Number.isInteger(n)||n<1||n>ACTIVE_LIMIT)throw E
 const id=()=>crypto.randomUUID();
 function canonical(value){if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}'}
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(value))))).map(b=>b.toString(16).padStart(2,'0')).join('')}
-function preview(b){
- if(!b||(b.kind!==undefined&&b.kind!=='bank')||b.schemaVersion!==1||typeof b.title!=='string'||!Array.isArray(b.tasks)||b.tasks.length>100)throw Error('Нужен банк UROCK schemaVersion 1, не более 100 заданий.');
- if(new TextEncoder().encode(JSON.stringify(b)).length>20*1024*1024)throw Error('Банк больше 20 МиБ.');
+// Reject actual markup, not an unfinished mathematical comparison such as
+// x<a, x<a+1 or x<a и x>b. Rendering still uses textContent / untrusted KaTeX.
+const dangerTag=/<\/?(?:script|iframe|object|embed|svg|img|a|div|style|html|link|meta|input|form|video|audio|button)(?=[\s/>])(?:\s+[A-Za-z_:][-\w:.]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/i;
+const objectRecord=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const hashId=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+function preview(b,sourceRows=null){
+ if(!objectRecord(b)||(b.kind!==undefined&&b.kind!=='bank')||b.schemaVersion!==1||typeof b.title!=='string'||!Array.isArray(b.tasks)||b.tasks.length>100)throw Error('Нужен банк UROCK schemaVersion 1, не более 100 заданий.');
+ let size;try{size=new TextEncoder().encode(JSON.stringify(b)).length}catch{throw Error('Слишком глубокая или некорректная структура банка.')}
+ if(size>20*1024*1024)throw Error('Банк больше 20 МиБ.');
  const ids=new Map();for(const t of b.tasks)if(t?.id)ids.set(t.id,(ids.get(t.id)||0)+1);
- const accepted=[],rejected=[],warnings=[],seen=new Set();
- const walk=(x,d=0)=>{if(d>12)throw Error('Слишком глубокая структура');if(typeof x==='string'&&(/<\/?(?:script|iframe|object|embed|svg|img|a|div|style|html|link|meta|input|form|video|audio|button)\b/i.test(x)||/javascript\s*:/i.test(x)))throw Error('Недопустимый HTML/JS');if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('Опасный ключ');walk(v,d+1)}};
+ const accepted=[],acceptedIndices=[],rejected=[],warnings=[],seen=new Set();
+ const sourceKind=sourceRows?'row':'task',label=i=>(sourceRows?'Строка ':'Задание ')+i;
+ const walk=(x,d=0)=>{if(d>12)throw Error('Слишком глубокая структура');if(typeof x==='string'&&(dangerTag.test(x)||/javascript\s*:/i.test(x)))throw Error('Недопустимый HTML/JS');if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('Опасный ключ');walk(v,d+1)}};
  walk({...b,tasks:[]});
  validateBank({...b,tasks:[],settings:{...b.settings,count:0}});
  if(!Number.isInteger(b.settings.count)||b.settings.count<0||b.settings.count>b.tasks.length)throw Error('Некорректное count');
- b.tasks.forEach((t,i)=>{try{
+ b.tasks.forEach((t,i)=>{const index=sourceRows?sourceRows[i]:i+1;try{
   walk(t);if(ids.get(t?.id)>1)throw Error('Дублирующийся ID');
   if(t?.type==='manual')throw Error('Ручная проверка не поддерживается игрой.');
+  if(sourceRows&&['singleChoice','multipleChoice'].includes(t?.type))throw Error('Для заданий с выбором вариантов используйте JSON UROCK: в CSV/TSV нет поля вариантов.');
   validateBank({schemaVersion:1,title:b.title,tasks:[t],settings:{count:1,shuffle:false,frequency:'normal'}});
   if(t.prompt.length>24000||t.hints.some(x=>x.length>12000)||t.options?.some(o=>o.text.length>12000))throw Error('Слишком длинное условие или формула.');
-  const sig=canonical([t.type,t.prompt,t.answers,t.options,t.images]);if(seen.has(sig))warnings.push('Задание '+(i+1)+': совпадает содержание.');seen.add(sig);
-  accepted.push(t);
- }catch(e){rejected.push({index:i+1,id:t?.id||'—',reason:e.message})}});
- return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},rejected,warnings};
+  const sig=canonical([t.type,t.prompt,t.answers,t.options,t.images]);if(seen.has(sig))warnings.push(label(index)+': совпадает содержание.');seen.add(sig);
+  accepted.push(t);acceptedIndices.push(index);
+ }catch(e){rejected.push({index,id:t?.id||'—',reason:e.message.replace(/^Задание 1:\s*/, '')})}});
+ return {bank:{schemaVersion:1,title:b.title,tasks:accepted,settings:{count:accepted.length,shuffle:false,frequency:'normal'}},acceptedIndices,sourceKind,rejected,warnings};
+}
+// Shared by the main thread and import worker. Never expose native JSON.parse
+// exceptions or route primitives into the assignment/report handlers.
+function parseImportText(text,ext){
+ text=text.replace(/^\uFEFF/,'');
+ if(ext==='csv'||ext==='tsv'){const {bank,sourceRows}=ext==='csv'?csvData(text):tableData(text,'\t');return {obj:bank,preview:preview(bank,sourceRows)}}
+ if(ext!=='json')throw Error('Поддерживаются только файлы JSON, CSV и TSV.');
+ let obj;try{obj=JSON.parse(text)}catch{throw Error('Файл не является корректным JSON. Проверьте содержимое файла.')}
+ if(!objectRecord(obj))throw Error('Файл должен содержать объект JSON, а не массив, число или пустое значение.');
+ if(obj.kind==='damaged-progress')throw Error('Это диагностический резерв повреждённого сохранения, а не игровой пакет.');
+ if(['progress','assignment','report'].includes(obj.kind))return {obj,preview:null};
+ return {obj,preview:preview(obj)};
 }
 const SCENARIO='teacher-scenes-v1';
 function scenePlan(sizes,random=false){
@@ -90,6 +110,31 @@ function createAssignment(bank,L,isDemo=false,algorithm=READY_ALGORITHM){
   const ids=algorithm===SCENARIO?bank.scenePlan[i]:mappingFor(n,algorithm,i);
   a.parts.push({partId:id(),closedEarly:false,position:{x:330,y:470},stool:{state:'carried'},activeSeconds:0,docs:bank.tasks.slice(pos,pos+n).map((t,j)=>({taskId:t.id,bugId:ids[j],attempts:[],fixed:false,draft:'',hints:[],recipe:null}))});pos+=n;
  });return a;
+}
+// Validate the full package contract before hashing, role selection or storage.
+// Legacy packages may omit role, nickname and the resource-manifest hash.
+function validatePackage(b,role){
+ if(!objectRecord(b)||b.kind!=='assignment'||b.schemaVersion!==1)throw Error('Неверный формат пакета назначения.');
+ if(!validId(b.assignmentId))throw Error('Некорректный ID назначения.');
+ if(!hashId(b.bankHash)||b.snapshotHash!==undefined&&!hashId(b.snapshotHash))throw Error('Некорректный хэш пакета назначения.');
+ if(!algorithms.includes(b.algorithm))throw Error('Неизвестная версия назначения.');
+ if(!Number.isInteger(b.L)||b.L<1||b.L>36)throw Error('Некорректный размер части назначения.');
+ if(b.nickname!==undefined&&(typeof b.nickname!=='string'||b.nickname.length>80))throw Error('Некорректный псевдоним назначения (до 80 символов).');
+ if(b.isDemo!==undefined&&typeof b.isDemo!=='boolean'||role!==undefined&&typeof role!=='boolean')throw Error('Некорректная роль назначения.');
+ if(!Array.isArray(b.parts)||!b.parts.length||b.parts.length>100)throw Error('Некорректный список частей назначения.');
+ const partIds=new Set();
+ for(const [i,pt] of b.parts.entries()){
+  if(!objectRecord(pt)||!validId(pt.partId)||partIds.has(pt.partId))throw Error('Часть '+(i+1)+': отсутствует или повторяется ID.');
+  partIds.add(pt.partId);
+  if(!Array.isArray(pt.mapping)||!pt.mapping.length||pt.mapping.length>36)throw Error('Часть '+(i+1)+': некорректный список привязок заданий.');
+  for(const [j,m] of pt.mapping.entries())if(!objectRecord(m)||typeof m.taskId!=='string'||!m.taskId.length||!ORDER.includes(m.bugId))throw Error('Часть '+(i+1)+', привязка '+(j+1)+': некорректный ID задания или сцены.');
+ }
+ const pr=preview(b.bank);if(pr.rejected.length)throw Error('Пакет содержит недопустимые задания.');
+ const a=createAssignment(b.bank,b.L,b.isDemo??role??false,b.algorithm);
+ if(b.parts.length!==a.parts.length)throw Error('Число частей не совпадает с раскладкой.');
+ a.assignmentId=b.assignmentId;a.bankHash=b.bankHash;a.nickname=b.nickname??'';
+ a.parts.forEach((pt,i)=>{const src=b.parts[i];if(src.mapping.length!==pt.docs.length)throw Error('Часть '+(i+1)+': число привязок не совпадает с раскладкой.');pt.partId=src.partId;pt.docs.forEach((d,j)=>{if(src.mapping[j].taskId!==d.taskId||src.mapping[j].bugId!==d.bugId)throw Error('Часть '+(i+1)+', привязка '+(j+1)+': раскладка не совпадает.')})});
+ return a;
 }
 function applyAttempt(a,partId,taskId,value,operationId,now=Date.now()){
  if(a.operations.includes(operationId))return {status:'duplicate',next:a};
@@ -312,5 +357,5 @@ function stoolTick(s,dt,player,moving,paused,reduced=false){
  if(s.state==='autonomy'){s.elapsed+=dt;const t=s.elapsed;s.phase=phases.find(x=>t<x[1])?.[0]||'Кивок';s.x=stoolPosition(s.origin,s.side,t).x;if(t>=12.3){Object.assign(s,{state:'ground',x:s.origin.x,y:s.origin.y,phase:'',origin:null,idle:0,elapsed:0})}}
  return s;
 }
-g.Refactor={SCENARIO,scenePlan,validatePlan,P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,foxRepairPose,foxTiming,foxBrokenCycle,districts,districtAt,districtForBug,ORDER,ACTIVE_ORDER,ACTIVE_LIMIT,RETIRED_IDS,isRetired,normative,activeNormative,names,descriptions,split,canonical,hash,preview,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
+g.Refactor={SCENARIO,scenePlan,validatePlan,P0,LEGACY_P0,READY22,READY29,LEGACY_READY_ALGORITHM,LEGACY_THEATRE_ALGORITHM,READY_ALGORITHM,NORMATIVE_ALGORITHM,statusOf,mappingFor,maxPart,sceneNames,algorithms,parkObjects,gardenObjects,gardenBridge,foxPose,foxRepairPose,foxTiming,foxBrokenCycle,districts,districtAt,districtForBug,ORDER,ACTIVE_ORDER,ACTIVE_LIMIT,RETIRED_IDS,isRetired,normative,activeNormative,names,descriptions,split,canonical,hash,preview,parseImportText,validatePackage,createAssignment,applyAttempt,verifySnapshot,verifyPending,completed,finalState,finishFinale,finaleRecipe,repairParams,homeAnchor,world,anchors,dist,clamp,free,safePosition,move,segment,route,pondLayers,phases,newStool,cancelAutonomy,stoolTick,stoolPose,stoolTrajectorySafe};
 })(globalThis);
