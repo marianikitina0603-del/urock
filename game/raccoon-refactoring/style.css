@@ -118,3 +118,14 @@ details[open] summary::before{content:'▾'}
 .scene-task .task-text{max-height:9em;overflow:auto}
 .scene-editor summary{cursor:pointer;font-weight:600}
 @media(max-height:550px){.scene-tools{position:static}}
+
+/* Report provenance is visible on screen, in browser print and on each printed result. */
+.report-origin{display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.report-origin strong{font-size:15px}
+.report-local{align-self:flex-start}
+.report-identity,.report-part{overflow-wrap:anywhere}
+.report-print-origin{display:none}
+@media print{
+ #panel .report-origin{background:white!important;color:#111!important;border:2px solid #444!important;break-inside:avoid}
+ #panel .report-print-origin{display:block;color:#222;font-size:10pt;font-weight:650}
+}
