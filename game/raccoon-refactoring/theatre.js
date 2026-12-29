@@ -126,6 +126,7 @@ function orchestraPreview(node,replay,fixed){
  function paint(now){
   if(!view.isConnected)return;
   const t=previewTime(now),less=reduced||!replay,done=fixed||replay&&less,repairing=replay&&!less&&t>=lead;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished.T02);
   const m=done?OrchestraMotion.state(0,false,true):less?OrchestraMotion.state(0,true,true):repairing?OrchestraMotion.state(t,false,false,lead):OrchestraMotion.state(t,true);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#d4c5a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);orchestra(g,{orchestra:m,less});
   if(repairing&&!fired&&!document.hidden&&t>=lead+OrchestraMotion.ALIGN){fired=true;playCue()}
@@ -135,8 +136,8 @@ function orchestraPreview(node,replay,fixed){
 }
 function preview(id,node,replay=false,fixed=false){
  if(id==='T02')return orchestraPreview(node,replay,fixed);
- const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed?R.names[id]+': объект исправлен':R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),less=reduced||!replay,zoom=['T01','T03'].includes(id)?1.05:1.32;
- function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),e=replay&&!less&&t>=.6&&t<.6+c.d?t-.6:null,f=fixed||replay&&(less||t>=.6)?less||e===null?1:e/c.d:0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#d4c5a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);draw[id](g,state(id,t,f,less,e));if(replay&&!less&&t<.8+c.d)requestAnimationFrame(paint)}
+ const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),zoom=['T01','T03'].includes(id)?1.05:1.32;
+ function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,e=replay&&!less&&t>=.6&&t<.6+c.d?t-.6:null,f=fixed||replay&&(less||t>=.6)?less||e===null?1:e/c.d:0;if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);g.setTransform(1,0,0,1,0,0);g.fillStyle='#d4c5a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);draw[id](g,state(id,t,f,less,e));if(replay&&!less&&t<.8+c.d)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
 let soundEnabled=true,cue=null;try{soundEnabled=localStorage.getItem('raccoon-theatre-sound')!=='off'}catch{}

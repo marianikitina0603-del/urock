@@ -196,7 +196,7 @@ function setDocs(docs){
  if(was!==active('A07')){
   // The committed answer arrives while the task is open. Capture exactly
   // the pose that was visible, then finish a real crossing after the panel.
-  foxJourney=was&&docFor('A07')?.fixed&&mode==='task'?{initial,start:clock}:null;
+  foxJourney=was&&docFor('A07')?.fixed&&mode==='task'&&!reduced?{initial,start:clock}:null;
   foxEpoch=clock;
  }
 }
@@ -215,8 +215,11 @@ function transition(id){
  }
  if(repair?.id==='P07'&&id!=='P07')rabbitEpoch=clock;
  if(id==='P07'){rabbitInitial=RabbitEars.cycle(clock-rabbitEpoch,true).phase;rabbitEpoch=clock+(reduced?0:RabbitEars.DURATION)}
- if(id==='M01'&&bear.state==='stuck'){m01Initial=BearSeat.entry(clock-m01At,reduced);if(reduced)finishSeat()}
- repair={id,start:clock};TheatreScenes.begin(id,clock);P1Scenes.begin(id,clock)
+ if(id==='M01'&&bear.state==='stuck')m01Initial=BearSeat.entry(clock-m01At,reduced);
+ repair={id,start:clock};TheatreScenes.begin(id,clock);P1Scenes.begin(id,clock);
+ // A committed repair is already in its final state in reduced-motion
+ // mode. Settle synchronously, including when the page is not painting.
+ settleReducedRepair();
 }
 function fraction(id,duration=2.6){if(reduced)return active(id)?0:1;return repair?.id===id?R.clamp((clock-repair.start)/duration,0,1):active(id)?0:1}
 function setMode(m){if(mode==='world'&&m!=='world')BearCompanion.reset(bearFollow);mode=m;taskOpen=m==='task';if(m!=='world'){plannedSelection=null;TheatreScenes.stopCue();keys.clear();touch={x:0,y:0,run:false};pathTarget=[];if(prop.state==='autonomy')R.cancelAutonomy(prop)}}
@@ -245,6 +248,7 @@ function exitRepair(){R.cancelAutonomy(prop);setMode('world')}
 function moveEntity(e,dx,dy){const old={x:e.x,y:e.y};Object.assign(e,R.move(e,dx,dy));const d=R.dist(e,old);e.moving=d>.16;e.dist+=d;if(Math.abs(dx)>.35)e.dir=dx>0?1:-1}
 function update(dt){
  if(mode!=='world'||document.hidden)return;
+ settleReducedRepair();
  clock+=dt;let x=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0)+touch.x,y=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0)+touch.y;
  if(x||y){pathTarget=[];plannedSelection=null}else if(pathTarget.length){const a=pathTarget[0];x=a.x-player.x;y=a.y-player.y;if(Math.hypot(x,y)<7){pathTarget.shift();x=y=0}}
  let len=Math.hypot(x,y),speed=keys.has('Shift')||touch.run||Math.hypot(touch.x,touch.y)>.9?235:145;const moving=len>.02;
@@ -253,7 +257,7 @@ function update(dt){
  const approaching=active('M01')&&R.districtAt(player.x).id==='A'&&player.x>1330&&R.dist(player,R.anchors.M01)<245;
  if(bear.state==='stuck'){
   if(repair?.id==='M01'&&!active('M01')){
-   if(reduced||clock-repair.start>=BearSeat.DURATION){finishSeat();repair=null}
+   if(clock-repair.start>=BearSeat.DURATION){finishSeat();repair=null}
    else bear.moving=false;
   }else if(active('M01')&&(R.districtAt(player.x).id==='A'||bear.x>=cam.x-100&&bear.x<=cam.x+vw/scale+100)){
    bear.moving=false;
@@ -276,15 +280,11 @@ function update(dt){
   const a=leafPlan.actor,t=clock-repair.start;
   if(!leafHeadAllowed()||R.dist(a,player)>1.5||a.dir!==player.dir)LeafGravity.redirect(leafPlan,t,leafGround);
  }
- if(repair?.id==='T02'){
-  if(reduced){TheatreScenes.stopCue();repair=null}
-  else TheatreScenes.updateCue(clock);
- }
- if(repair&&P1Scenes.duration(repair.id)&&(reduced||clock-repair.start>=P1Scenes.duration(repair.id)))repair=null;
- if(reduced&&(repair?.id==='D01'||repair?.id==='D07'))repair=null;
- if(repair?.id==='A02'&&(reduced||clock-repair.start>=RecursiveTree.DURATION))repair=null;
- if(repair?.id==='A01'&&(reduced||clock-repair.start>=LeafGravity.DURATION)){leafPlan=null;repair=null}
- if(repair&&((repair.id==='P07'&&reduced)||clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||P1Scenes.duration(repair.id)||3))){if(repair.id==='P07'&&reduced)rabbitEpoch=clock;repair=null}
+ if(repair?.id==='T02'&&!reduced)TheatreScenes.updateCue(clock);
+ if(repair&&P1Scenes.duration(repair.id)&&clock-repair.start>=P1Scenes.duration(repair.id))repair=null;
+ if(repair?.id==='A02'&&clock-repair.start>=RecursiveTree.DURATION)repair=null;
+ if(repair?.id==='A01'&&clock-repair.start>=LeafGravity.DURATION){leafPlan=null;repair=null}
+ if(repair&&clock-repair.start>(repair.id==='M01'?BearSeat.DURATION:repair.id==='P07'?RabbitEars.DURATION:repair.id==='A01'?LeafGravity.DURATION:WorkshopScenes.duration(repair.id)||TheatreScenes.duration(repair.id)||P1Scenes.duration(repair.id)||3))repair=null;
 }
 function drawMascot(g,n,e,h=111,opts={}){
  const x=e.x,y=e.y,flip=e.dir<0,mov=e.moving&&!reduced,phase=Math.floor((e.dist/(n==='bear'?BEAR_STRIDE:44)%1)*16+16)%16;
@@ -437,6 +437,22 @@ function fox(g,pose,o={}){
 function m01Ready(){return bear.state==='stuck'&&(reduced||clock-m01At>=BearSeat.ENTRY)}
 function finishSeat(){bear.state='follow';bear.moving=false;m01Initial=null;m01Leaving=null;BearCompanion.reset(bearFollow)}
 function clearRepair(){if(repair?.id==='A01')leafPlan=null;if(repair?.id==='P07')rabbitEpoch=clock;if(repair?.id==='M01'&&bear.state==='stuck')finishSeat();repair=null;TheatreScenes.stopCue()}
+// The only reduced-motion completion path. Never mark an active task
+// fixed here: the document must already have been committed by storage.
+function settleReducedRepair(){
+ if(!reduced||!repair||active(repair.id))return;
+ if(repair.id==='A07'){foxJourney=null;foxEpoch=clock}
+ clearRepair();
+}
+function setReduced(v){
+ reduced=!!v;if(!reduced)return;
+ if(prop.state==='autonomy')R.cancelAutonomy(prop);
+ // A fox one-shot may outlive the generic repair marker. Do not resume
+ // it later if the user switches back to regular motion.
+ if(foxJourney&&!active('A07')){foxJourney=null;foxEpoch=clock}
+ if(bear.state==='releaseM01')finishSeat();
+ settleReducedRepair();TheatreScenes.stopCue();
+}
 function m01Visual(){
  if(bear.state==='releaseM01'&&m01Leaving)return BearSeat.release(clock-m01Leaving.start,m01Leaving.initial,reduced,m01Leaving.entryElapsed);
  if(bear.state!=='stuck')return null;
@@ -549,7 +565,7 @@ function draw(){
    const r=reduced?30:30+5*Math.sin(clock*2.7);g.save();g.lineWidth=5;g.strokeStyle='#fff9e9';g.beginPath();g.ellipse(a.tx,a.ty,r,20,0,0,Math.PI*2);g.stroke();g.lineWidth=2.4;g.strokeStyle='#463321';g.setLineDash([6,4]);g.stroke();g.setLineDash([]);g.fillStyle='#fff9e9';g.strokeStyle='#463321';g.lineWidth=2;g.beginPath();g.arc(a.tx,a.ty-37,12,0,Math.PI*2);g.fill();g.stroke();g.font='bold 17px Georgia';g.textAlign='center';g.fillStyle='#463321';g.fillText('?',a.tx,a.ty-31);g.restore()
   }
  }
- if(repair){const a=R.anchors[repair.id],f=fraction(repair.id);g.strokeStyle='rgba(255,241,185,'+(1-f)*.8+')';g.lineWidth=2;g.beginPath();g.ellipse(a.tx,a.ty,20+35*f,10+12*f,0,0,6.28);g.stroke()}
+ if(repair&&!reduced){const a=R.anchors[repair.id],f=fraction(repair.id);g.strokeStyle='rgba(255,241,185,'+(1-f)*.8+')';g.lineWidth=2;g.beginPath();g.ellipse(a.tx,a.ty,20+35*f,10+12*f,0,0,6.28);g.stroke()}
  g.restore();
 }
 function tick(now){let raw=lastFrame?now-lastFrame:16;lastFrame=now;if(!document.hidden){if(mode==='world'){frameTimes.push(raw);if(frameTimes.length>2400)frameTimes.shift()}update(Math.min(raw/1000,.1));draw();frames++}requestAnimationFrame(tick)}
@@ -557,4 +573,4 @@ function screenPoint(e){const a=C.getBoundingClientRect();return {x:(e.clientX-a
 C.addEventListener('pointerdown',e=>{if(mode!=='world')return;C.focus({preventScroll:true});const p=screenPoint(e);if(!R.free(p.x,p.y))return;plannedSelection=null;pathTarget=R.route(player,p);R.cancelAutonomy(prop)});
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{lastFrame=0;keys.clear();touch={x:0,y:0,run:false};if(document.hidden)TheatreScenes.stopCue();if(document.hidden&&prop.state==='autonomy')R.cancelAutonomy(prop)});
-const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){reduced=v;if(v&&prop.state==='autonomy')R.cancelAutonomy(prop)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,rabbitWorldPose,leafWorldPose,clearRepair};
+const worldAPI={load:async()=>{await loadArt();resize();ready=true;requestAnimationFrame(tick)},player,bear,get prop(){return prop},setP03Fixture:v=>p03Fixture=!!v,get clock(){return clock},get mode(){return mode},get reduced(){return reduced},set reduced(v){setReduced(v)},setDocs,active,target,nearest,navigate,navigateDistrict,navigateHome:()=>navigatePoint(R.homeAnchor),setHomeOffset:v=>{homeOffset=v===.02?.02:0},get homeOffset(){return homeOffset},get walking(){return player.moving||pathTarget.length>0||keys.size>0||!!(touch.x||touch.y)},snapFor,enterRepair,exitRepair,setMode,poseAtStart,transition,keys,setTouch:(x,y,run=false)=>touch={x,y,run},get touch(){return {...touch}},cycle:cycleTarget,resetSelection,setHint:id=>searchMark=id,get hint(){return searchMark},navigateGuide,stats:()=>({frames,intervals:frameTimes.slice(),entities:5,propCount:1}),get repair(){return repair},m01Ready,m01Visual,rabbitWorldPose,leafWorldPose,clearRepair};

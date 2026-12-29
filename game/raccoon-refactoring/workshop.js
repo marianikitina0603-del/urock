@@ -124,11 +124,12 @@ function drawScene(g,id,s){draw[id](g,s)}
 function add(g,list,visible){for(const [id,c] of Object.entries(cfg))if(visible(c.x,c.y,220))list.push({id:id+'-target',y:c.y,draw:()=>drawScene(g,id,worldPose(id))})}
 function ornamentPreview(id,node,replay,fixed){
  const c=cfg[id],view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';
- view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?R.names[id]+': объект исправлен':R.descriptions[id]);node.append(view);
+ view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);
  const g=view.getContext('2d'),elapsedPreview=previewClock(),lead=c.period,start=c.period*.38,zoom=id==='D01'?1.23:1.28,cy=id==='D01'?340:607;
  function paint(now){
   if(!view.isConnected)return;
   const t=elapsedPreview(now),less=reduced||!replay,done=fixed||replay&&less,e=replay&&!less&&t>=lead?Math.min(c.d,t-lead):null,f=done?1:e===null?0:e/c.d;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);
   // Replay begins in the middle of the faulty phase, shows one full loop,
   // then repairs that very same phase, not a phase where all decals are home.
   const time=e===null?start+t:start+lead+e;
@@ -140,9 +141,10 @@ function ornamentPreview(id,node,replay,fixed){
 }
 function preview(id,node,replay=false,fixed=false){
  if(id==='D01'||id==='D07')return ornamentPreview(id,node,replay,fixed);
- const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?R.names[id]+': объект исправлен':R.descriptions[id]);node.append(view);
- const g=view.getContext('2d'),elapsedPreview=previewClock(),less=reduced||!replay,zoom=['D05','D04'].includes(id)?1.05:1.2;
- function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),e=replay&&!less&&t>=.65&&t<.65+c.d?t-.65:null,f=fixed||replay&&(less||t>=.65)?less||e===null?1:e/c.d:0;
+ const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);
+ const g=view.getContext('2d'),elapsedPreview=previewClock(),zoom=['D05','D04'].includes(id)?1.05:1.2;
+ function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,e=replay&&!less&&t>=.65&&t<.65+c.d?t-.65:null,f=fixed||replay&&(less||t>=.65)?less||e===null?1:e/c.d:0;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#d8c8a8';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-c.x,-c.cy);g.drawImage(scene,0,0);draw[id](g,state(id,t,f,less,e));if(replay&&!less&&t<.85+c.d)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }

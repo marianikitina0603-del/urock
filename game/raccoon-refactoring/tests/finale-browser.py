@@ -21,7 +21,9 @@ def solve(p,wrong=False):
   p.get_by_role('button',name='Подсказка',exact=True).click();wait(p,'dFor("P01").hints.length===1')
   p.fill('#answer','abc');p.click('#submit');assert p.evaluate('dFor("P01").attempts.length===0')
   p.fill('#answer','0');p.click('#submit');wait(p,'dFor("P01").attempts.length===1')
- p.fill('#answer','-2');p.click('#submit');wait(p,'dFor("P01").fixed&&wa.mode==="world"');p.click('#skip')
+ p.fill('#answer','-2');p.click('#submit');wait(p,'dFor("P01").fixed&&wa.mode==="world"')
+ if p.evaluate('wa.reduced'):assert p.evaluate('!wa.repair&&document.querySelector("#skip").hidden')
+ else:p.click('#skip')
 errors=[]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server'])

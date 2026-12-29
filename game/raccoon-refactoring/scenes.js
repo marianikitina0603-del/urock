@@ -164,6 +164,7 @@ function treePreview(node,replay,fixed){
  function paint(now){
   if(!view.isConnected)return;
   const t=elapsedPreview(now),less=reduced||!replay;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished.A02);
   const pose=fixed||replay&&less?RecursiveTree.fixed():less?RecursiveTree.cycle(0,true):t<LEAD?RecursiveTree.cycle(t):RecursiveTree.repair(LEAD,t-LEAD);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);
   g.translate(300,0);g.scale(1.17,1.17);g.translate(-o.x,0);g.drawImage(scene,0,0);treeRecursive(g,{tree:pose},o);
@@ -179,6 +180,7 @@ function gardenPreview(id,node,replay,fixed){
  function paint(now){
   if(!view.isConnected)return;
   const t=elapsedPreview(now),less=reduced||!replay,done=fixed||replay&&less,k=done?1:replay?clamp((t-lead)/d,0,1):0;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);
   g.translate(300,125);g.scale(isWater?1.50:1.55,isWater?1.50:1.55);g.translate(isWater?-1430:-1570,isWater?-486:-546);g.drawImage(scene,0,0);
   if(isWater){const s={waterPose:GardenMotion.water(t,k,less)};can(g,s);flowerBloom(g,s,o)}
@@ -194,6 +196,7 @@ function scaleCoinPreview(id,node,replay,fixed){
  function paint(now){
   if(!view.isConnected)return;
   const t=elapsedPreview(now),less=reduced||!replay,done=fixed||replay&&less,k=done?1:replay?clamp((t-lead)/d,0,1):0;
+  if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);
   const zoom=isWheel?1.15:1.55;g.translate(300,125);g.scale(zoom,zoom);g.translate(isWheel?-845:-2250,isWheel?-252:-423);g.drawImage(scene,0,0);
   if(isWheel)wheel(g,{wheelPose:m.wheel(t,k,less)},o);
@@ -208,7 +211,7 @@ function preview(id,node,replay=false,fixed=false){
  if(id.startsWith('D'))return WorkshopScenes.preview(id,node,replay,fixed);
  if(id==='P06'||id==='S07')return scaleCoinPreview(id,node,replay,fixed);if(id==='A04'||id==='A06')return gardenPreview(id,node,replay,fixed);if(id==='A02')return treePreview(node,replay,fixed);
  const c=cfg[id];if(!c)return false;const view=document.createElement('canvas');view.width=600;view.height=250;view.className='scene-preview';view.setAttribute('role','img');view.setAttribute('aria-label',fixed||replay&&reduced?Nav.finished[id]:R.descriptions[id]);node.append(view);const g=view.getContext('2d'),elapsedPreview=previewClock(),o=objects[id]&&[...R.parkObjects,...R.gardenObjects].find(o=>o.id===objects[id]),wide=id==='S01',framing={P02:[1.04,245],P03:[.96,274],P04:[1.35,520],P06:[1,255],A03:[1.22,675],A05:[.9,184],S04:[1.35,474],S05:[1.3,350]},frame=framing[id],zoom=frame?frame[0]:wide?.9:1.55,centerY=frame?frame[1]:o?c.y-70:c.y-25,centerX=R.clamp(c.x,300/zoom,W-300/zoom);
- function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,f=fixed||replay&&less?1:replay?clamp((t-.6)/2.8,0,1):0;g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-centerX,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,less),o);if(replay&&!less&&t<3.8)requestAnimationFrame(paint)}
+ function paint(now){if(!view.isConnected)return;const t=elapsedPreview(now),less=reduced||!replay,f=fixed||replay&&less?1:replay?clamp((t-.6)/2.8,0,1):0;if(replay&&less)view.setAttribute('aria-label',Nav.finished[id]);g.setTransform(1,0,0,1,0,0);g.fillStyle='#c9c6a9';g.fillRect(0,0,600,250);g.translate(300,125);g.scale(zoom,zoom);g.translate(-centerX,-centerY);g.drawImage(scene,0,0);drawOne(g,id,state(id,t,f,less),o);if(replay&&!less&&t<3.8)requestAnimationFrame(paint)}
  requestAnimationFrame(paint);return true
 }
 return {cfg,state,prop,ground,add,preview,treeWorldPose,waterWorldPose,butterflyWorldPose,wheelWorldPose,duration,resetPhases,begin};
