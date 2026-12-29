@@ -314,5 +314,13 @@
     "category": "lessons",
     "path": "lessons/oge/lessons/oge13-inequalities-v331.html",
     "label": "9 класс · 1/2/3 занятия по 60 минут · 10 прототипов · повторение №6–12, 15–19 · по 2 аналога в каждой практике · исходные PNG, увеличение рисунков · v3.3.1"
+  },
+  {
+    "id": "ege-profile-applied-formulas-9-v331-20261229",
+    "title": "ЕГЭ · №9. Задачи с прикладным содержанием",
+    "section": "ege-profile",
+    "category": "lessons",
+    "path": "lessons/ege-profile/lessons/applied-formulas-9-v331.html",
+    "label": "ЕГЭ профиль · 3/4/5/6 занятий по 60 минут · повторение №1–8, 10–12"
   }
 ]
