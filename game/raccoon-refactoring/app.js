@@ -22,6 +22,11 @@ function launchStatus(message='',error=false){
  const n=$('launchStatus');n.hidden=!message;n.textContent=message;n.classList.toggle('startup-error',error);
 }
 $('retryStartup').onclick=()=>location.reload();
+function idleLaunchStatus(){
+ if(memory)return launchStatus('Режим без сохранения. Прогресс можно выгрузить вручную.');
+ if(store.damaged.length)return launchStatus('Есть повреждённые сохранения ('+store.damaged.length+'). Они изолированы. Резерв доступен в кабинете учителя.',true);
+ launchStatus()
+}
 function startFromTitle(bank,L,nickname=''){
  if(loading||starting)return;
  return start(bank,L,true,R.READY_ALGORITHM,nickname).catch(e=>{launchStatus('Не удалось начать игру: '+e.message,true);notice(e.message)});
@@ -124,11 +129,17 @@ async function start(bank,L,isDemo,algorithm=R.READY_ALGORITHM,nickname=''){
  try{
   const a=R.createAssignment(bank,L,isDemo,algorithm);a.bankHash=await R.hash(bank);a.nickname=nickname.trim().slice(0,80);
   await installAssignment(a);closePanel();launch();launchStatus()
- }finally{starting=false;setLaunchControls();if(!$('titleScreen').hidden)launchStatus(memory?'Режим без сохранения. Прогресс можно выгрузить вручную.':'')}
+ }finally{starting=false;setLaunchControls();if(!$('titleScreen').hidden)idleLaunchStatus()}
 }
 async function showCatalog(){
  if(loading||starting||currentTask)return;
  const records=await store.list();
+ const isolated=store.damaged.map(item=>div('card',
+  el('strong',{},item.title),p(item.reason,'warning'),p('Запись: '+String(item.key).slice(0,100),'small muted'),
+  p('Исходные данные сохранены. Эта запись не используется для игры или отчётов.','small muted'),
+  btn('Скачать повреждённое сохранение',async()=>{try{
+   download('raccoon-damaged-progress.json',await store.recoveryBackup(item.source,item.key))
+  }catch(e){alert('Не удалось выгрузить резерв: '+e.message)} })));
  const cards=records.map(a=>{
   const fixed=a.parts.flatMap(p=>p.docs).filter(d=>d.fixed).length,total=a.parts.reduce((n,p)=>n+p.docs.length,0);
   return div('card',div('row',el('span',{class:'badge'},a.isDemo?'ДЕМО':'Учебное'),el('strong',{},a.nickname||a.title)),p(fixed+' из '+total+' · '+a.parts.length+' частей · '+(R.completed(a)?'Завершено':'Сохранено'),'muted small'),
@@ -136,7 +147,8 @@ async function showCatalog(){
   el('details',{},el('summary',{},'Части назначения'),...a.parts.map((pt,i)=>p('Часть '+(i+1)+' · '+partLabels[R.statusOf(pt)]+' · '+pt.docs.filter(d=>d.fixed).length+'/'+pt.docs.length,'small')))
   )
  });
- openPanel('Кабинет учителя · назначения','teacher',[p('Независимые учебные и демонстрационные записи в этом браузере.'),div('row',btn('Новое назначение',teacher,'primary'),btn('Галерея анимаций',()=>sceneGallery()),testLaunch,btn('Тестовый банк на 34 ремонта',()=>download('raccoon-34-test-bank.json',testBank))),...cards,records.length?null:p('Пока нет сохранённых назначений.')])
+ openPanel('Кабинет учителя · назначения','teacher',[p('Независимые учебные и демонстрационные записи в этом браузере.'),div('row',btn('Новое назначение',teacher,'primary'),btn('Галерея анимаций',()=>sceneGallery()),testLaunch,btn('Тестовый банк на 34 ремонта',()=>download('raccoon-34-test-bank.json',testBank))),...cards,records.length?null:p('Нет доступных сохранённых назначений.'),
+  ...isolated.length?[el('h3',{},'Изолированные сохранения'),p('Повреждённые записи не удаляются. Файл резерва предназначен для диагностики и ручного восстановления.'),...isolated]:[]])
 }
 $('catalog').onclick=()=>showCatalog().catch(e=>alert(e.message));
 function launch(){
@@ -148,7 +160,7 @@ function launch(){
  if(R.finalState(assignment)==='finalPending')say('Медведь','Все части завершены! Посмотрим, что получилось?');else if(assignment.finalShown)say('Медведь','Всё исправлено. Теперь можно просто гулять!');
  focusWorld();Soundscape.update();hud()
 }
-function toHome(){if(loading||starting)return;if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons();flushClock().catch(e=>notice(e.message))}
+function toHome(){if(loading||starting)return;if(pending){notice('Сначала завершите сохранение ответа.');return}sampleClock();$('titleScreen').hidden=false;wa.setMode('idle');resetSearch();Soundscape.update();$('resume').hidden=!assignment;updateRoleButtons().then(idleLaunchStatus);flushClock().catch(e=>notice(e.message))}
 const mk=(id,type,prompt,answers,options=[],hints=[])=>({id,type,prompt,answers,options,hints,images:[],topic:'Пробный банк',caseSensitive:false});
 const options=[{id:'A',text:'12'},{id:'B',text:'18'},{id:'C',text:'24'}];
 const demoBank={schemaVersion:1,title:'Пробный банк P0',settings:{count:12,shuffle:false,frequency:'normal'},tasks:[
@@ -437,7 +449,16 @@ async function replaceAssignment(a,recovered=null){
  if(!await verifyProgress(a))throw Error('Некорректный снимок прогресса');
  const imageCheck=await decodeImages(R.preview(a.bank));if(imageCheck.rejected.length)throw Error('Снимок содержит недопустимое изображение');
  if(!playable(a))throw Error('В пакете есть цели ещё не построенных районов. Сохраните пакет до завершения P1.');
- const old=await store.read(a.assignmentId);
+ let old=null;
+ try{old=await store.read(a.assignmentId,true)}catch(e){
+  if(storageCode(e)!=='CORRUPT')throw e;
+  if(!confirm('Сохранение с таким ID повреждено. Восстановить резерв как отдельное назначение, сохранив повреждённую запись без изменений?'))return false;
+  a=structuredClone(a);a.assignmentId=crypto.randomUUID();
+  for(const pt of a.parts)for(const d of pt.docs)if(d.recipe)d.recipe.assignmentId=a.assignmentId;
+  if(a.finalRecipe)a.finalRecipe.assignmentId=a.assignmentId;
+  if(recovered){recovered={...recovered,assignmentId:a.assignmentId};if(!R.verifyPending(a,recovered))throw Error('Неверный восстановленный ответ.')}
+  if(!await verifyProgress(a))throw Error('Не удалось создать независимую копию резерва.');
+ }
  if(old&&(old.bankHash!==a.bankHash||old.algorithm!==a.algorithm||old.L!==a.L||JSON.stringify(old.parts.map(pt=>pt.partId))!==JSON.stringify(a.parts.map(pt=>pt.partId))))throw Error('ID уже связан с другим неизменяемым назначением.');
  if(old&&old.revision>a.revision)throw Error('В браузере уже есть более новая revision.');
  if(old&&!confirm('Восстановить резерв поверх этого же назначения? Другие назначения не изменятся.'))return false;
@@ -460,8 +481,9 @@ async function importPackage(b,role){
  a.assignmentId=b.assignmentId;a.bankHash=b.bankHash;
  a.parts.forEach((pt,i)=>{const src=b.parts[i];if(src.mapping.length!==pt.docs.length)throw Error('Неверное назначение');pt.partId=src.partId;pt.docs.forEach((d,j)=>{if(src.mapping[j].taskId!==d.taskId||src.mapping[j].bugId!==d.bugId)throw Error('Раскладка не совпадает')})});
  if(!playable(a))throw Error('Нормативное назначение содержит ещё недоступные цели.');
- const existing=await store.read(a.assignmentId);
- if(existing){if(!confirm('Назначение с этим ID уже существует. Создать независимую копию без прогресса?'))return;a.assignmentId=crypto.randomUUID();for(const pt of a.parts)pt.partId=crypto.randomUUID()}
+ let existing=null,corrupt=false;
+ try{existing=await store.read(a.assignmentId,true)}catch(e){if(storageCode(e)!=='CORRUPT')throw e;corrupt=true}
+ if(existing||corrupt){if(!confirm(corrupt?'Сохранение с этим ID повреждено. Создать отдельное назначение без прогресса, оставив исходную запись?':'Назначение с этим ID уже существует. Создать независимую копию без прогресса?'))return;a.assignmentId=crypto.randomUUID();for(const pt of a.parts)pt.partId=crypto.randomUUID()}
  if(b.snapshotHash!==undefined&&(await packSnapshot(a.bank)).key!==b.snapshotHash)throw Error('Не совпадает хэш снимка.');
  a.nickname=typeof b.nickname==='string'?b.nickname.slice(0,80):'';await replaceAssignment(a);
 }
@@ -490,10 +512,9 @@ async function init(){
    $('saveStatus').textContent='Хранилище недоступно';
    if(!store.db&&storageCode(e)==='UNAVAILABLE'&&confirm('Хранилище недоступно. Запустить режим без сохранения?')){store.memory=true;memory=true;store.mem=null;$('saveStatus').textContent='Режим без сохранения: вы можете выгрузить резерв вручную.'}else throw e
   }
-  if(restored&&!await verifyProgress(restored))throw Error('Сохранение не прошло проверку.');
   assignment=restored;
   if(assignment){$('resume').hidden=false;await updateRoleButtons()}
-  loading=false;setLaunchControls();launchStatus(memory?'Режим без сохранения. Прогресс можно выгрузить вручную.':'');
+  loading=false;setLaunchControls();idleLaunchStatus();
  }catch(e){
   loading=true;assignment=null;setLaunchControls();$('resume').hidden=true;$('resumeOther').hidden=true;
   const message='Ошибка запуска: '+e.message;
