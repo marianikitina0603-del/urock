@@ -167,7 +167,7 @@ function verdictValid(p){return p.verdictRows.every((r,i)=>evaluateVerdict(i,r).
 const lateDefaults=()=>({keyReviewed:[],challengeCards:[],challengeConclusion:'',challengeDone:false,caseBases:[],caseMarks:[]});
 const markDefaults=()=>({marks:[],interval:'',note:'',noteState:'',catalogMarks:[],...lateDefaults(),...boardDefaults()});
 const newToken=()=>globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
-let token=newToken();try{const prior=sessionStorage.getItem(KEY+'.writer');if(prior)token=prior;else sessionStorage.setItem(KEY+'.writer',token);}catch{}
+const token=newToken();
 const clone=o=>JSON.parse(JSON.stringify(o));
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eid=i=>'E'+String(i+1).padStart(2,'0');
@@ -196,7 +196,7 @@ function check(v,i=S.scene){let n=decimal(v);return !specs[i]?.task||n===null?'f
 const int=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max,flag=x=>typeof x==='boolean',ms=x=>Number.isSafeInteger(x)&&x>=0;
 function validStep(p,i,active){
  const n=specs[i].lines.length,postThought=i===1||i===6||i===8,postLine=i===3||i===5||i===9;
- if(!p||p.taskId!==specs[i].taskId||!phases.includes(p.phase)||!int(p.line,n-1)||!int(p.seenLines,n)||!int(p.hints,3)||typeof p.draft!=='string'||p.draft.length>64||!Array.isArray(p.attempts)||p.attempts.length>1000||!p.attempts.every(a=>a&&typeof a.value==='string'&&a.value.length<=64&&['correct','wrong'].includes(a.result)&&check(a.value,i)===a.result&&Number.isFinite(a.time))||!['thoughtSeen','solved','opened','finished'].every(k=>flag(p[k]))||!['activeMs','pausedMs','hiddenMs'].every(k=>ms(p[k]))||!Array.isArray(p.inspected)||p.inspected.some(k=>!inspectedKeys.includes(k))||new Set(p.inspected).size!==p.inspected.length||!Array.isArray(p.marks)||p.marks.some(k=>!compareKeys.includes(k))||new Set(p.marks).size!==p.marks.length||!['',...intervals].includes(p.interval)||typeof p.note!=='string'||p.note.length>400||!['','saved','skipped'].includes(p.noteState)||!Array.isArray(p.catalogMarks)||p.catalogMarks.some(k=>!catalogKeys.includes(k))||new Set(p.catalogMarks).size!==p.catalogMarks.length||!Array.isArray(p.keyReviewed)||p.keyReviewed.some(k=>!keyReviewKeys.includes(k))||new Set(p.keyReviewed).size!==p.keyReviewed.length||!Array.isArray(p.challengeCards)||p.challengeCards.some(k=>!int(k,9))||new Set(p.challengeCards).size!==p.challengeCards.length||!['',...challengeOptions].includes(p.challengeConclusion)||!flag(p.challengeDone)||!Array.isArray(p.caseBases)||p.caseBases.some(k=>!caseBaseKeys.includes(k))||new Set(p.caseBases).size!==p.caseBases.length||!Array.isArray(p.caseMarks)||p.caseMarks.some(k=>!caseMarkKeys.includes(k))||new Set(p.caseMarks).size!==p.caseMarks.length||!Array.isArray(p.verdictRows)||p.verdictRows.length!==boardSpec.length||!p.verdictRows.every((r,k)=>r&&typeof r.value==='string'&&(r.value===''||boardSpec[k].options.some(([v])=>v===r.value))&&Array.isArray(r.cards)&&r.cards.every(v=>int(v,10))&&new Set(r.cards).size===r.cards.length)||!int(p.verdictIndex,4)||!Array.isArray(p.verdictChecked)||p.verdictChecked.some(k=>!int(k,4))||new Set(p.verdictChecked).size!==p.verdictChecked.length||!flag(p.verdictDone)||!ms(p.finalAt))return false;
+ if(!p||!ms(p.earlierAttempts??0)||p.taskId!==specs[i].taskId||!phases.includes(p.phase)||!int(p.line,n-1)||!int(p.seenLines,n)||!int(p.hints,3)||typeof p.draft!=='string'||p.draft.length>64||!Array.isArray(p.attempts)||p.attempts.length>1000||!p.attempts.every(a=>a&&typeof a.value==='string'&&a.value.length<=64&&['correct','wrong'].includes(a.result)&&check(a.value,i)===a.result&&Number.isFinite(a.time))||!['thoughtSeen','solved','opened','finished'].every(k=>flag(p[k]))||!['activeMs','pausedMs','hiddenMs'].every(k=>ms(p[k]))||!Array.isArray(p.inspected)||p.inspected.some(k=>!inspectedKeys.includes(k))||new Set(p.inspected).size!==p.inspected.length||!Array.isArray(p.marks)||p.marks.some(k=>!compareKeys.includes(k))||new Set(p.marks).size!==p.marks.length||!['',...intervals].includes(p.interval)||typeof p.note!=='string'||p.note.length>400||!['','saved','skipped'].includes(p.noteState)||!Array.isArray(p.catalogMarks)||p.catalogMarks.some(k=>!catalogKeys.includes(k))||new Set(p.catalogMarks).size!==p.catalogMarks.length||!Array.isArray(p.keyReviewed)||p.keyReviewed.some(k=>!keyReviewKeys.includes(k))||new Set(p.keyReviewed).size!==p.keyReviewed.length||!Array.isArray(p.challengeCards)||p.challengeCards.some(k=>!int(k,9))||new Set(p.challengeCards).size!==p.challengeCards.length||!['',...challengeOptions].includes(p.challengeConclusion)||!flag(p.challengeDone)||!Array.isArray(p.caseBases)||p.caseBases.some(k=>!caseBaseKeys.includes(k))||new Set(p.caseBases).size!==p.caseBases.length||!Array.isArray(p.caseMarks)||p.caseMarks.some(k=>!caseMarkKeys.includes(k))||new Set(p.caseMarks).size!==p.caseMarks.length||!Array.isArray(p.verdictRows)||p.verdictRows.length!==boardSpec.length||!p.verdictRows.every((r,k)=>r&&typeof r.value==='string'&&(r.value===''||boardSpec[k].options.some(([v])=>v===r.value))&&Array.isArray(r.cards)&&r.cards.every(v=>int(v,10))&&new Set(r.cards).size===r.cards.length)||!int(p.verdictIndex,4)||!Array.isArray(p.verdictChecked)||p.verdictChecked.some(k=>!int(k,4))||new Set(p.verdictChecked).size!==p.verdictChecked.length||!flag(p.verdictDone)||!ms(p.finalAt))return false;
  if(!active)return p.phase==='dialogue'&&p.line===0&&p.seenLines===0&&!p.thoughtSeen&&!p.draft&&!p.attempts.length&&!p.hints&&!p.solved&&!p.opened&&!p.finished&&!p.inspected.length&&!p.marks.length&&!p.interval&&!p.note&&!p.noteState&&!p.catalogMarks.length&&!p.keyReviewed.length&&!p.challengeCards.length&&!p.challengeConclusion&&!p.challengeDone&&!p.caseBases.length&&!p.caseMarks.length&&!verdictActivity(p)&&!p.finalAt&&!p.activeMs&&!p.pausedMs&&!p.hiddenMs;
  if(i===12){return !p.solved&&!p.opened&&!p.draft&&!p.attempts.length&&!p.hints&&!p.inspected.length&&!p.marks.length&&!p.interval&&!p.note&&!p.noteState&&!p.catalogMarks.length&&!p.keyReviewed.length&&!p.challengeCards.length&&!p.challengeConclusion&&!p.challengeDone&&!p.caseBases.length&&!p.caseMarks.length&&!verdictActivity(p)&&!p.activeMs&&!p.pausedMs&&!p.hiddenMs&&(['dialogue','thought','completed'].includes(p.phase))&&(p.phase==='dialogue'?p.seenLines===p.line+1&&!p.thoughtSeen&&!p.finished&&!p.finalAt:p.seenLines===n&&p.thoughtSeen&&p.finished===(p.phase==='completed')&&Boolean(p.finalAt)===p.finished);}
  if(p.finalAt||i!==11&&(p.phase==='verdict'||verdictActivity(p))||i===11&&verdictActivity(p)&&!['verdict','completed'].includes(p.phase)||i===11&&p.phase==='verdict'&&!p.opened||i===11&&p.verdictDone!==(p.phase==='completed')||i===11&&p.verdictDone&&(!verdictValid(p)||p.verdictChecked.length!==5))return false;
@@ -237,22 +237,85 @@ function tick(){let now=performance.now();if(timeState){let d=Math.max(0,Math.ro
 function announce(message){toast.hidden=false;toast.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,3200);}
 function button(text,action,cl='primary'){return '<button type="button" class="'+cl+'" data-action="'+action+'">'+escape(text)+'</button>';}
 function warn(message,buttons=''){saveNotice={message,buttons};}
-function saveStatusText(){return storageMode==='ok'&&!blocked?dirty?'Сохраняем…':'Сохранено':storageMode==='memory'?'Только в этой вкладке':storageMode==='blocked'?'Автосохранение недоступно':blocked?'Другая вкладка управляет':'Не сохранено';}
+function saveStatusText(){if(checking)return 'Проверяем…';return storageMode==='ok'&&!blocked?dirty?'Сохраняем…':'Сохранено':storageMode==='memory'?'Только в этой вкладке':storageMode==='blocked'?'Автосохранение недоступно':blocked?'Другая вкладка управляет':'Не сохранено';}
 function caseSaveHtml(){return '<div class="save-compact"><div><strong>Сохранение: '+escape(saveStatusText())+'</strong>'+(saveNotice?'<div class="muted">'+escape(saveNotice.message)+'</div>':'')+'</div><div class="row">'+(saveNotice?.buttons||button('Экспорт','export','ghost'))+'</div></div>';}
 function storageStatus(){
  const mark=$('#save-status');const problem=storageMode!=='ok'||blocked;
  mark.hidden=!problem;mark.textContent=problem?'!':'';mark.title=saveStatusText();
  if(modalKind==='case'&&panel.open){const node=$('#case-save');if(node){const html=caseSaveHtml();if(node.__statusMarkup!==html){node.__statusMarkup=html;node.innerHTML=html;}}}
 }
-function showFailure(message){storageMode='blocked';blocked=true;writerOwned=false;warn(message+' Играть можно без автосохранения.',button('Продолжить','memory','ghost')+button('Экспорт','export','ghost'));storageStatus();}
+function showFailure(message){releaseWriter();canReclaim=false;storageMode='blocked';blocked=true;writerOwned=false;warn(message+' Играть можно без автосохранения.',button('Продолжить','memory','ghost')+button('Экспорт','export','ghost'));storageStatus();}
 function parseStored(raw){const s=migrate(JSON.parse(raw));if(!valid(s))throw Error('Повреждённое сохранение');return s;}
-function claimInitial(){try{const raw=localStorage.getItem(KEY);if(raw){try{S=parseStored(raw);expected=S.revision;if(S.writer!==token){conflict();return;}S.writer=token;}catch{broken=raw;showFailure('Сохранение повреждено. Оно не будет перезаписано без вашего решения.');return;}}else{expected=0;}writerOwned=true;writeNow(true);}catch(e){showFailure('Автосохранение недоступно. Экспортируйте прогресс перед выходом.');}}
-function conflict(){blocked=true;writerOwned=false;warn('Сохранение в другой вкладке. Можно продолжить здесь без записи.',button('Принять управление','takeover','ghost')+button('Экспорт','export','ghost'));storageStatus();}
-window.addEventListener('storage',e=>{if(e.key!==KEY||storageMode!=='ok')return;try{const latest=e.newValue?parseStored(e.newValue):null;if(!latest||latest.writer!==token)conflict();}catch{showFailure('Сохранение другой вкладки не удалось прочитать.');}});
-function enterMemory(){blocked=false;storageMode='memory';writerOwned=false;warn('Экспортируйте прогресс перед закрытием страницы.',button('Экспорт','export','ghost'));storageStatus();}
-function writeNow(force=false){clearTimeout(saveTimer);saveTimer=null;if(storageMode!=='ok'||blocked||!writerOwned){storageStatus();return false;}try{const old=localStorage.getItem(KEY);if(old){const previous=parseStored(old);if(previous.revision!==expected||(!force&&previous.writer!==token)){conflict();return false;}}else if(expected!==0){conflict();return false;}S.writer=token;S.revision=expected+1;S.updated=Date.now();if(!valid(S))throw Error('Неверное состояние');localStorage.setItem(KEY,JSON.stringify(S));expected=S.revision;dirty=false;saveNotice=null;storageStatus();return true;}catch(e){showFailure('Не получилось записать прогресс. Скачайте резервную копию перед выходом.');return false;}}
+const lockName=KEY+'.active',leaseKey=KEY+'.lease';
+const locks=window.navigator?.locks;
+let generation=0,releaseLock=null,checking=false,suspended=false,canReclaim=false;
+function releaseWriter(){
+ generation++;checking=false;
+ if(releaseLock){releaseLock();releaseLock=null;}
+ if(!locks&&writerOwned)try{if(JSON.parse(localStorage.getItem(leaseKey))?.id===token)localStorage.removeItem(leaseKey);}catch{}
+ writerOwned=false;
+}
+function lease(force){
+ const current=JSON.parse(localStorage.getItem(leaseKey)||'null');
+ if(!force&&current?.id!==token&&current?.until>Date.now())return false;
+ localStorage.setItem(leaseKey,JSON.stringify({id:token,until:Date.now()+15000}));
+ return JSON.parse(localStorage.getItem(leaseKey))?.id===token;
+}
+function claimInitial(force=false){
+ if(checking||suspended)return;
+ const seq=++generation;
+ checking=true;
+ const finish=granted=>{
+  if(seq!==generation)return;
+  checking=false;
+  try{
+   const raw=localStorage.getItem(KEY);
+   let latest=null;
+   if(raw){try{latest=parseStored(raw);}catch{broken=raw;showFailure('Сохранение повреждено. Оно не будет перезаписано без вашего решения.');return;}}
+   if(!granted){if(latest&&!dirty)S=latest;conflict();render();return;}
+   if(latest)S=latest;
+   expected=latest?.revision??0;
+   S.writer=token;writerOwned=true;blocked=false;storageMode='ok';canReclaim=false;saveNotice=null;timeState=null;
+   if(writeNow(true)){
+    if(force||panel.open)closeModal();
+    tick();render();
+    if(force)announce('Управление принято. Загружено последнее сохранение.');
+   }
+  }catch{showFailure('Автосохранение недоступно. Экспортируйте прогресс перед выходом.');}
+ };
+ const fallback=()=>{if(seq!==generation)return;try{finish(lease(force));}catch{checking=false;showFailure('Автосохранение недоступно.');}};
+ if(!locks){fallback();return;}
+ try{
+  locks.request(lockName,force?{steal:true}:{ifAvailable:true},lock=>{
+   if(seq!==generation)return;
+   if(!lock){finish(false);return;}
+   return new Promise(resolve=>{releaseLock=resolve;finish(true);});
+  }).catch(()=>{if(seq!==generation)return;if(checking){checking=false;showFailure('Браузер не разрешил захватить сохранение.');}else conflict();});
+ }catch{checking=false;showFailure('Автосохранение недоступно.');}
+}
+function conflict(){
+ releaseWriter();blocked=true;canReclaim=true;storageMode='ok';
+ warn('Продолжите с последнего сохранения или выберите игру без записи. Перед сменой вкладки можно скачать копию.',button('Принять управление','takeover')+button('Без автосохранения','memory','ghost')+button('Экспорт','export','ghost'));storageStatus();
+ if(panel.open&&modalKind!=='case')showCase();
+}
+function guard(){
+ if(checking){announce('Проверяем сохранение…');return true;}
+ if(blocked&&canReclaim){showCase();return true;}
+ return false;
+}
+window.addEventListener('storage',e=>{
+ if(e.key!==KEY||!writerOwned||checking||suspended)return;
+ try{const raw=localStorage.getItem(KEY);if(!raw||parseStored(raw).writer!==token)conflict();}
+ catch{showFailure('Сохранение другой вкладки не удалось прочитать.');}
+});
+function enterMemory(){
+ releaseWriter();blocked=false;storageMode='memory';
+ warn('Экспортируйте прогресс перед закрытием страницы.',button('Экспорт','export','ghost')+(canReclaim?button('Принять управление','takeover','ghost'):''));storageStatus();
+}
+if(!locks)setInterval(()=>{if(writerOwned)try{if(!lease(false))conflict();}catch{showFailure('Не удалось продлить право записи.');}},5000);
+function writeNow(force=false){clearTimeout(saveTimer);saveTimer=null;if(storageMode!=='ok'||blocked||!writerOwned){storageStatus();return false;}try{if(!locks&&!lease(false)){conflict();return false;}const old=localStorage.getItem(KEY);if(old){const previous=parseStored(old);if(previous.revision!==expected||(!force&&previous.writer!==token)){conflict();return false;}}else if(expected!==0){conflict();return false;}S.writer=token;S.revision=expected+1;S.updated=Date.now();if(!valid(S))throw Error('Неверное состояние');localStorage.setItem(KEY,JSON.stringify(S));expected=S.revision;dirty=false;saveNotice=null;storageStatus();return true;}catch(e){showFailure('Не получилось записать прогресс. Скачайте резервную копию перед выходом.');return false;}}
 function scheduleSave(){dirty=true;storageStatus();clearTimeout(saveTimer);saveTimer=setTimeout(writeNow,270);}
-function update(mutator){if(blocked)enterMemory();tick();mutator();tick();dirty=true;writeNow();if(blocked)enterMemory();render();return true;}
+function update(mutator){if(guard())return false;if(blocked)enterMemory();tick();mutator();tick();dirty=true;writeNow();render();return true;}
 function snapshot(){tick();return {format:'pyatnov-pilot-save',version:VERSION,savedAt:new Date().toISOString(),state:clone(S)};}
 function exportSave(){const data=broken&&storageMode==='blocked'?broken:JSON.stringify(snapshot(),null,2);const objectURL=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=objectURL;a.download='pyatnov-pilot-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(objectURL),1000);}
 function applySettings(){document.documentElement.dataset.reduced=String(!S.settings.motion);document.documentElement.dataset.scale=S.settings.scale;document.documentElement.style.setProperty('--font-scale',({normal:1,large:1.2,largest:2})[S.settings.scale]);}
@@ -317,7 +380,7 @@ function selectInterval(key){
 function showSuspect(message=''){
  const p=P();if(S.scene!==6||p.phase!=='suspect')return;
  openModal('suspect','Кто под подозрением сейчас?','Личная заметка Пятнова','<p>Запишите свою временную версию. Можно назвать персонажа, нескольких персонажей или указать, что данных пока недостаточно. Ответ не оценивается и не влияет на продолжение.</p><label for="suspect-note">Ваша версия</label><textarea id="suspect-note" maxlength="400" rows="4" placeholder="Мои подозрения и почему…">'+escape(p.note)+'</textarea><div class="compare-status" role="status">'+escape(message)+'</div><div class="row space">'+button('Пропустить','skip-suspect','ghost')+button('Сохранить заметку','save-suspect')+'</div>');
- $('#suspect-note').addEventListener('input',()=>{if(blocked)enterMemory();p.note=$('#suspect-note').value.slice(0,400);scheduleSave();});
+ $('#suspect-note').addEventListener('input',()=>{if(guard())return;if(blocked)enterMemory();p.note=$('#suspect-note').value.slice(0,400);scheduleSave();});
 }
 function finishSuspect(save){
  const p=P();if(S.scene!==6||p.phase!=='suspect')return;
@@ -494,7 +557,7 @@ function showInspection(k=''){
  content+='<div class="row space"><span class="muted">Осмотрено '+p.inspected.length+'/3</span>'+(p.inspected.length===3?button('Завершить осмотр','finish-inspect'):'')+'</div>';
  openModal('inspection','Витрина «Котофея»','Осмотр места исчезновения',content);
 }
-function showTask(){
+function showTask(){if(guard())return;
  const p=P(),s=spec();if(s.taskId===null){showReport();return;}if(p.solved){if(!resumePuzzle(p.phase)&&p.phase!=='consent')showClue(S.scene);return;}
  if(!['ready','task'].includes(p.phase)){openModal('tasks','Задания',s.title,'<p>Задание откроется после сюжетного действия текущей сцены.</p>');return;}
  if(blocked)enterMemory();
@@ -503,10 +566,10 @@ function showTask(){
  const last=p.attempts.at(-1),feedback=last?.result==='wrong'&&last.value===p.draft?'<div class="feedback wrong" id="feedback" role="status">Ответ пока не совпал. Проверьте вычисления и знак производной.</div>':'<div class="feedback" id="feedback" role="status"></div>';
  const body='<div class="math-question"><p>'+escape(s.prompt)+'</p><math display="block"><mrow>'+s.formula+'</mrow></math>'+(s.domain?'<p class="math-domain">на отрезке <math><mrow>'+s.domain+'</mrow></math>.</p>':'')+'<div class="source">ЕГЭ · №12 · '+escape(s.source)+' · ФИПИ</div></div><p class="muted">Решите задачу в тетради. Введите только числовой ответ.</p><form id="answer-form" class="answer-form" novalidate><label for="answer-input">Ответ</label><div class="answer-row"><input id="answer-input" type="text" inputmode="decimal" autocomplete="off" maxlength="64" value="'+escape(p.draft)+'" placeholder="Например, 2,5"><button class="primary" type="submit">Проверить</button></div>'+feedback+'</form><div class="hint-list" id="hint-list">'+hints+'</div><div class="row space"><button data-action="hint" '+(p.hints>=3?'disabled':'')+'>Подсказка '+p.hints+'/3</button><button data-action="defer">Отложить</button></div>';
  openModal('task','Исследуйте функцию',s.title+' · ЕГЭ №12',body);
- const input=$('#answer-input');input.addEventListener('input',()=>{if(blocked)enterMemory();p.draft=input.value.slice(0,64);$('#feedback').textContent='';$('#feedback').className='feedback';scheduleSave();});
+ const input=$('#answer-input');input.addEventListener('input',()=>{if(guard())return;if(blocked)enterMemory();p.draft=input.value.slice(0,64);$('#feedback').textContent='';$('#feedback').className='feedback';scheduleSave();});
  $('#answer-form').addEventListener('submit',e=>{e.preventDefault();submitAnswer();});
 }
-function submitAnswer(){const p=P();if(spec().taskId===null||pending||p.phase!=='task'||p.solved)return;if(blocked)enterMemory();const input=$('#answer-input');if(!input)return;p.draft=input.value.slice(0,64);const result=check(p.draft);if(result==='format'){$('#feedback').textContent='Введите конечное число. Допустима запятая или точка.';$('#feedback').className='feedback wrong';scheduleSave();input.focus();return;}pending=true;update(()=>{p.attempts.push({value:p.draft,result,time:Date.now()});if(result==='correct'){p.solved=true;p.phase=S.scene===5?'compare':S.scene===6?'timeline':S.scene===8?'catalog':S.scene===9?'keyReview':S.scene===10?'caseRequest':'evidence';}});pending=false;
+function submitAnswer(){if(guard())return;const p=P();if(spec().taskId===null||pending||p.phase!=='task'||p.solved)return;if(blocked)enterMemory();const input=$('#answer-input');if(!input)return;p.draft=input.value.slice(0,64);const result=check(p.draft);if(result==='format'){$('#feedback').textContent='Введите конечное число. Допустима запятая или точка.';$('#feedback').className='feedback wrong';scheduleSave();input.focus();return;}pending=true;update(()=>{if(p.attempts.length>=1000){p.attempts.shift();p.earlierAttempts=(p.earlierAttempts||0)+1;}p.attempts.push({value:p.draft,result,time:Date.now()});if(result==='correct'){p.solved=true;p.phase=S.scene===5?'compare':S.scene===6?'timeline':S.scene===8?'catalog':S.scene===9?'keyReview':S.scene===10?'caseRequest':'evidence';}});pending=false;
  if(result==='correct'){const follow={5:['Теперь сравните фотографии.','Сравнить снимки','compare-open'],6:['Теперь определите время исчезновения.','Восстановить время','timeline-open'],8:['Теперь сопоставьте описание в каталоге и письме.','Сопоставить признаки','catalog-open'],9:['Теперь изучите четыре материала об обстоятельствах доступа.','Проверить документы','key-review-open'],10:['Теперь предъявите ранее собранные материалы и попросите разрешение.','Предъявить материалы','case-request-open']}[S.scene];openModal('answer-ok','Ответ верный','Математическая разминка завершена','<div class="feedback correct">✓ Задание решено.'+(follow?'':' Улика '+eid(S.scene)+' получена.')+'</div><p>'+escape(follow?follow[0]:spec().clue)+'</p><div class="row end">'+(follow?button(follow[1],follow[2]):button('Открыть документы','inspect-clue'))+'</div>');}
  else{$('#feedback').textContent='Ответ пока не совпал. Проверьте вычисления и знак производной.';$('#feedback').className='feedback wrong';input.focus();input.select();}
 }
@@ -535,12 +598,17 @@ function showCase(){
 }
 function showHistory(){const items=S.steps.map((p,i)=>p.seenLines?'<h3>'+escape(specs[i].title)+'</h3>'+specs[i].lines.slice(0,p.seenLines).map(([who,text,via])=>'<div class="history-entry"><strong>'+escape(who)+(via?' · '+escape(via):'')+'</strong><p>'+escape(text)+'</p></div>').join('')+(p.thoughtSeen&&specs[i].thought?'<div class="history-entry inner"><strong>Мысли Пятнова</strong><p>'+escape(specs[i].thought)+'</p></div>':'')+(specs[i].postline&&(p.phase==='postline'||p.finished)?'<div class="history-entry"><strong>'+escape(specs[i].postSpeaker||'Пятнов')+'</strong><p>'+escape(specs[i].postline)+'</p></div>':'')+(i===10&&['consent','caseExamine','evidence','completed'].includes(p.phase)?'<div class="history-entry"><strong>Полина</strong><p>'+escape(specs[i].consent)+'</p></div>':''):'').join('');openModal('history','История разговора','Открытые сцены',items||'<p>Разговор ещё не начался.</p>');}
 function fmt(ms){return Math.floor(ms/60000)+' мин '+Math.floor(ms/1000)%60+' с';}
-function showReport(){const final=S.steps[12].finished,rows=[['Решено заданий',solvedCount()+' из 12'],['Собрано материалов',clueCount()+' из 12'],['Обосновано выводов',verdictCardCount(S.steps[11])+' из 5'],['Попыток',S.steps.reduce((a,p)=>a+p.attempts.length,0)],['Подсказок',S.steps.reduce((a,p)=>a+p.hints,0)],...['activeMs','pausedMs','hiddenMs'].map((k,i)=>[['Открытое задание','Отложено / пауза','Вкладка скрыта'][i],fmt(S.steps.reduce((a,p)=>a+p[k],0))])];const note=final&&S.steps[6].noteState==='saved'?'<details class="photo-description"><summary>Сравнить с моей промежуточной версией</summary><p class="suspect-saved">'+escape(S.steps[6].note)+'</p><p class="muted">Эта заметка не оценивалась. Посмотрите, какие из поздних улик уточнили ваше первоначальное предположение.</p>'+button('Итоговая версия','final-version','ghost')+'</details>':'';openModal('report',final?'Итоги занятия':'Отчёт по расследованию',final?'Дело завершено':('Сцена '+(S.scene+1)+' из 13'),'<div class="panel-card">'+rows.map(([k,v])=>'<div class="setting-line"><span>'+escape(k)+'</span><strong>'+escape(v)+'</strong></div>').join('')+'</div><p class="muted">Время — наблюдаемая длительность состояния интерфейса, а не точное время умственной работы.</p>'+note+'<div class="row">'+(S.steps[11].verdictDone?button('Итоговая версия','final-version','ghost'):'')+button('Экспортировать прогресс','export','ghost')+'</div>');}
+function showReport(){const final=S.steps[12].finished,rows=[['Решено заданий',solvedCount()+' из 12'],['Собрано материалов',clueCount()+' из 12'],['Обосновано выводов',verdictCardCount(S.steps[11])+' из 5'],['Попыток',S.steps.reduce((a,p)=>a+p.attempts.length+(p.earlierAttempts||0),0)],['Подсказок',S.steps.reduce((a,p)=>a+p.hints,0)],...['activeMs','pausedMs','hiddenMs'].map((k,i)=>[['Открытое задание','Отложено / пауза','Вкладка скрыта'][i],fmt(S.steps.reduce((a,p)=>a+p[k],0))])];const note=final&&S.steps[6].noteState==='saved'?'<details class="photo-description"><summary>Сравнить с моей промежуточной версией</summary><p class="suspect-saved">'+escape(S.steps[6].note)+'</p><p class="muted">Эта заметка не оценивалась. Посмотрите, какие из поздних улик уточнили ваше первоначальное предположение.</p>'+button('Итоговая версия','final-version','ghost')+'</details>':'';openModal('report',final?'Итоги занятия':'Отчёт по расследованию',final?'Дело завершено':('Сцена '+(S.scene+1)+' из 13'),'<div class="panel-card">'+rows.map(([k,v])=>'<div class="setting-line"><span>'+escape(k)+'</span><strong>'+escape(v)+'</strong></div>').join('')+'</div><p class="muted">Время — наблюдаемая длительность состояния интерфейса, а не точное время умственной работы.</p>'+note+'<div class="row">'+(S.steps[11].verdictDone?button('Итоговая версия','final-version','ghost'):'')+button('Экспортировать прогресс','export','ghost')+'</div>');}
 function showSettings(){openModal('settings','Настройки','Пятнов','<div class="setting-line"><label for="motion">Движение и дождь</label><input id="motion" type="checkbox" '+(S.settings.motion?'checked':'')+'></div><div class="setting-line"><label for="scale">Размер текста</label><select id="scale">'+[['normal','100%'],['large','120%'],['largest','200%']].map(([v,t])=>'<option value="'+v+'" '+(S.settings.scale===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div><div class="setting-line" data-audio-control><label for="sound-enabled">Фоновый звук</label><input id="sound-enabled" type="checkbox" '+(ambience?.state().enabled?'checked':'')+'></div><div class="setting-line" data-audio-control><label for="sound-volume">Громкость</label><div class="sound-slider"><input id="sound-volume" type="range" min="0" max="100" step="1" value="'+(ambience?.state().volume??30)+'"><output id="sound-volume-value" for="sound-volume">'+(ambience?.state().volume??30)+'%</output></div></div><h3>Сохранение</h3><div class="row">'+button('Экспорт','export','ghost')+button('Импорт','import','ghost')+button('Отчёт','report','ghost')+'</div><hr class="separator">'+button('Начать заново','ask-reset','ghost'));
  $('#sound-enabled')?.addEventListener('change',e=>ambience?.setEnabled(e.target.checked));$('#sound-volume')?.addEventListener('input',e=>ambience?.setVolume(e.target.value));$('#motion')?.addEventListener('change',e=>{update(()=>S.settings.motion=e.target.checked);});$('#scale')?.addEventListener('change',e=>{update(()=>S.settings.scale=e.target.value);});}
 function reset(){if(blocked)enterMemory();const prefs=clone(S.settings),rev=S.revision;S=fresh();S.settings=prefs;S.revision=rev;S.writer=token;timeState=null;tick();writeNow();closeModal();render();}
-function takeover(){try{const raw=localStorage.getItem(KEY);if(raw){S=parseStored(raw);expected=S.revision;}else{expected=0;S.revision=0;}S.writer=token;blocked=false;storageMode='ok';writerOwned=true;saveNotice=null;timeState=null;writeNow(true);closeModal();tick();render();}catch{showFailure('Не удалось получить управление сохранением.');}}
+function takeover(){
+ if(checking)return;
+ if((dirty||storageMode==='memory')&&!confirm('Загрузить последнее общее сохранение? Изменения только в этой вкладке будут заменены. Чтобы сохранить их, отмените действие и нажмите «Экспорт».'))return;
+ claimInitial(true);
+}
 function action(name){
+ if(!['export','takeover','memory','toggle-sound'].includes(name)&&guard())return;
  if(name==='route'){showCase();$('#modal-body .case-list')?.scrollIntoView?.({block:'nearest'});return;}
  if(name==='exit-review'){closeModal();return;}
  const review=/^revisit-(\d{1,2})(?:-(\d{1,2}))?$/.exec(name);
@@ -552,7 +620,7 @@ function action(name){
 
  }return;}
  if(name==='toggle-sound'){ambience?.toggle();return;}
- if(name==='export'){exportSave();return;}if(name==='import'){$('#restore-file').click();return;}if(name==='memory'){enterMemory();render();return;}if(name==='takeover'){takeover();return;}if(name==='report'){showReport();return;}if(name==='defer'){closeModal();return;}
+ if(name==='export'){exportSave();return;}if(name==='import'){$('#restore-file').click();return;}if(name==='memory'){enterMemory();closeModal();render();return;}if(name==='takeover'){takeover();return;}if(name==='report'){showReport();return;}if(name==='defer'){closeModal();return;}
  if(/^clue-[0-9]{1,2}$/.test(name)){showClue(Number(name.slice(5)));return;}
  if(/^photo-[0-5]$/.test(name)){showPhoto(Number(name.slice(6)));return;}
  if(/^compare-view-(both|0|1)$/.test(name)){compareView=name.slice(13);showCompare();return;}
@@ -621,13 +689,13 @@ function repeatedAdvance(e,b){
  else previousAdvance=null;
  return false;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button,[role="button"][data-action]');if(b?.dataset.action!=='toggle-sound'&&!e.target.closest?.('[data-audio-control]'))ambience?.activate();if(!b||b.disabled)return;if(repeatedAdvance(e,b))return;if(b.dataset.comparePhoto!==undefined){const i=Number(b.dataset.comparePhoto);if(e.detail===0){showCompare('',true,'[data-action="mark-'+i+'-ear"]');return;}const r=b.querySelector('.photo-art')?.getBoundingClientRect();if(r&&r.width>0&&r.height>0)selectMark(hitCompare(i,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height),false,'[data-compare-photo="'+i+'"]');return;}if(b.dataset.action){action(b.dataset.action);return;}if(b.dataset.open){let k=b.dataset.open;if(k==='case')showCase();if(k==='clues')showClues();if(k==='history')showHistory();if(k==='tasks'){if(P().solved&&!['compare','timeline','suspect','catalog','keyReview','challenge','caseRequest','caseExamine','verdict'].includes(P().phase))showReport();else showTask();}if(k==='settings')showSettings();}});
+document.addEventListener('click',e=>{const b=e.target.closest('button,[role="button"][data-action]');if(b?.dataset.action!=='toggle-sound'&&!e.target.closest?.('[data-audio-control]'))ambience?.activate();if(!b||b.disabled)return;if(repeatedAdvance(e,b))return;if(b.dataset.comparePhoto!==undefined){const i=Number(b.dataset.comparePhoto);if(e.detail===0){showCompare('',true,'[data-action="mark-'+i+'-ear"]');return;}const r=b.querySelector('.photo-art')?.getBoundingClientRect();if(r&&r.width>0&&r.height>0)selectMark(hitCompare(i,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height),false,'[data-compare-photo="'+i+'"]');return;}if(b.dataset.action){action(b.dataset.action);return;}if(b.dataset.open){let k=b.dataset.open;if(k!=='case'&&guard())return;if(k==='case')showCase();if(k==='clues')showClues();if(k==='history')showHistory();if(k==='tasks'){if(P().solved&&!['compare','timeline','suspect','catalog','keyReview','challenge','caseRequest','caseExamine','verdict'].includes(P().phase))showReport();else showTask();}if(k==='settings')showSettings();}});
 $('#modal-close').addEventListener('click',closeModal);panel.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!document.activeElement?.closest?.('[data-audio-control]')&&document.activeElement?.id!=='sound-toggle'&&!e.repeat)ambience?.activate();if(panel.open&&modalKind==='revisit'&&e.key==='Enter'&&e.repeat){e.preventDefault();return;}if(e.isComposing||panel.open||e.altKey||e.ctrlKey||e.metaKey)return;const active=document.activeElement,focusedAdvance=active?.classList?.contains('scene-advance');if(e.key!=='Enter'&&!(e.key===' '&&focusedAdvance))return;if(active?.isContentEditable||(!focusedAdvance&&['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(active?.tagName)))return;const next={ring:'answer-call',dialogue:'next-line',thought:'after-thought',postline:'after-postline',consent:'after-consent'}[P().phase];if(next){e.preventDefault();if(!e.repeat)action(next);return;}if(e.key==='Enter'&&!e.repeat){const b=sceneBody.querySelector('button.primary');if(b){e.preventDefault();b.click();}}});
-$('#restore-file').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>250000)throw Error('Файл слишком большой');const o=JSON.parse(await file.text()),n=migrate(o.state);if(o.format!=='pyatnov-pilot-save'||![1,2,3,4,5,6,VERSION].includes(o.version)||!valid(n))throw Error('Неверный формат или повреждённое сохранение');if(!confirm('Заменить текущий прогресс импортированным?'))return;let rev=expected;S=n;S.writer=token;S.revision=rev;broken=null;timeState=null;if(storageMode==='ok'&&!blocked){writeNow();}else{enterMemory();}closeModal();tick();render();announce('Прогресс восстановлен.');}catch(err){announce('Не удалось импортировать: '+err.message);}});
+$('#restore-file').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>4000000)throw Error('Файл слишком большой');const o=JSON.parse(await file.text()),n=migrate(o.state);if(o.format!=='pyatnov-pilot-save'||![1,2,3,4,5,6,VERSION].includes(o.version)||!valid(n))throw Error('Неверный формат или повреждённое сохранение');if(guard())return;if(!confirm('Заменить текущий прогресс импортированным?'))return;let rev=expected;S=n;S.writer=token;S.revision=rev;broken=null;timeState=null;if(storageMode==='ok'&&!blocked){writeNow();}else{enterMemory();}closeModal();tick();render();announce('Прогресс восстановлен.');}catch(err){announce('Не удалось импортировать: '+err.message);}});
 document.addEventListener('visibilitychange',()=>{ambience?.setVisible(!document.hidden);tick();if(storageMode==='ok'&&!blocked)writeNow();});
-window.addEventListener('pagehide',()=>{ambience?.setVisible(false);tick();if(storageMode==='ok'&&!blocked)writeNow();timeState=null;});
-window.addEventListener('pageshow',()=>{ambience?.setVisible(!document.hidden);timeMark=performance.now();timeState=clockKind();});
+window.addEventListener('pagehide',()=>{ambience?.setVisible(false);tick();if(writerOwned)writeNow();timeState=null;suspended=true;releaseWriter();});
+window.addEventListener('pageshow',()=>{if(suspended){suspended=false;if(storageMode==='ok'&&!blocked)claimInitial();}ambience?.setVisible(!document.hidden);timeMark=performance.now();timeState=clockKind();});
 setInterval(()=>{if(timeState&&!blocked){tick();if(storageMode==='ok')writeNow();}},5000);
 // Measured coordinates in the 1672×941 original illustration: each pane avoids opaque mullions.
 const panes=[
