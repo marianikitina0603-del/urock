@@ -25,7 +25,7 @@ function create({tracks,storage,visible=true,notify=()=>{}}){
   setLocation(value){if(value==='office'||value==='cafe')location=value;sync();},
   setVisible(value){visible=!!value;sync();},
   activate(){if(enabled&&!unlocked){unlocked=true;sync();}},
-  toggle(){enabled=!enabled||!unlocked;unlocked=enabled;persist();sync();},
+  toggle(){if(volume===0){volume=30;enabled=true;}else enabled=!enabled||!unlocked;unlocked=enabled;persist();sync();},
   setEnabled(value){enabled=!!value;unlocked=enabled;persist();sync();},
   setVolume(value){const n=Number(value);if(!Number.isFinite(n))return;volume=Math.max(0,Math.min(100,Math.round(n)));persist();sync();},
   sync

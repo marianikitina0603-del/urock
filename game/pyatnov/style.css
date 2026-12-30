@@ -194,3 +194,16 @@ html[data-scale="largest"] .verdict-tabs,html[data-scale="largest"] .verdict-car
 .setting-line .sound-slider input[type=range]{width:min(170px,42vw);height:24px}
 .sound-slider output{min-width:3rem;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.floor-actions{gap:5px}.floor-actions .sound-toggle{font-size:.7rem;padding:.35rem .5rem}.floor-strip>span{max-width:40%}}
+
+/* Signed speech without a misleading pointer to another character. */
+.scene .speech[data-speaker]:not([data-speaker="Пятнов"])::before,
+.scene .speech[data-speaker]:not([data-speaker="Пятнов"])::after{display:none}
+.case-list li .revisit{margin-left:auto;flex-shrink:0}
+.case-list li>div{min-width:0;overflow-wrap:anywhere}
+dialog[data-kind=revisit]{width:min(960px,calc(100% - 24px))}
+.review-art{display:block;width:100%;max-height:46dvh;object-fit:contain;background:#191919;margin:12px auto;border-radius:6px}
+.review-lines{display:block;text-align:left;padding:.8rem 1rem;background:#fff;border:1px solid #aba9a2;border-radius:12px;margin:10px 0}
+.review-lines span{display:block;margin-top:.35rem;line-height:1.45;font-weight:400}
+.review-speech,.review-speech:hover{display:block;width:100%;padding:0;background:transparent;color:var(--ink);border:0;font:inherit}
+.review-speech:hover .review-lines{border-color:#202020}
+@media(max-width:500px){.case-list li{flex-wrap:wrap}.case-list li>div{flex:1 1 70%}}
