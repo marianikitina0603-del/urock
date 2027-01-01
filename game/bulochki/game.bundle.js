@@ -333,7 +333,7 @@ async function startSession(preview,alias){
  switching=true;try{await flush();while(busy)await busyDone;beginBusy();
   if(s&&owned&&db){await sessionTransaction(db,s.id,owner,revision,'release');owned=false;}
   if(db){let rec=await sessionTransaction(db,next.id,owner,0,'new',next);revision=rec.rev;owned=true;memory=false;savedIds=await readRecord(db,'sessions')||[];}else{memory=true;owned=false;}
-  s=next;paused=false;deferred=false;screen='game';notice='';timeCategory=phaseTime();last=performance.now();closeModal();
+  s=next;paused=false;deferred=false;screen='game';notice='';say(memory?'Без автосохранения — экспортируйте сессию.':'');timeCategory=phaseTime();last=performance.now();closeModal();
  }catch(e){say(e.message)}finally{endBusy();switching=false;render()}
 }
 async function resumeSession(id,takeover=false){
@@ -343,7 +343,7 @@ async function resumeSession(id,takeover=false){
  s=r.state;revision=r.rev;memory=false;
  if(r.owner&&r.owner!==owner&&!takeover){owned=false;notice='Другая вкладка владеет сессией. Просмотр без записи.'}
  else{const x=await sessionTransaction(db,id,owner,revision,takeover?'takeover':'claim');owned=true;revision=x.rev;s=x.state;notice=''}
- screen='game';paused=false;deferred=false;timeCategory=phaseTime();last=performance.now();closeModal();
+ screen='game';paused=false;deferred=false;say(notice||'');timeCategory=phaseTime();last=performance.now();closeModal();
  }catch(e){say(e.message)}finally{endBusy();switching=false;render();if(screen==='game'&&currentTask(s)&&owned)showTask()}
 }
 function exportBank(b=bank){validateBank(b);download('bulochki-bank.json',JSON.stringify(b,null,2))}
@@ -362,7 +362,7 @@ async function importSession(){
   if(db){if(owned&&s){await sessionTransaction(db,s.id,owner,revision,'release');owned=false;}
    const r=await sessionTransaction(db,next.id,owner,0,'new',next);revision=r.rev;owned=true;memory=false;savedIds=await readRecord(db,'sessions')||[];
   }else{memory=true;owned=false}
-  s=next;screen='game';paused=false;deferred=false;notice='';timeCategory=phaseTime();last=performance.now();closeModal();
+  s=next;screen='game';paused=false;deferred=false;notice='';say(memory?'Без автосохранения — экспортируйте сессию.':'');timeCategory=phaseTime();last=performance.now();closeModal();
   endBusy();importLocked=false;render();if(currentTask(s))showTask();
  }finally{if(importLocked)endBusy();switching=false}
 }
@@ -422,7 +422,7 @@ function savedSessionList(){
 }
 function home(){
  let alias='';const saved=savedSessionList();
- root.append(div('home',div('homecopy',p('ТУШЁВКА · UROCK','eyebrow'),h(1,'В джазе только булочки'),h(2,'Никто не совершенен'),p('В Тушёвке исчезают фамильные сервизы, а дамский клуб обещает невероятную прибыль. Расследование начинается за чашкой кофе.','lead'),p('Банк: '+bank.title+' · '+bank.tasks.length+' заданий, назначено '+bank.settings.count,'muted'),field('Псевдоним ученика (необязательно)',input('',v=>alias=v,{maxlength:40,autocomplete:'off'})),div('row',btn('Начать расследование',safe(()=>startSession(false,alias)),'primary',bank.settings.count===0),btn('Учительский просмотр без задач',safe(()=>startSession(true,'')),'secondary')),div('row',btn('Редактор банка',()=>openEditor('home')),btn('Импорт сессии',safe(importSession))),saved.list,p('Версия 1.0 · тестовая сборка','muted small')),div('cover',img('S01a','Аукционный зал',{'fetchpriority':'high'}))));
+ root.append(div('home',div('homecopy',p('ТУШЁВКА · UROCK','eyebrow'),h(1,'В джазе только булочки'),h(2,'Никто не совершенен'),p('В Тушёвке исчезают фамильные сервизы, а дамский клуб обещает невероятную прибыль. Расследование начинается за чашкой кофе.','lead'),p('Банк: '+bank.title+' · '+bank.tasks.length+' заданий, назначено '+bank.settings.count,'muted'),field('Псевдоним ученика (необязательно)',input('',v=>alias=v,{maxlength:40,autocomplete:'off'})),div('row',btn('Начать расследование',safe(()=>startSession(false,alias)),'primary',bank.settings.count===0),btn('Учительский просмотр без задач',safe(()=>startSession(true,'')),'secondary')),div('row',btn('Редактор банка',()=>openEditor('home')),btn('Импорт сессии',safe(importSession))),saved.list,p('Версия 1.0.1 · тестовая сборка','muted small')),div('cover',img('S01a','Аукционный зал',{'fetchpriority':'high'}))));
  saved.refresh();
 }
 function render(){layoutObserver?.disconnect();layoutObserver=null;layoutStory=null;document.body.classList.toggle('game-screen',screen==='game'&&s&&!['credits','album','done'].includes(s.phase));document.body.classList.toggle('story-screen',screen==='game'&&s?.phase==='story'&&(owned||memory));renderTop();root.replaceChildren();if(screen==='home')home();else if(screen==='editor')renderEditor();else if(screen==='report')renderReport();else if(screen==='game')game();if(notice)say(notice);layoutStory?.()}
